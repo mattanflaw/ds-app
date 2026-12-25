@@ -2,7 +2,7 @@ window.DSEngine = (function () {
   function create(ctx) {
     const sr = ctx.sampleRate;
     const master = ctx.createGain();
-    master.gain.value = 0.46;
+    master.gain.value = 0.38;
 
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
@@ -23,7 +23,7 @@ window.DSEngine = (function () {
     const bassShelf = ctx.createBiquadFilter();
     bassShelf.type = 'lowshelf';
     bassShelf.frequency.value = 78;
-    bassShelf.gain.value = 4.5;
+    bassShelf.gain.value = 2.5;
     const bassDuck = ctx.createGain();
     bassDuck.gain.value = 1.0;
     bassBus.connect(bassShelf).connect(bassDuck).connect(master);
@@ -188,7 +188,7 @@ window.DSEngine = (function () {
 
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.12 * vol, t + 0.012);
+      g.gain.linearRampToValueAtTime(0.11 * vol, t + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.92);
 
       o1.connect(lp);
@@ -267,7 +267,7 @@ window.DSEngine = (function () {
       lp.frequency.setValueAtTime(2400, t);
       lp.frequency.exponentialRampToValueAtTime(620, t + 1.1);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.88 * (vol || 1), t);
+      g.gain.setValueAtTime(0.72 * (vol || 1), t);
       s.connect(lp).connect(g);
       g.connect(master);
       g.connect(revGain);
@@ -286,7 +286,7 @@ window.DSEngine = (function () {
           bassDuck.gain.linearRampToValueAtTime(0.32, t + 0.004);
           bassDuck.gain.exponentialRampToValueAtTime(1.0, t + 0.048);
         }
-        playSample(kickBuf, t, 0.78 * v);
+        playSample(kickBuf, t, 0.68 * v);
       },
       clap: playClap,
       hat: playHat,

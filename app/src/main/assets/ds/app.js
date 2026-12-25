@@ -298,14 +298,14 @@ function schedule(sIdx, t, bNum) {
     if (d >= 0) {
       const mul = half ? 2 : 4, sc = st.key.sc;
       const f = semi(st.key.root * mul, sc.at(d % sc.length));
-      const inst = st.melInst || 'MIX';
+      const inst = 'PIANO';
       const mVel = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
       const pv = (freq, g, strum = 0) => {
-        const tm = Math.max(0, t + hJitter(9) + strum * hAmt());
+        const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
         const vg = hVel(st.vol.MEL * g * mVel, 0.14);
-        if (inst === 'CLOCHE' && eng.glass) eng.glass(tm, freq * 2, dark, vg);
+        if (false && eng.glass) eng.glass(tm, freq * 2, dark, vg);
         else if (inst === 'PIANO') eng.bell(tm, freq, dark, vg);
-        else if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && eng.glass) eng.glass(tm, freq * 2, dark, vg * 0.85);
+        else if (false && eng.glass) eng.glass(tm, freq * 2, dark, vg * 0.85);
         else eng.bell(tm, freq, dark, vg);
       };
       pv(f, 1.0, 0);
@@ -414,8 +414,8 @@ function render() {
     if (d.id === 'MEL') {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center;';
-      const insts = Array.of('PIANO', 'CLOCHE', 'MIX');
-      const curInst = st.melInst || 'MIX';
+      const insts = Array.of('PIANO');
+      const curInst = 'PIANO';
       const ib = document.createElement('button');
       ib.type = 'button'; ib.className = 'mini'; ib.textContent = 'INST: ' + curInst;
       ib.onclick = () => { st.melInst = insts.at((insts.indexOf(curInst) + 1) % insts.length); render(); };
@@ -727,14 +727,14 @@ window.dsExportAudio = async function () {
             if (d >= 0) {
               const mul = half ? 2 : 4, sc = st.key.sc;
               const f = semi(st.key.root * mul, sc.at(d % sc.length));
-              const inst = (st.melCfg && st.melCfg.inst) || st.melInst || 'MIX';
+              const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
               const mVelE = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
               const pv = (freq, g, strum = 0) => {
-                const tm = Math.max(0, t + hJitter(9) + strum * hAmt());
+                const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
                 const vg = hVel(st.vol.MEL * g * mVelE, 0.14);
-                if (inst === 'CLOCHE' && oe.glass) oe.glass(tm, freq * 2, dark, vg);
+                if (false && oe.glass) oe.glass(tm, freq * 2, dark, vg);
                 else if (inst === 'PIANO') oe.bell(tm, freq, dark, vg);
-                else if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && oe.glass) oe.glass(tm, freq * 2, dark, vg * 0.85);
+                else if (false && oe.glass) oe.glass(tm, freq * 2, dark, vg * 0.85);
                 else oe.bell(tm, freq, dark, vg);
               };
               pv(f, 1.0, 0);
@@ -833,7 +833,7 @@ function renderFullPages() {
     root.appendChild(chipRow('CAT', Array.of('BEAT', '808', 'MEL', 'WAVE', 'FX'), st.libTab, (t) => { st.libTab = t; }));
     if (st.libTab === 'MEL') {
       root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
-      root.appendChild(chipRow('INST', Array.of('PIANO', 'CLOCHE', 'MIX'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('INST', Array.of('PIANO'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = 'PIANO'; }));
       root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
         st.melCfg.play = v;
         st.melChord = v === 'CHORD';
@@ -929,7 +929,7 @@ function previewLibItem(tab, item) {
   const root = st.key.root;
 
   if (tab === 'MEL') {
-    const inst = (st.melCfg && st.melCfg.inst) || st.melInst || 'MIX';
+    const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
     const playMode = (st.melCfg && st.melCfg.play) || 'SEUL';
     const inv = (st.melCfg && st.melCfg.inv) || 0;
     const degs = item.deg || [];
@@ -939,8 +939,8 @@ function previewLibItem(tab, item) {
       const t = t0 + i * stepDur;
       const f = semi(root * 4, sc.at(d % sc.length));
       const pv = (freq, g) => {
-        if (inst === 'CLOCHE' && eng.glass) eng.glass(t, freq * 2, false, 0.72 * g);
-        else if ((i === 6 || i === 14) && inst === 'MIX' && eng.glass) eng.glass(t, freq * 2, false, 0.65 * g);
+        if (false && eng.glass) eng.glass(t, freq * 2, false, 0.72 * g);
+        else if (false && eng.glass) eng.glass(t, freq * 2, false, 0.65 * g);
         else eng.bell(t, freq, false, 0.72 * g);
       };
       pv(f, 1.0);
