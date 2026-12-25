@@ -546,3 +546,171 @@ if (typeof LIB_MAP !== 'undefined' && !LIB_MAP.PAD) {
   };
   host.parentElement.appendChild(btn);
 })();
+
+(function installExportBtn() {
+  if (typeof document === 'undefined' || document.getElementById('exportMp3Btn')) return;
+
+  function encodeWav16(audioBuf) {
+    const numCh = Math.min(2, audioBuf.numberOfChannels);
+    const sr = audioBuf.sampleRate;
+    const len = audioBuf.length;
+    const dataBytes = len * numCh * 2;
+    const buf = new ArrayBuffer(44 + dataBytes);
+    const view = new DataView(buf);
+    const writeStr = (off, s) => {
+      for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataBytes, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numCh, true);
+    view.setUint32(24, sr, true);
+    view.setUint32(28, sr * numCh * 2, true);
+    view.setUint16(32, numCh * 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataBytes, true);
+
+    const chans = Array.from({ length: numCh }, (_, c) => audioBuf.getChannelData(c));
+    let ptr = 44;
+    for (let i = 0; i < len; i++) {
+      for (let c = 0; c < numCh; c++) {
+        const s = Math.max(-1, Math.min(1, chans[c][i]));
+        view.setInt16(ptr, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        ptr += 2;
+      }
+    }
+    return new Blob(Array.of(buf), { type: 'audio/wav' });
+  }
+
+  function encodeMp3IfAvailable(audioBuf) {
+    if (!window.lamejs || !window.lamejs.Mp3Encoder) return null;
+    const sr = audioBuf.sampleRate;
+    const numCh = Math.min(2, audioBuf.numberOfChannels);
+    const enc = new window.lamejs.Mp3Encoder(numCh, sr, 192);
+    const toI16 = (f32) => {
+      const out = new Int16Array(f32.length);
+      for (let i = 0; i < f32.length; i++) {
+        const s = Math.max(-1, Math.min(1, f32[i]));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      return out;
+    };
+    const left = toI16(audioBuf.getChannelData(0));
+    const right = numCh > 1 ? toI16(audioBuf.getChannelData(1)) : left;
+    const chunks = [];
+    const block = 1152;
+    for (let i = 0; i < left.length; i += block) {
+      const l = left.subarray(i, i + block);
+      const r = right.subarray(i, i + block);
+      const mp3 = numCh > 1 ? enc.encodeBuffer(l, r) : enc.encodeBuffer(l);
+      if (mp3.length > 0) chunks.push(new Int8Array(mp3));
+    }
+    const end = enc.flush();
+    if (end.length > 0) chunks.push(new Int8Array(end));
+    return new Blob(chunks, { type: 'audio/mpeg' });
+  }
+
+  async function renderAndDownload(bars = 8) {
+    const sr = 44100;
+    const stepDur = 60 / st.bpm / 4;
+    const totalSteps = bars * 16;
+    const totalSec = totalSteps * stepDur + 1.2;
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const off = new Offline(2, Math.ceil(sr * totalSec), sr);
+    const offEng = window.DSEngine.create(off);
+    const fxOn = audible('FX');
+
+    for (let step = 0; step < totalSteps; step++) {
+      const bNum = Math.floor(step / 16);
+      const sIdx = step % 16;
+      const t = step * stepDur;
+      const cur8 = activeItem('808', bNum);
+      const curB = activeItem('BEAT', bNum);
+      const curM = activeItem('MEL', bNum);
+      const curF = activeItem('FX', bNum);
+
+      offEng.revGain.gain.setValueAtTime(fxOn ? curF.rev * st.vol.FX : 0.04, t);
+
+      if (sIdx === 0 && audible('PAD') && offEng.pad) {
+        offEng.pad(t, st.key.root * 2, stepDur * 15.6, st.vol.PAD, bNum);
+      }
+      if (fxOn && offEng.fxHit && sIdx === 12 && bNum % 4 === 3) {
+        offEng.fxHit(t, st.vol.FX);
+      }
+      if (audible('808')) {
+        const pos = cur8.st.indexOf(sIdx);
+        if (pos !== -1) {
+          const turn = bNum % 4 === 3 && pos === cur8.st.length - 1;
+          const degOff = turn ? (st.key.sc.at(1) ?? 1) : cur8.off.at(pos);
+          const f = semi(st.key.root, degOff);
+          const sl = (sIdx === cur8.sl || turn) ? semi(f, turn ? 2 : 1) : 0;
+          offEng.bass(t, f, sl, 0.58, fxOn ? curF.drive : 0.25, st.vol['808']);
+          offEng.kick(t, st.vol.BEAT);
+        }
+      }
+      if (audible('BEAT')) {
+        if (sIdx === 8) offEng.clap(t, st.vol.BEAT);
+        if (curB.hats.includes(sIdx)) offEng.hat(t, st.vol.BEAT);
+        if (curB.rolls.includes(sIdx)) {
+          const sub = stepDur / 3;
+          offEng.hat(t + sub, st.vol.BEAT * 0.72);
+          offEng.hat(t + sub * 2, st.vol.BEAT * 0.58);
+        }
+      }
+      if (audible('MEL')) {
+        const d = curM.deg.at(sIdx);
+        if (d >= 0) {
+          const f = semi(st.key.root * 4, st.key.sc.at(d % st.key.sc.length));
+          if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && offEng.glass) {
+            offEng.glass(t, f * 2, false, st.vol.MEL * 0.85);
+          } else {
+            offEng.bell(t, f, false, st.vol.MEL);
+          }
+        }
+      }
+    }
+
+    const rendered = await off.startRendering();
+    const mp3Blob = encodeMp3IfAvailable(rendered);
+    const blob = mp3Blob || encodeWav16(rendered);
+    const ext = mp3Blob ? 'mp3' : 'wav';
+    const fileName = 'ds-' + st.bpm + 'bpm.' + ext;
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  const host = document.getElementById('padTrackBtn')
+    || Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim().startsWith('MEL'));
+  if (!host || !host.parentElement) return;
+
+  const btn = document.createElement('button');
+  btn.id = 'exportMp3Btn';
+  btn.type = 'button';
+  btn.className = host.className;
+  btn.textContent = 'EXPORT MP3';
+  btn.onclick = async () => {
+    btn.disabled = true;
+    btn.textContent = 'RENDER...';
+    try {
+      await renderAndDownload(8);
+      btn.textContent = 'EXPORT OK';
+    } catch (e) {
+      btn.textContent = 'ERR EXPORT';
+    } finally {
+      btn.disabled = false;
+      setTimeout(() => { btn.textContent = 'EXPORT MP3'; }, 1800);
+    }
+  };
+  host.parentElement.appendChild(btn);
+})();
