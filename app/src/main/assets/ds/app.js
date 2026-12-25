@@ -320,7 +320,7 @@ function schedule(sIdx, t, bNum) {
 }
 
 function pump() {
-  while (nextT < ctx.currentTime + 0.14) {
+  while (nextT < ctx.currentTime + 0.24) {
     schedule(step, nextT, totalBars);
     nextT += 60 / st.bpm / 4;
     step = (step + 1) % 16;
@@ -561,7 +561,7 @@ document.getElementById('play').onclick = (e) => {
   e.target.textContent = playing ? 'STOP' : 'PLAY';
   e.target.classList.toggle('on', playing);
   if (playing) {
-    secIdx = 0; bar = 0; totalBars = 0; step = 0; nextT = ctx.currentTime + 0.05;
+    secIdx = 0; bar = 0; totalBars = 0; step = 0; nextT = ctx.currentTime + 0.10;
     pump();
     timer = setInterval(pump, 25);
   } else {

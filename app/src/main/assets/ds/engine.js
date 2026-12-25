@@ -21,25 +21,21 @@ window.DSEngine = (function () {
     bassBus.frequency.value = 195;
     bassBus.connect(master);
 
-    const revLen = Math.floor(sr * 0.85);
-    const revBuf = ctx.createBuffer(2, revLen, sr);
-    for (let c = 0; c < 2; c++) {
-      const ch = revBuf.getChannelData(c);
-      let lp = 0;
-      for (let i = 0; i < revLen; i++) {
-        const env = Math.min(1, i / (sr * 0.03)) * Math.pow(1 - i / revLen, 2.3);
-        const white = Math.random() * 2 - 1;
-        lp = lp * 0.68 + white * 0.32;
-        ch[i] = lp * env;
-      }
-    }
-    const rev = ctx.createConvolver();
-    rev.buffer = revBuf;
     const revGain = ctx.createGain();
     revGain.gain.value = 0.14;
-
+    const dly = ctx.createDelay(0.5);
+    dly.delayTime.value = 0.19;
+    const dlyLp = ctx.createBiquadFilter();
+    dlyLp.type = 'lowpass';
+    dlyLp.frequency.value = 1850;
+    const dlyFb = ctx.createGain();
+    dlyFb.gain.value = 0.32;
+    revGain.connect(dly);
+    dly.connect(dlyLp);
+    dlyLp.connect(dlyFb);
+    dlyFb.connect(dly);
+    dlyLp.connect(comp);
     master.connect(comp).connect(lim).connect(ctx.destination);
-    revGain.connect(rev).connect(comp);
 
     function makeBuf(sec, fn) {
       const len = Math.floor(sr * sec);
@@ -116,27 +112,30 @@ window.DSEngine = (function () {
       s.start(t);
     }
 
+    const clapBP = ctx.createBiquadFilter();
+    clapBP.type = 'bandpass';
+    clapBP.frequency.value = 1450;
+    clapBP.Q.value = 1.1;
+    clapBP.connect(master);
+    clapBP.connect(revGain);
+
+    const hatHP = ctx.createBiquadFilter();
+    hatHP.type = 'highpass';
+    hatHP.frequency.value = 6800;
+    const hatBP = ctx.createBiquadFilter();
+    hatBP.type = 'bandpass';
+    hatBP.frequency.value = 9600;
+    hatBP.Q.value = 1.4;
+    hatHP.connect(hatBP).connect(master);
+
     function playClap(t, v) {
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1450, t);
-      bp.Q.setValueAtTime(1.1, t);
-      bp.connect(master);
-      bp.connect(revGain);
-      playSample(clapBuf, t, 0.36 * v, bp, 0.96 + Math.random() * 0.08);
+      playSample(clapBuf, t, 0.36 * v, clapBP, 0.96 + Math.random() * 0.08);
     }
 
     function playHat(t, v) {
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.setValueAtTime(6800, t);
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(9200 + Math.random() * 900, t);
-      bp.Q.setValueAtTime(1.4, t);
-      hp.connect(bp).connect(master);
+      hatBP.frequency.setValueAtTime(9200 + Math.random() * 900, t);
       const dyn = 0.085 + Math.random() * 0.075;
-      playSample(hatBuf, t, dyn * v, hp, 0.94 + Math.random() * 0.14);
+      playSample(hatBuf, t, dyn * v, hatHP, 0.94 + Math.random() * 0.14);
     }
 
     function play808(t, freq, slideFreq, dur, drive, vol) {
