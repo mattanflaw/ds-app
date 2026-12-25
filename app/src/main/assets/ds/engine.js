@@ -2,36 +2,41 @@ window.DSEngine = (function () {
   function create(ctx) {
     const sr = ctx.sampleRate;
     const master = ctx.createGain();
-    master.gain.value = 0.62;
+    master.gain.value = 0.64;
+
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -10;
-    comp.knee.value = 12;
-    comp.ratio.value = 3.5;
+    comp.threshold.value = -11;
+    comp.knee.value = 14;
+    comp.ratio.value = 3.0;
+
     const lim = ctx.createDynamicsCompressor();
-    lim.threshold.value = -2.5;
+    lim.threshold.value = -2.0;
     lim.knee.value = 0;
     lim.ratio.value = 20;
     lim.attack.value = 0.002;
-    lim.release.value = 0.1;
+    lim.release.value = 0.12;
 
     const bassBus = ctx.createBiquadFilter();
     bassBus.type = 'lowpass';
-    bassBus.frequency.value = 225;
+    bassBus.frequency.value = 195;
     bassBus.connect(master);
 
-    const revLen = Math.floor(sr * 1.8);
+    const revLen = Math.floor(sr * 2.5);
     const revBuf = ctx.createBuffer(2, revLen, sr);
     for (let c = 0; c < 2; c++) {
       const ch = revBuf.getChannelData(c);
+      let lp = 0;
       for (let i = 0; i < revLen; i++) {
-        const env = Math.min(1, i / (sr * 0.015)) * Math.pow(1 - i / revLen, 2.7);
-        ch.set(Float32Array.of((Math.random() * 2 - 1) * env), i);
+        const env = Math.min(1, i / (sr * 0.03)) * Math.pow(1 - i / revLen, 2.3);
+        const white = Math.random() * 2 - 1;
+        lp = lp * 0.68 + white * 0.32;
+        ch[i] = lp * env;
       }
     }
     const rev = ctx.createConvolver();
     rev.buffer = revBuf;
     const revGain = ctx.createGain();
-    revGain.gain.value = 0.2;
+    revGain.gain.value = 0.28;
 
     master.connect(comp).connect(lim).connect(ctx.destination);
     revGain.connect(rev).connect(comp);
@@ -40,30 +45,40 @@ window.DSEngine = (function () {
       const len = Math.floor(sr * sec);
       const b = ctx.createBuffer(1, len, sr);
       const d = b.getChannelData(0);
-      const fade = Math.max(1, Math.floor(sr * 0.01));
+      const fade = Math.max(1, Math.floor(sr * 0.012));
       for (let i = 0; i < len; i++) {
         const tail = i > len - fade ? (len - i) / fade : 1;
-        d.set(Float32Array.of(fn(i / sr) * tail), i);
+        d[i] = fn(i / sr) * tail;
       }
       return b;
     }
 
     let kickPh = 0;
     const kickBuf = makeBuf(0.24, (t) => {
-      const f = 45 + 105 * Math.exp(-t * 32);
+      const f = 46 + 112 * Math.exp(-t * 36);
       kickPh += (2 * Math.PI * f) / sr;
-      const att = Math.min(1, t / 0.004);
-      return Math.tanh(1.15 * Math.sin(kickPh)) * att * Math.exp(-t * 13);
+      const att = Math.min(1, t / 0.003);
+      const click = Math.exp(-t * 240) * 0.12 * Math.sin(2 * Math.PI * 1900 * t);
+      return (Math.tanh(1.18 * Math.sin(kickPh)) + click) * att * Math.exp(-t * 13.5);
     });
 
-    const clapBuf = makeBuf(0.16, (t) => {
-      const burst = (t < 0.012 || (t > 0.018 && t < 0.03)) ? 1 : Math.exp(-(t - 0.03) * 28);
-      return (Math.random() * 2 - 1) * burst * 0.65;
+    const clapBuf = makeBuf(0.18, (t) => {
+      const burst =
+        (t < 0.009 || (t > 0.015 && t < 0.024) || (t > 0.029 && t < 0.038))
+          ? 1.0
+          : Math.exp(-(t - 0.038) * 24);
+      return (Math.random() * 2 - 1) * burst * 0.62;
     });
 
-    const hatBuf = makeBuf(0.045, (t) => {
-      const metal = Math.sin(2 * Math.PI * 6400 * t) + Math.sin(2 * Math.PI * 8900 * t);
-      return ((Math.random() * 2 - 1) * 0.72 + metal * 0.1) * Math.exp(-t * 68);
+    const hatRatios =;
+    const hatBuf = makeBuf(0.055, (t) => {
+      let sq = 0;
+      for (let i = 0; i < hatRatios.length; i++) {
+        sq += Math.sin(2 * Math.PI * hatRatios[i] * 11.2 * t) >= 0 ? 1 : -1;
+      }
+      const metal = sq / hatRatios.length;
+      const air = Math.random() * 2 - 1;
+      return (metal * 0.58 + air * 0.42) * Math.exp(-t * 62);
     });
 
     const cache808 = new Map();
@@ -75,14 +90,14 @@ window.DSEngine = (function () {
       if (hit) return hit;
       let ph = 0;
       const b = makeBuf(dur, (sec) => {
-        const punch = 1 + 0.48 * Math.exp(-sec * 38);
-        const glide = slideFreq ? Math.min(1, Math.max(0, (sec - dur * 0.36) / 0.12)) : 0;
+        const punch = 1 + 0.45 * Math.exp(-sec * 40);
+        const glide = slideFreq ? Math.min(1, Math.max(0, (sec - dur * 0.36) / 0.11)) : 0;
         const smooth = glide * glide * (3 - 2 * glide);
         const curFreq = (slideFreq ? freq + (slideFreq - freq) * smooth : freq) * punch;
         ph += (2 * Math.PI * curFreq) / sr;
-        const body = Math.sin(ph) + 0.06 * Math.sin(ph * 2);
-        const k = 1 + Math.min(0.65, drive * 0.45);
-        const env = Math.min(1, sec / 0.012) * Math.exp(-sec * (2.3 / dur));
+        const body = Math.sin(ph) + 0.05 * Math.sin(ph * 2);
+        const k = 1 + Math.min(0.6, drive * 0.4);
+        const env = Math.min(1, sec / 0.011) * Math.exp(-sec * (2.25 / dur));
         return (Math.tanh(k * body) / Math.tanh(k)) * env;
       });
       if (cache808.size > 32) cache808.clear();
@@ -90,9 +105,10 @@ window.DSEngine = (function () {
       return b;
     }
 
-    function playSample(buf, t, gain, dest) {
+    function playSample(buf, t, gain, dest, rate) {
       const s = ctx.createBufferSource();
       s.buffer = buf;
+      if (rate) s.playbackRate.setValueAtTime(rate, t);
       const g = ctx.createGain();
       g.gain.setValueAtTime(gain, t);
       s.connect(g).connect(dest || master);
@@ -100,59 +116,124 @@ window.DSEngine = (function () {
       s.start(t);
     }
 
+    function playClap(t, v) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1450, t);
+      bp.Q.setValueAtTime(1.1, t);
+      bp.connect(master);
+      bp.connect(revGain);
+      playSample(clapBuf, t, 0.36 * v, bp, 0.96 + Math.random() * 0.08);
+    }
+
+    function playHat(t, v) {
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(6800, t);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(9200 + Math.random() * 900, t);
+      bp.Q.setValueAtTime(1.4, t);
+      hp.connect(bp).connect(master);
+      const dyn = 0.085 + Math.random() * 0.075;
+      playSample(hatBuf, t, dyn * v, hp, 0.94 + Math.random() * 0.14);
+    }
+
     function play808(t, freq, slideFreq, dur, drive, vol) {
       if (last808) {
         try {
           last808.g.gain.cancelScheduledValues(t);
-          last808.g.gain.setTargetAtTime(0.0001, t, 0.008);
-          last808.s.stop(t + 0.03);
+          last808.g.gain.setTargetAtTime(0.0001, t, 0.01);
+          last808.s.stop(t + 0.035);
         } catch (e) {}
       }
       const s = ctx.createBufferSource();
       s.buffer = get808Buf(freq, slideFreq, dur, drive);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.56 * vol, t);
+      g.gain.setValueAtTime(0.58 * vol, t);
       s.connect(g).connect(bassBus);
       s.onended = () => { s.disconnect(); g.disconnect(); };
       s.start(t);
       last808 = { s, g };
     }
 
-    function playBell(t, freq, dark, vol) {
-      const c = ctx.createOscillator();
-      const m = ctx.createOscillator();
-      const mg = ctx.createGain();
+    function playPiano(t, freq, dark, vol) {
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      const o3 = ctx.createOscillator();
+      o1.type = 'triangle';
+      o2.type = 'sine';
+      o3.type = 'sine';
+      o1.frequency.setValueAtTime(freq, t);
+      o2.frequency.setValueAtTime(freq * 1.0025, t);
+      o3.frequency.setValueAtTime(freq * 2.0, t);
+
+      const g3 = ctx.createGain();
+      g3.gain.setValueAtTime(0.14, t);
+      g3.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+
       const lp = ctx.createBiquadFilter();
-      const g = ctx.createGain();
-      c.type = 'sine';
-      m.type = 'triangle';
-      c.frequency.setValueAtTime(freq, t);
-      m.frequency.setValueAtTime(freq * 2.0, t);
-      mg.gain.setValueAtTime(freq * (dark ? 0.28 : 0.7), t);
-      mg.gain.exponentialRampToValueAtTime(1, t + 0.34);
       lp.type = 'lowpass';
-      lp.frequency.value = dark ? 680 : 2200;
+      lp.frequency.setValueAtTime(dark ? 780 : 1950, t);
+      lp.frequency.exponentialRampToValueAtTime(dark ? 320 : 620, t + 0.68);
+      lp.Q.setValueAtTime(0.9, t);
+
+      const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.17 * vol, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
-      m.connect(mg).connect(c.frequency);
-      c.connect(lp).connect(g);
+      g.gain.linearRampToValueAtTime(0.16 * vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.92);
+
+      o1.connect(lp);
+      o2.connect(lp);
+      o3.connect(g3).connect(lp);
+      lp.connect(g);
       g.connect(master);
       g.connect(revGain);
-      c.onended = () => { c.disconnect(); m.disconnect(); mg.disconnect(); lp.disconnect(); g.disconnect(); };
-      c.start(t);
-      m.start(t);
-      c.stop(t + 0.64);
-      m.stop(t + 0.64);
+
+      o1.onended = () => {
+        o1.disconnect(); o2.disconnect(); o3.disconnect();
+        g3.disconnect(); lp.disconnect(); g.disconnect();
+      };
+      o1.start(t); o2.start(t); o3.start(t);
+      o1.stop(t + 0.95); o2.stop(t + 0.95); o3.stop(t + 0.95);
+    }
+
+    function playPad(t, freq, dur, vol) {
+      const ratios = [1, 1.1892, 1.4983];
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(420, t);
+      lp.frequency.linearRampToValueAtTime(760, t + dur * 0.55);
+      lp.frequency.linearRampToValueAtTime(340, t + dur);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.048 * vol, t + Math.min(0.45, dur * 0.25));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      lp.connect(g);
+      g.connect(master);
+      g.connect(revGain);
+
+      ratios.forEach((r, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq * r, t);
+        osc.detune.setValueAtTime((idx - 1) * 7, t);
+        osc.connect(lp);
+        osc.start(t);
+        osc.stop(t + dur + 0.04);
+      });
     }
 
     return {
       revGain,
-      kick: (t, v) => playSample(kickBuf, t, 0.68 * v),
-      clap: (t, v) => playSample(clapBuf, t, 0.44 * v),
-      hat: (t, v) => playSample(hatBuf, t, 0.19 * v),
+      kick: (t, v) => playSample(kickBuf, t, 0.72 * v),
+      clap: playClap,
+      hat: playHat,
       bass: play808,
-      bell: playBell
+      bell: playPiano,
+      pad: playPad
     };
   }
   return { create };

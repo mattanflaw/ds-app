@@ -284,6 +284,10 @@ function schedule(sIdx, t, bNum) {
     if (d >= 0) {
       const f = semi(st.key.root * (half ? 2 : 4), st.key.sc.at(d % st.key.sc.length));
       eng.bell(t, f, dark, st.vol.MEL);
+    if (sIdx === 0 && eng.pad) {
+      const barDur = (60 / st.bpm) * 4;
+      eng.pad(t, st.key.root * 2, barDur * 0.96, st.vol.MEL);
+    }
     }
   }
 
