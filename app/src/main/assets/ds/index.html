@@ -1,77 +1,187 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>D.S</title>
-  <style>
-    :root{--bg:#050508;--card:#0c0c14;--line:#1d1d2e;--v:#8b5cf6;--r:#ef4444;--b:#3b82f6;--txt:#eef;--mut:#7c7c9a}
-    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-    body{margin:0;padding:12px 12px 92px;background:radial-gradient(circle at 85% 0%,rgba(139,92,246,.18),transparent 45%),radial-gradient(circle at 10% 90%,rgba(59,130,246,.12),transparent 45%),var(--bg);color:var(--txt);font:13px system-ui;min-height:100vh}
-    button{background:#08080f;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-weight:600}
-    button:active{transform:scale(.97)}
-    .top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
-    .brand{font-size:18px;font-weight:800;letter-spacing:4px;color:var(--v)}
-    .pills{display:flex;gap:6px;align-items:center}
-    .pill{padding:6px 10px;font-size:12px;border-radius:99px}
-    .pill.on{border-color:var(--v);color:var(--v)}
-    .ledbar{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin:8px 0 12px}
-    .led{height:5px;border-radius:3px;background:#181826}
-    .led.b{background:#26263c}
-    .led.on{background:var(--v);box-shadow:0 0 8px var(--v)}
-    .card{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:12px;padding:10px;margin-bottom:8px}
-    .card.off{opacity:.38}
-    .chd{display:grid;grid-template-columns:56px 1fr auto auto auto auto;gap:5px;align-items:center}
-    .cname{font-weight:800;color:var(--c);letter-spacing:1px}
-    .cpat{font-size:12px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .mini{padding:6px 8px;font-size:11px;border-radius:8px}
-    .mini.m.on{border-color:var(--r);color:var(--r);background:rgba(239,68,68,.15)}
-    .mini.s.on{border-color:var(--b);color:var(--b);background:rgba(59,130,246,.18)}
-    .mini.lk.on{border-color:var(--v);color:var(--v)}
-    .slider{width:100%;margin-top:8px;accent-color:var(--c)}
-    .drawer{display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:8px}
-    .drawer.open{display:block}
-    .dtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px}
-    .dtabs button.on{border-color:var(--b);color:var(--b)}
-    .vlist{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-    .vlist button{text-align:left;font-size:12px;padding:9px}
-    .vlist button.on{border-color:var(--v);color:var(--v);background:rgba(139,92,246,.12)}
-    .ktable{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}
-    .ktable th,.ktable td{text-align:left;padding:6px 4px;border-bottom:1px solid #151522}
-    .ktable th{color:var(--mut);font-weight:600}
-    .ktable tr.on td{color:var(--v);font-weight:700}
-    .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px}
-    .srow{display:grid;grid-template-columns:1fr auto auto auto auto;gap:5px;align-items:center;padding:5px 0;border-bottom:1px solid #141420}
-    .srow:last-child{border:0}
-    .srow.pl span{color:var(--v);font-weight:700}
-    .dock{position:fixed;left:0;right:0;bottom:0;background:rgba(5,5,8,.94);border-top:1px solid var(--line);padding:10px 12px;display:grid;grid-template-columns:60px 60px 1fr 1fr;gap:6px}
-    .dock .on{border-color:var(--v);color:var(--v)}
-    #gen{border-color:var(--b);color:var(--b);padding:12px}
-    #play{border-color:var(--r);color:var(--r);padding:12px}
-    #play.on{background:rgba(239,68,68,.16)}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D.S // TERM</title>
+<style>
+:root{
+  --bg:#040609;--panel:#080b10;--card:#0a0e15;--line:#1d2432;
+  --ice:#38bdf8;--ice2:#0ea5e9;--r:#ef4444;--txt:#e2e8f0;--mut:#64748b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:100vh}
+body{padding:122px 10px 66px}
+button{
+  background:var(--panel);color:var(--txt);border:1px solid var(--line);
+  border-radius:3px;padding:7px 8px;font:inherit;font-weight:600;letter-spacing:.06em;
+  text-transform:uppercase;
+}
+button:active{transform:scale(.97);background:#101722}
+
+/* Bandeau fixe superieur (status + rack + leds) */
+.term-top{
+  position:fixed;top:0;left:0;right:0;z-index:10000;
+  background:#040609;border-bottom:1px solid var(--line);
+  padding:8px 10px 6px;
+}
+.top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px}
+.brand{font-size:13px;font-weight:800;letter-spacing:3px;color:var(--ice)}
+.brand span{color:var(--mut);font-weight:400;letter-spacing:1px}
+.pills{display:flex;gap:4px;align-items:center}
+.pill{padding:4px 7px;font-size:10px;border-radius:2px;background:var(--card);border:1px solid var(--line)}
+.pill.on{border-color:var(--ice);color:var(--ice)}
+#secTag{color:var(--ice);border-color:rgba(56,189,248,.35)}
+
+/* Rack de boutons en haut qui se developpent au milieu */
+.rack{
+  display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin-bottom:6px;
+}
+.rbtn{
+  padding:6px 2px;font-size:9px;letter-spacing:.04em;text-align:center;
+  background:#070a0f;color:#94a3b8;border:1px solid #1a2130;border-radius:2px;
+}
+.rbtn.on{
+  background:rgba(56,189,248,.12);color:var(--ice);border-color:var(--ice);
+  box-shadow:inset 0 -2px 0 var(--ice);
+}
+
+.ledbar{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;margin:2px 0 0}
+.led{height:4px;border-radius:1px;background:#131924}
+.led.b{background:#1f2838}
+.led.on{background:var(--ice);box-shadow:0 0 6px var(--ice)}
+
+/* Cartes MIX au centre */
+.card{
+  background:var(--card);border:1px solid var(--line);border-left:2px solid var(--ice);
+  border-radius:3px;padding:8px 9px;margin-bottom:6px;
+}
+.card.off{opacity:.36}
+.chd{display:grid;grid-template-columns:52px 1fr auto auto auto auto;gap:4px;align-items:center}
+.cname{font-weight:700;color:var(--ice);letter-spacing:1px;font-size:11px}
+.cpat{font-size:11px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini{padding:4px 6px;font-size:9px;border-radius:2px}
+.mini.on{border-color:var(--ice);color:var(--ice);background:rgba(56,189,248,.12)}
+.mini.m.on{border-color:var(--r);color:var(--r);background:rgba(239,68,68,.12)}
+.mini.s.on{border-color:var(--ice);color:var(--ice);background:rgba(56,189,248,.14)}
+.mini.lk.on{border-color:#cbd5e1;color:#fff}
+.slider{width:100%;margin-top:6px;accent-color:var(--ice);height:16px}
+
+/* Tiroirs centraux KEY / LIB / SONG */
+.drawer{
+  display:none;background:var(--panel);border:1px solid var(--line);
+  border-radius:3px;padding:8px;margin-top:4px;
+}
+.drawer.open{display:block}
+.dtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:6px}
+.dtabs button.on{border-color:var(--ice);color:var(--ice)}
+.vlist{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.vlist button{text-align:left;font-size:10px;padding:7px}
+.vlist button.on{border-color:var(--ice);color:var(--ice);background:rgba(56,189,248,.1)}
+.ktable{width:100%;border-collapse:collapse;font-size:10px;margin-top:4px}
+.ktable th,.ktable td{text-align:left;padding:5px 4px;border-bottom:1px solid #131924}
+.ktable th{color:var(--mut);font-weight:600}
+.ktable tr.on td{color:var(--ice);font-weight:700}
+.shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px}
+.srow{display:grid;grid-template-columns:1fr auto auto auto auto;gap:4px;align-items:center;padding:5px 0;border-bottom:1px solid #131924}
+.srow:last-child{border:0}
+.srow.pl span{color:var(--ice);font-weight:700}
+
+/* Dock transport fixe en bas */
+.dock{
+  position:fixed;left:0;right:0;bottom:0;z-index:10000;
+  background:#040609;border-top:1px solid var(--line);
+  padding:8px 10px;display:grid;grid-template-columns:56px 56px 1fr 1fr;gap:5px;
+}
+.dock button{padding:10px 6px;font-size:11px;border-radius:3px}
+.dock .on{border-color:var(--ice);color:var(--ice)}
+#gen{border-color:#334155;color:#cbd5e1}
+#play{border-color:var(--ice);color:var(--ice)}
+#play.on{background:rgba(56,189,248,.16);color:#fff}
+</style>
 </head>
 <body>
+<div class="term-top">
   <div class="top">
-    <span class="brand">D.S</span>
+    <span class="brand">D.S <span>// TERM</span></span>
     <div class="pills">
       <button type="button" class="pill" id="bpmBtn">130 BPM</button>
       <button type="button" class="pill" id="keyBtn">Bbm</button>
-      <span class="pill" id="secTag" style="color:var(--mut)">INTRO</span>
+      <span class="pill" id="secTag">INTRO</span>
     </div>
   </div>
-  <div class="ledbar" id="leds"></div>
-  <div id="cards"></div>
-  <div class="drawer" id="keyBox"></div>
-  <div class="drawer" id="libBox"></div>
-  <div class="drawer" id="songBox"></div>
-  <div class="dock">
-    <button type="button" id="libBtn">LIB</button>
-    <button type="button" id="songBtn">SONG</button>
-    <button type="button" id="gen">GEN</button>
-    <button type="button" id="play">PLAY</button>
+  <div class="rack" id="termRack">
+    <button type="button" class="rbtn on" data-t="MIX">MIX</button>
+    <button type="button" class="rbtn" data-t="808">808</button>
+    <button type="button" class="rbtn" data-t="BEAT">BEAT</button>
+    <button type="button" class="rbtn" data-t="MEL">MEL</button>
+    <button type="button" class="rbtn" data-t="WAVE">WAVE</button>
+    <button type="button" class="rbtn" data-t="FX">FX</button>
+    <button type="button" class="rbtn" data-t="PAD">PAD</button>
+    <button type="button" class="rbtn" data-t="KEY">KEY</button>
+    <button type="button" class="rbtn" data-t="SONG">STR</button>
   </div>
-  <script src="engine.js"></script>
-  <script src="app.js"></script>
+  <div class="ledbar" id="leds"></div>
+</div>
+
+<div id="cards"></div>
+<div class="drawer" id="keyBox"></div>
+<div class="drawer" id="libBox"></div>
+<div class="drawer" id="songBox"></div>
+
+<div class="dock">
+  <button type="button" id="libBtn">LIB</button>
+  <button type="button" id="songBtn">STR</button>
+  <button type="button" id="gen">GEN</button>
+  <button type="button" id="play">PLAY</button>
+</div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  const rack = document.getElementById('termRack');
+  if (!rack) return;
+  const setActive = (tag) => {
+    rack.querySelectorAll('.rbtn').forEach((b) => {
+      b.classList.toggle('on', b.getAttribute('data-t') === tag);
+    });
+  };
+  rack.querySelectorAll('.rbtn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const t = btn.getAttribute('data-t');
+      setActive(t);
+      if (t === 'MIX') {
+        if (typeof st !== 'undefined') {
+          st.page = 'MAIN'; st.libOpen = false; st.keyOpen = false; st.songOpen = false;
+          if (typeof render === 'function') render();
+          if (typeof renderFullPages === 'function') renderFullPages();
+        }
+      } else if (t === 'KEY') {
+        if (typeof st !== 'undefined') { st.page = 'MAIN'; if (typeof renderFullPages === 'function') renderFullPages(); }
+        document.getElementById('keyBtn').click();
+      } else if (t === 'SONG') {
+        if (typeof st !== 'undefined') { st.page = 'MAIN'; if (typeof renderFullPages === 'function') renderFullPages(); }
+        document.getElementById('songBtn').click();
+      } else if (t === 'PAD') {
+        if (typeof openPage === 'function') {
+          st.libOpen = false; st.keyOpen = false; st.songOpen = false;
+          st.page = 'PAD';
+          if (typeof render === 'function') render();
+          if (typeof renderFullPages === 'function') renderFullPages();
+        }
+      } else {
+        if (typeof st !== 'undefined') {
+          st.libOpen = false; st.keyOpen = false; st.songOpen = false;
+          st.libTab = t;
+          st.page = 'LIB';
+          if (typeof render === 'function') render();
+          if (typeof renderFullPages === 'function') renderFullPages();
+        }
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>
