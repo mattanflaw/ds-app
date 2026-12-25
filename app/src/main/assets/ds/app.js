@@ -598,7 +598,7 @@ function renderFullPages() {
     root.innerHTML = '';
     return;
   }
-  root.style.cssText = 'position:fixed;inset:0;z-index:50;background:#09090b;color:#e4e4e7;display:flex;flex-direction:column;padding:10px 12px;gap:8px;overflow-y:auto;font-family:system-ui,sans-serif;';
+  root.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:9999;background:#09090b;color:#e4e4e7;display:flex;flex-direction:column;padding:10px 12px;gap:8px;overflow-y:auto;font-family:system-ui,sans-serif;';
   root.innerHTML = '';
 
   const top = document.createElement('div');
