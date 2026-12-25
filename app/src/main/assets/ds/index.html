@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>D.S</title>
+  <style>
+    :root{--bg:#050508;--card:#0c0c14;--line:#1d1d2e;--v:#8b5cf6;--r:#ef4444;--b:#3b82f6;--txt:#eef;--mut:#7c7c9a}
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{margin:0;padding:12px 12px 92px;background:radial-gradient(circle at 85% 0%,rgba(139,92,246,.18),transparent 45%),radial-gradient(circle at 10% 90%,rgba(59,130,246,.12),transparent 45%),var(--bg);color:var(--txt);font:13px system-ui;min-height:100vh}
+    button{background:#08080f;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-weight:600}
+    button:active{transform:scale(.97)}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px}
+    .brand{font-size:18px;font-weight:800;letter-spacing:4px;color:var(--v)}
+    .pills{display:flex;gap:6px;align-items:center}
+    .pill{padding:6px 10px;font-size:12px;border-radius:99px}
+    .ledbar{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin:8px 0 12px}
+    .led{height:5px;border-radius:3px;background:#181826}
+    .led.b{background:#26263c}
+    .led.on{background:var(--v);box-shadow:0 0 8px var(--v)}
+    .card{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:12px;padding:10px;margin-bottom:8px}
+    .card.off{opacity:.38}
+    .chd{display:grid;grid-template-columns:56px 1fr auto auto auto auto;gap:5px;align-items:center}
+    .cname{font-weight:800;color:var(--c);letter-spacing:1px}
+    .cpat{font-size:12px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mini{padding:6px 8px;font-size:11px;border-radius:8px}
+    .mini.m.on{border-color:var(--r);color:var(--r);background:rgba(239,68,68,.15)}
+    .mini.s.on{border-color:var(--b);color:var(--b);background:rgba(59,130,246,.18)}
+    .mini.lk.on{border-color:var(--v);color:var(--v)}
+    .slider{width:100%;margin-top:8px;accent-color:var(--c)}
+    .drawer{display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:8px}
+    .drawer.open{display:block}
+    .dtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px}
+    .dtabs button.on{border-color:var(--b);color:var(--b)}
+    .vlist{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+    .vlist button{text-align:left;font-size:12px;padding:9px}
+    .vlist button.on{border-color:var(--v);color:var(--v);background:rgba(139,92,246,.12)}
+    .shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+    .srow{display:grid;grid-template-columns:1fr auto auto auto auto;gap:5px;align-items:center;padding:5px 0;border-bottom:1px solid #141420}
+    .srow:last-child{border:0}
+    .srow.pl span{color:var(--v);font-weight:700}
+    .dock{position:fixed;left:0;right:0;bottom:0;background:rgba(5,5,8,.94);border-top:1px solid var(--line);padding:10px 12px;display:grid;grid-template-columns:60px 60px 1fr 1fr;gap:6px}
+    .dock .on{border-color:var(--v);color:var(--v)}
+    #gen{border-color:var(--b);color:var(--b);padding:12px}
+    #play{border-color:var(--r);color:var(--r);padding:12px}
+    #play.on{background:rgba(239,68,68,.16)}
+  </style>
+</head>
+<body>
+  <div class="top">
+    <span class="brand">D.S</span>
+    <div class="pills">
+      <button type="button" class="pill" id="bpmBtn">130 BPM</button>
+      <button type="button" class="pill" id="keyBtn">Bbm</button>
+      <span class="pill" id="secTag" style="color:var(--mut)">INTRO</span>
+    </div>
+  </div>
+  <div class="ledbar" id="leds"></div>
+  <div id="cards"></div>
+  <div class="drawer" id="libBox"></div>
+  <div class="drawer" id="songBox"></div>
+  <div class="dock">
+    <button type="button" id="libBtn">LIB</button>
+    <button type="button" id="songBtn">SONG</button>
+    <button type="button" id="gen">GEN</button>
+    <button type="button" id="play">PLAY</button>
+  </div>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
