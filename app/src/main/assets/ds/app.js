@@ -17,7 +17,11 @@ const KEYS = Array.of(
   { name: 'Bbm', mode: 'Phrygien', notes: 'Bb B Db Eb F Gb Ab', root: 58.27, bpm: 130, sc: Array.of(0, 1, 3, 5, 7, 8, 10) },
   { name: 'Gm', mode: 'Harmonique', notes: 'G A Bb C D Eb F#', root: 49.0, bpm: 149, sc: Array.of(0, 2, 3, 5, 7, 8, 11) },
   { name: 'Fm', mode: 'Phrygien', notes: 'F Gb Ab Bb C Db Eb', root: 43.65, bpm: 136, sc: Array.of(0, 1, 3, 5, 7, 8, 10) },
-  { name: 'C#m', mode: 'Harmonique', notes: 'C# D# E F# G# A C', root: 69.3, bpm: 126, sc: Array.of(0, 2, 3, 5, 7, 8, 11) }
+  { name: 'C#m', mode: 'Harmonique', notes: 'C# D# E F# G# A C', root: 69.3, bpm: 126, sc: Array.of(0, 2, 3, 5, 7, 8, 11) },
+  { name: 'Dm', mode: 'Phrygien', notes: 'D Eb F G A Bb C', root: 73.42, bpm: 134, sc: Array.of(0, 1, 3, 5, 7, 8, 10) },
+  { name: 'Em', mode: 'Harmonique', notes: 'E F# G A B C D#', root: 82.41, bpm: 138, sc: Array.of(0, 2, 3, 5, 7, 8, 11) },
+  { name: 'Abm', mode: 'Phrygien', notes: 'Ab A B Db Eb E Gb', root: 51.91, bpm: 128, sc: Array.of(0, 1, 3, 5, 7, 8, 10) },
+  { name: 'Bm', mode: 'Harmonique', notes: 'B C# D E F# G Bb', root: 61.74, bpm: 142, sc: Array.of(0, 2, 3, 5, 7, 8, 11) }
 );
 const P808 = Array.of(
   { name: 'Glock Long', mood: 's', st: Array.of(0, 10), off: Array.of(0, 1), sl: 10 },
@@ -25,25 +29,53 @@ const P808 = Array.of(
   { name: 'Cash Punch', mood: 'd', st: Array.of(0, 6, 10, 13), off: Array.of(0, 0, 1, 0), sl: 13 },
   { name: 'Creep Walk', mood: 'd', st: Array.of(0, 3, 8, 11), off: Array.of(0, 1, 0, 7), sl: 11 },
   { name: 'Shadow Drop', mood: 's', st: Array.of(0, 12), off: Array.of(0, 3), sl: 12 },
-  { name: 'Alley Bounce', mood: 'd', st: Array.of(0, 4, 7, 10, 14), off: Array.of(0, 0, 1, 3, 1), sl: 14 }
+  { name: 'Alley Bounce', mood: 'd', st: Array.of(0, 4, 7, 10, 14), off: Array.of(0, 0, 1, 3, 1), sl: 14 },
+  { name: 'Diamant Sub', mood: 's', st: Array.of(0, 8, 14), off: Array.of(0, 0, 1), sl: 14 },
+  { name: 'Picasso Glide', mood: 's', st: Array.of(0, 6, 12), off: Array.of(0, 1, 0), sl: 12 },
+  { name: 'Scalpel 808', mood: 'd', st: Array.of(0, 3, 10, 15), off: Array.of(0, 0, 1, 0), sl: 15 },
+  { name: 'Givre Drop', mood: 's', st: Array.of(0, 10, 15), off: Array.of(0, 0, 1), sl: 15 },
+  { name: 'Carbone Slide', mood: 'd', st: Array.of(0, 7, 11, 14), off: Array.of(0, 1, 0, 3), sl: 14 },
+  { name: 'Nuit Froide', mood: 's', st: Array.of(0, 4, 12), off: Array.of(0, 0, 0), sl: 12 }
 );
 const PBEAT = Array.of(
   { name: 'Cold Space', mood: 's', hats: Array.of(0, 2, 4, 6, 8, 10, 12, 14), rolls: Array.of(15) },
   { name: 'Late Roll', mood: 's', hats: Array.of(0, 2, 4, 6, 8, 10, 12, 14, 15), rolls: Array.of(14) },
   { name: 'Triplet Hat', mood: 'd', hats: Array.of(0, 2, 3, 4, 6, 8, 10, 11, 12, 14, 15), rolls: Array.of(3, 11, 15) },
-  { name: 'Hard Memphis', mood: 'd', hats: Array.of(0, 1, 2, 4, 6, 7, 8, 10, 12, 14, 15), rolls: Array.of(7, 15) }
+  { name: 'Hard Memphis', mood: 'd', hats: Array.of(0, 1, 2, 4, 6, 7, 8, 10, 12, 14, 15), rolls: Array.of(7, 15) },
+  { name: 'Surgical Space', mood: 's', hats: Array.of(0, 4, 6, 8, 12, 14), rolls: Array.of(14) },
+  { name: 'Glass Triplet', mood: 's', hats: Array.of(0, 2, 4, 6, 8, 10, 11, 12, 14), rolls: Array.of(11) },
+  { name: 'Diamant Pulse', mood: 's', hats: Array.of(0, 2, 6, 8, 10, 14, 15), rolls: Array.of(15) },
+  { name: 'Ice Stutter', mood: 'd', hats: Array.of(0, 1, 2, 6, 8, 9, 10, 14, 15), rolls: Array.of(1, 9, 15) },
+  { name: 'Picasso Crisp', mood: 'd', hats: Array.of(0, 2, 3, 6, 8, 10, 12, 13, 14), rolls: Array.of(3, 13) },
+  { name: 'Zero Heat', mood: 's', hats: Array.of(0, 4, 8, 12, 15), rolls: Array.of(15) }
 );
 const PMEL = Array.of(
   { name: 'Alley Bell', mode: 'Phrygien', deg: Array.of(0, -1, 1, -1, 0, -1, 4, -1, 0, -1, 1, -1, 2, -1, 1, -1) },
   { name: 'Crypt Loop', mode: 'Phrygien', deg: Array.of(0, -1, -1, 1, 0, -1, 2, -1, 1, -1, 0, -1, 4, -1, -1, -1) },
   { name: 'Iron Tension', mode: 'Harmonique', deg: Array.of(0, -1, 2, -1, 4, -1, 5, -1, 4, -1, 2, -1, 6, -1, 0, -1) },
-  { name: 'Night Chime', mode: 'Harmonique', deg: Array.of(0, -1, 4, -1, 1, -1, 4, -1, 0, -1, 2, -1, 1, -1, -1, -1) }
+  { name: 'Night Chime', mode: 'Harmonique', deg: Array.of(0, -1, 4, -1, 1, -1, 4, -1, 0, -1, 2, -1, 1, -1, -1, -1) },
+  { name: 'Diamant Noir', mode: 'Phrygien', deg: Array.of(0, -1, -1, 4, -1, -1, 1, -1, 0, -1, -1, -1, 5, -1, 4, -1) },
+  { name: 'Picasso Glass', mode: 'Harmonique', deg: Array.of(4, -1, 0, -1, 4, -1, 1, -1, 4, -1, 2, -1, 6, -1, 0, -1) },
+  { name: 'Scalpel Cut', mode: 'Phrygien', deg: Array.of(0, -1, -1, 1, -1, -1, 0, -1, -1, 4, -1, -1, 1, -1, -1, -1) },
+  { name: 'Chambre Froide', mode: 'Phrygien', deg: Array.of(0, -1, -1, -1, 5, -1, 4, -1, 0, -1, -1, -1, 1, -1, 0, -1) },
+  { name: 'Carbone V', mode: 'Harmonique', deg: Array.of(0, -1, 4, -1, -1, -1, 4, -1, 6, -1, -1, -1, 0, -1, 4, -1) },
+  { name: 'Givre 2AM', mode: 'Phrygien', deg: Array.of(4, -1, -1, 2, -1, 1, -1, 0, -1, -1, 4, -1, 1, -1, 0, -1) },
+  { name: 'Lame Grise', mode: 'Harmonique', deg: Array.of(0, -1, -1, 6, 0, -1, -1, -1, 2, -1, -1, 6, 0, -1, -1, -1) },
+  { name: 'Balle Froide', mode: 'Phrygien', deg: Array.of(1, -1, 0, -1, -1, -1, 1, -1, 0, -1, 1, -1, 4, -1, 0, -1) },
+  { name: 'Marbre Noir', mode: 'Harmonique', deg: Array.of(0, -1, 2, -1, 4, -1, -1, 6, 4, -1, -1, 2, 6, -1, 0, -1) },
+  { name: 'Ice Drill', mode: 'Phrygien', deg: Array.of(0, -1, 1, -1, 0, -1, 5, -1, 4, -1, -1, 1, 0, -1, -1, 4) },
+  { name: 'Zero Chaleur', mode: 'Harmonique', deg: Array.of(0, -1, -1, -1, -1, -1, 4, -1, 6, -1, -1, -1, 0, -1, -1, -1) },
+  { name: 'Vitre Teintée', mode: 'Phrygien', deg: Array.of(2, -1, -1, 4, -1, -1, 1, -1, 0, -1, -1, 2, -1, 1, -1, -1) }
 );
 const PFX = Array.of(
   { name: 'Ice Vault', drive: 0.35, rev: 0.28 },
   { name: 'Dirty Tape', drive: 0.65, rev: 0.22 },
   { name: 'Raw Sub', drive: 0.85, rev: 0.14 },
-  { name: 'Hollow Room', drive: 0.45, rev: 0.42 }
+  { name: 'Hollow Room', drive: 0.45, rev: 0.42 },
+  { name: 'Glacial Dry', drive: 0.22, rev: 0.12 },
+  { name: 'Diamant Chamber', drive: 0.40, rev: 0.34 },
+  { name: 'Surgical Tape', drive: 0.55, rev: 0.10 },
+  { name: 'Cryo Sub', drive: 0.72, rev: 0.18 }
 );
 const STRUCTURES = Array.of(
   {
@@ -94,7 +126,16 @@ const STRUCTURES = Array.of(
 );
 const BARS = Array.of(2, 4, 8);
 const MODES = Array.of('LPF', 'Full', 'Light', 'Half');
-const PWAVE = Array.of({ name: 'Nuit I-bVI', mode: 'minor' }, { name: 'Velours Mineur', mode: 'minor' });
+const PWAVE = Array.of(
+  { name: 'Nuit I-bVI', mode: 'minor' },
+  { name: 'Velours Mineur', mode: 'minor' },
+  { name: 'Diamant Noir I-bII', mode: 'minor' },
+  { name: 'Picasso Drone', mode: 'minor' },
+  { name: 'Chambre Froide', mode: 'minor' },
+  { name: 'Carbone Sub', mode: 'minor' },
+  { name: 'Givre I-bVI', mode: 'minor' },
+  { name: 'Salle Blanche', mode: 'minor' }
+);
 const LIB_MAP = { '808': P808, BEAT: PBEAT, MEL: PMEL, WAVE: PWAVE, FX: PFX };
 const cloneSong = (idx) => STRUCTURES.at(idx).blocks.map((b) => ({ ...b }));
 
@@ -137,7 +178,6 @@ function openPage(pg, tab) {
   if (tab) st.libTab = tab;
   st.libOpen = pg === 'LIB';
   st.songOpen = false;
-  st.page = 'LIB';
   st.keyOpen = false;
   render();
 }
