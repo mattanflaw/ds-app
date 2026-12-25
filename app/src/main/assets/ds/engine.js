@@ -18,18 +18,18 @@ window.DSEngine = (function () {
 
     const bassBus = ctx.createBiquadFilter();
     bassBus.type = 'lowpass';
-    bassBus.frequency.value = 195;
+    bassBus.frequency.value = 175;
     bassBus.connect(master);
 
     const revGain = ctx.createGain();
     revGain.gain.value = 0.14;
     const dly = ctx.createDelay(0.5);
-    dly.delayTime.value = 0.19;
+    dly.delayTime.value = 0.16;
     const dlyLp = ctx.createBiquadFilter();
     dlyLp.type = 'lowpass';
-    dlyLp.frequency.value = 1850;
+    dlyLp.frequency.value = 1500;
     const dlyFb = ctx.createGain();
-    dlyFb.gain.value = 0.32;
+    dlyFb.gain.value = 0.20;
     revGain.connect(dly);
     dly.connect(dlyLp);
     dlyLp.connect(dlyFb);
@@ -117,8 +117,6 @@ window.DSEngine = (function () {
     clapBP.frequency.value = 1450;
     clapBP.Q.value = 1.1;
     clapBP.connect(master);
-    clapBP.connect(revGain);
-
     const hatHP = ctx.createBiquadFilter();
     hatHP.type = 'highpass';
     hatHP.frequency.value = 6800;
@@ -229,7 +227,7 @@ window.DSEngine = (function () {
     }
 
     return {
-      revGain,
+      revGain, dly, dlyLp, dlyFb, bassBus,
       kick: (t, v) => playSample(kickBuf, t, 0.72 * v),
       clap: playClap,
       hat: playHat,

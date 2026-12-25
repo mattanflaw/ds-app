@@ -9,6 +9,7 @@ function ensureExtraState() {
   if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
   if (st.padTone === undefined) st.padTone = 0.55;
   if (st.padHold === undefined) st.padHold = true;
+  if (!st.fxCfg) st.fxCfg = { drive: 0.32, rev: 0.14, dlyTime: 0.16, dlyFb: 0.20, dlyLp: 1500, subCut: 175 };
 }
 const semi = (base, st) => +(base * Math.pow(2, st / 12)).toFixed(2);
 const pick = (arr) => arr.at(Math.floor(Math.random() * arr.length));
@@ -254,7 +255,7 @@ function schedule(sIdx, t, bNum) {
   const curM = activeItem('MEL', bNum);
   const curF = activeItem('FX', bNum);
   const fxOn = audible('FX');
-  if (eng) eng.revGain.gain.setValueAtTime(fxOn ? curF.rev * st.vol.FX : 0.04, t);
+  if (eng) eng.revGain.gain.setValueAtTime(fxOn ? (st.fxCfg ? st.fxCfg.rev : curF.rev) * st.vol.FX : 0.0, t);
   const dark = sec.mode === 'LPF' && fxOn;
   const half = sec.mode === 'Half' && fxOn;
   const full = sec.mode === 'Full';
@@ -265,7 +266,7 @@ function schedule(sIdx, t, bNum) {
     if (pos !== -1) {
       const f = semi(st.key.root, cur8.off.at(pos));
       const sl = sIdx === cur8.sl ? semi(f, 3) : 0;
-      eng.bass(t, f, sl, 0.58, fxOn ? curF.drive : 0.25, st.vol['808']);
+      eng.bass(t, f, sl, 0.50, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.20, st.vol['808']);
       if (sIdx === 0 || full) eng.kick(t, st.vol.BEAT);
     }
   }
@@ -455,6 +456,83 @@ function render() {
       b.onclick = () => { st.libTab = t; render(); };
       tabs.appendChild(b);
     });
+    if (st.libTab === 'FX') {
+      const note = document.createElement('div');
+      note.style.cssText = 'font-size:10px;color:#71717a;padding:2px 0 4px;letter-spacing:0.06em;';
+      note.textContent = 'CLAP / HAT / 808 : 100% SEC · ÉCHO UNIQUEMENT SUR MEL / WAVE';
+      root.appendChild(note);
+
+      const pRow = document.createElement('div');
+      pRow.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;';
+      (typeof PFX !== 'undefined' ? PFX : []).forEach((fx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const isOn = Math.abs(st.fxCfg.drive - fx.drive) < 0.02 && Math.abs(st.fxCfg.rev - fx.rev) < 0.02;
+        b.className = 'mini' + (isOn ? ' on' : '');
+        b.style.cssText = 'font-size:10px;padding:4px 8px;';
+        b.textContent = fx.name;
+        b.onclick = () => {
+          st.fxCfg.drive = fx.drive;
+          st.fxCfg.rev = fx.rev;
+          st.banks.FX = Array.of(fx);
+          applyFxCfg();
+          if (typeof previewLibItem === 'function') previewLibItem('FX', fx);
+          renderFullPages();
+        };
+        pRow.appendChild(b);
+      });
+      root.appendChild(pRow);
+
+      const makeSlider = (label, min, max, step, val, fmt, onChange) => {
+        const box = document.createElement('div');
+        box.style.cssText = 'display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid #27272a;border-radius:8px;background:#111113;';
+        const head = document.createElement('div');
+        head.style.cssText = 'display:flex;justify-content:space-between;font-size:11px;color:#e4e4e7;letter-spacing:0.06em;';
+        const lb = document.createElement('span');
+        lb.textContent = label;
+        const readout = document.createElement('span');
+        readout.style.color = '#38bdf8';
+        readout.textContent = fmt(val);
+        head.append(lb, readout);
+
+        const inp = document.createElement('input');
+        inp.type = 'range';
+        inp.min = String(min);
+        inp.max = String(max);
+        inp.step = String(step);
+        inp.value = String(val);
+        inp.style.cssText = 'width:100%;accent-color:#38bdf8;';
+        inp.oninput = () => {
+          const nv = parseFloat(inp.value);
+          readout.textContent = fmt(nv);
+          onChange(nv);
+          applyFxCfg();
+        };
+        box.append(head, inp);
+        return box;
+      };
+
+      const panel = document.createElement('div');
+      panel.style.cssText = 'display:grid;grid-template-columns:1fr;gap:6px;';
+      panel.appendChild(makeSlider('DRIVE 808', 0, 1, 0.01, st.fxCfg.drive, (v) => Math.round(v * 100) + '%', (v) => { st.fxCfg.drive = v; }));
+      panel.appendChild(makeSlider('SUB CUT 808', 90, 260, 1, st.fxCfg.subCut, (v) => Math.round(v) + ' Hz', (v) => { st.fxCfg.subCut = v; }));
+      panel.appendChild(makeSlider('MIX ÉCHO (MEL/WAVE)', 0, 0.6, 0.01, st.fxCfg.rev, (v) => Math.round(v * 100) + '%', (v) => { st.fxCfg.rev = v; }));
+      panel.appendChild(makeSlider('TEMPS ÉCHO', 0.06, 0.38, 0.01, st.fxCfg.dlyTime, (v) => Math.round(v * 1000) + ' ms', (v) => { st.fxCfg.dlyTime = v; }));
+      panel.appendChild(makeSlider('FEEDBACK ÉCHO', 0, 0.55, 0.01, st.fxCfg.dlyFb, (v) => Math.round(v * 100) + '%', (v) => { st.fxCfg.dlyFb = v; }));
+      panel.appendChild(makeSlider('FILTRE ÉCHO (LPF)', 500, 4000, 50, st.fxCfg.dlyLp, (v) => Math.round(v) + ' Hz', (v) => { st.fxCfg.dlyLp = v; }));
+      root.appendChild(panel);
+
+      const testBtn = document.createElement('button');
+      testBtn.type = 'button';
+      testBtn.textContent = '▶ TEST FX';
+      testBtn.style.cssText = 'margin-top:6px;padding:10px;border:1px solid #38bdf8;border-radius:8px;background:#18181b;color:#38bdf8;font-size:12px;letter-spacing:0.1em;';
+      testBtn.onclick = () => {
+        if (typeof previewLibItem === 'function') previewLibItem('FX', { drive: st.fxCfg.drive, rev: st.fxCfg.rev });
+        setTimeout(applyFxCfg, 20);
+      };
+      root.appendChild(testBtn);
+      return;
+    }
     const list = document.createElement('div');
     list.className = 'vlist';
     const bank = st.banks[st.libTab];
@@ -833,4 +911,16 @@ function previewLibItem(tab, item) {
     eng.bell(t0 + stepDur * 2, semi(root * 4, sc.at(0)), false, 0.7);
     eng.bass(t0 + stepDur * 4, root, 0, 0.5, item.drive || 0.4, 0.7);
   }
+}
+
+function applyFxCfg() {
+  ensureExtraState();
+  if (!eng || !ctx) return;
+  const now = ctx.currentTime;
+  const c = st.fxCfg;
+  if (eng.revGain) eng.revGain.gain.setValueAtTime(audible('FX') ? c.rev * st.vol.FX : 0.0, now);
+  if (eng.dly) eng.dly.delayTime.setValueAtTime(c.dlyTime, now);
+  if (eng.dlyFb) eng.dlyFb.gain.setValueAtTime(c.dlyFb, now);
+  if (eng.dlyLp) eng.dlyLp.frequency.setValueAtTime(c.dlyLp, now);
+  if (eng.bassBus) eng.bassBus.frequency.setValueAtTime(c.subCut, now);
 }
