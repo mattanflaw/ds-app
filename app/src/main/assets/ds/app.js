@@ -679,7 +679,7 @@ function renderFullPages() {
   };
 
   if (st.page === 'LIB') {
-    root.appendChild(chipRow('CAT', Array.of('BEAT', '808', 'MEL', 'WAVE'), st.libTab, (t) => { st.libTab = t; }));
+    root.appendChild(chipRow('CAT', Array.of('BEAT', '808', 'MEL', 'WAVE', 'FX'), st.libTab, (t) => { st.libTab = t; }));
     if (st.libTab === 'MEL') {
       root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
       root.appendChild(chipRow('INST', Array.of('PIANO', 'CLOCHE', 'MIX'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
@@ -697,20 +697,37 @@ function renderFullPages() {
     const bank = st.banks[st.libTab] || Array.of();
     pool.forEach((item) => {
       const active = bank.includes(item);
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;align-items:stretch;gap:6px;';
+
+      const playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.textContent = '▶';
+      playBtn.style.cssText = 'min-width:42px;border:1px solid #3f3f46;background:#18181b;color:#38bdf8;font-size:13px;border-radius:6px;cursor:pointer;';
+      playBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        previewLibItem(st.libTab, item);
+        playBtn.style.borderColor = '#38bdf8';
+        setTimeout(() => { playBtn.style.borderColor = '#3f3f46'; }, 280);
+      };
+
       const row = document.createElement('button');
       row.type = 'button';
-      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid ' + (active ? '#3b82f6' : '#27272a') + ';background:' + (active ? '#18181b' : 'transparent') + ';color:#e4e4e7;font-size:12px;border-radius:6px;text-align:left;';
+      row.style.cssText = 'flex:1;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid ' + (active ? '#3b82f6' : '#27272a') + ';background:' + (active ? '#18181b' : 'transparent') + ';color:#e4e4e7;font-size:12px;border-radius:6px;text-align:left;';
       const left = document.createElement('span');
       left.textContent = item.name || 'Pattern';
       const right = document.createElement('span');
       right.style.cssText = 'font-size:10px;color:#71717a;';
-      right.textContent = (item.mode || st.melCfg.style) + (active ? ' · ACTIF' : '');
+      right.textContent = (item.mode || (item.rev !== undefined ? 'REV ' + Math.round(item.rev * 100) + '%' : st.melCfg.style)) + (active ? ' · ACTIF' : '');
       row.append(left, right);
       row.onclick = () => {
         if (typeof toggleBankItem === 'function') toggleBankItem(st.libTab, item);
-        render();
+        if (typeof render === 'function') render();
+        renderFullPages();
       };
-      list.appendChild(row);
+
+      wrap.append(playBtn, row);
+      list.appendChild(wrap);
     });
     root.appendChild(list);
   } else {
@@ -741,5 +758,79 @@ function renderFullPages() {
       grid.appendChild(pad);
     });
     root.appendChild(grid);
+  }
+}
+
+function previewLibItem(tab, item) {
+  if (!item) return;
+  ensureExtraState();
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+  if (ctx.state === 'suspended') ctx.resume();
+  if (!eng && window.DSEngine) eng = window.DSEngine.create(ctx);
+  if (!eng) return;
+
+  const t0 = ctx.currentTime + 0.03;
+  const stepDur = 60 / (st.bpm || 130) / 4;
+  const sc = st.key.sc;
+  const root = st.key.root;
+
+  if (tab === 'MEL') {
+    const inst = (st.melCfg && st.melCfg.inst) || st.melInst || 'MIX';
+    const playMode = (st.melCfg && st.melCfg.play) || 'SEUL';
+    const inv = (st.melCfg && st.melCfg.inv) || 0;
+    const degs = item.deg || [];
+    for (let i = 0; i < degs.length; i++) {
+      const d = degs[i];
+      if (d < 0) continue;
+      const t = t0 + i * stepDur;
+      const f = semi(root * 4, sc.at(d % sc.length));
+      const pv = (freq, g) => {
+        if (inst === 'CLOCHE' && eng.glass) eng.glass(t, freq * 2, false, 0.72 * g);
+        else if ((i === 6 || i === 14) && inst === 'MIX' && eng.glass) eng.glass(t, freq * 2, false, 0.65 * g);
+        else eng.bell(t, freq, false, 0.72 * g);
+      };
+      pv(f, 1.0);
+      const d3 = (d + 2 + inv * 2) % sc.length;
+      const d5 = (d + 4 + inv * 2) % sc.length;
+      if (playMode === 'CHORD' || st.melChord) {
+        pv(semi(root * 4, sc.at(d3)), 0.42);
+        pv(semi(root * 4, sc.at(d5)), 0.36);
+      } else if (playMode === 'ARP') {
+        const arpPick = (i % 3 === 1) ? d3 : (i % 3 === 2 ? d5 : d % sc.length);
+        pv(semi(root * 8, sc.at(arpPick)), 0.55);
+      }
+    }
+  } else if (tab === '808') {
+    const stArr = item.st || [];
+    const offArr = item.off || [];
+    eng.kick(t0, 0.75);
+    for (let i = 0; i < stArr.length; i++) {
+      const sIdx = stArr[i];
+      const t = t0 + sIdx * stepDur;
+      const f = semi(root, offArr[i] || 0);
+      const sl = sIdx === item.sl ? semi(f, 3) : 0;
+      eng.bass(t, f, sl, 0.55, 0.35, 0.85);
+    }
+  } else if (tab === 'BEAT') {
+    eng.kick(t0, 0.8);
+    eng.clap(t0 + 8 * stepDur, 0.85);
+    const hats = item.hats || [];
+    const rolls = item.rolls || [];
+    hats.forEach((h) => {
+      const t = t0 + h * stepDur;
+      eng.hat(t, 0.85);
+      if (rolls.includes(h)) {
+        const sub = stepDur / 3;
+        eng.hat(t + sub, 0.65);
+        eng.hat(t + sub * 2, 0.50);
+      }
+    });
+  } else if (tab === 'WAVE') {
+    if (eng.pad) eng.pad(t0, root * 2, stepDur * 14, 0.85, 0);
+  } else if (tab === 'FX') {
+    if (eng.revGain) eng.revGain.gain.setValueAtTime((item.rev || 0.2) * 0.85, t0);
+    eng.clap(t0, 0.75);
+    eng.bell(t0 + stepDur * 2, semi(root * 4, sc.at(0)), false, 0.7);
+    eng.bass(t0 + stepDur * 4, root, 0, 0.5, item.drive || 0.4, 0.7);
   }
 }
