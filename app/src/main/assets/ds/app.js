@@ -2,10 +2,10 @@ const semi = (base, st) => +(base * Math.pow(2, st / 12)).toFixed(2);
 const pick = (arr) => arr.at(Math.floor(Math.random() * arr.length));
 
 const KEYS = Array.of(
-  { name: 'Bbm', root: 58.27, bpm: 130, sc: Array.of(0, 1, 3, 5, 7, 8, 10) },
-  { name: 'Gm', root: 49.0, bpm: 149, sc: Array.of(0, 2, 3, 5, 7, 8, 11) },
-  { name: 'Fm', root: 43.65, bpm: 136, sc: Array.of(0, 1, 3, 5, 7, 8, 10) },
-  { name: 'C#m', root: 69.3, bpm: 126, sc: Array.of(0, 2, 3, 5, 7, 8, 11) }
+  { name: 'Bbm', mode: 'Phrygien', notes: 'Bb B Db Eb F Gb Ab', root: 58.27, bpm: 130, sc: Array.of(0, 1, 3, 5, 7, 8, 10) },
+  { name: 'Gm', mode: 'Harmonique', notes: 'G A Bb C D Eb F#', root: 49.0, bpm: 149, sc: Array.of(0, 2, 3, 5, 7, 8, 11) },
+  { name: 'Fm', mode: 'Phrygien', notes: 'F Gb Ab Bb C Db Eb', root: 43.65, bpm: 136, sc: Array.of(0, 1, 3, 5, 7, 8, 10) },
+  { name: 'C#m', mode: 'Harmonique', notes: 'C# D# E F# G# A C', root: 69.3, bpm: 126, sc: Array.of(0, 2, 3, 5, 7, 8, 11) }
 );
 const P808 = Array.of(
   { name: 'Glock Long', mood: 's', st: Array.of(0, 10), off: Array.of(0, 1), sl: 10 },
@@ -22,10 +22,10 @@ const PBEAT = Array.of(
   { name: 'Hard Memphis', mood: 'd', hats: Array.of(0, 1, 2, 4, 6, 7, 8, 10, 12, 14, 15), rolls: Array.of(7, 15) }
 );
 const PMEL = Array.of(
-  { name: 'Alley Bell', deg: Array.of(0, -1, 1, -1, 0, -1, 4, -1, 0, -1, 1, -1, 2, -1, 1, -1) },
-  { name: 'Crypt Loop', deg: Array.of(0, -1, -1, 1, 0, -1, 2, -1, 1, -1, 0, -1, 4, -1, -1, -1) },
-  { name: 'Iron Tension', deg: Array.of(0, -1, 2, -1, 4, -1, 5, -1, 4, -1, 2, -1, 6, -1, 0, -1) },
-  { name: 'Night Chime', deg: Array.of(0, -1, 4, -1, 1, -1, 4, -1, 0, -1, 2, -1, 1, -1, -1, -1) }
+  { name: 'Alley Bell', mode: 'Phrygien', deg: Array.of(0, -1, 1, -1, 0, -1, 4, -1, 0, -1, 1, -1, 2, -1, 1, -1) },
+  { name: 'Crypt Loop', mode: 'Phrygien', deg: Array.of(0, -1, -1, 1, 0, -1, 2, -1, 1, -1, 0, -1, 4, -1, -1, -1) },
+  { name: 'Iron Tension', mode: 'Harmonique', deg: Array.of(0, -1, 2, -1, 4, -1, 5, -1, 4, -1, 2, -1, 6, -1, 0, -1) },
+  { name: 'Night Chime', mode: 'Harmonique', deg: Array.of(0, -1, 4, -1, 1, -1, 4, -1, 0, -1, 2, -1, 1, -1, -1, -1) }
 );
 const PFX = Array.of(
   { name: 'Ice Vault', drive: 0.35, rev: 0.28 },
@@ -88,22 +88,25 @@ const cloneSong = (idx) => STRUCTURES.at(idx).blocks.map((b) => ({ ...b }));
 const st = {
   key: KEYS.at(0),
   bpm: 130,
-  p808: P808.at(0),
-  pBeat: PBEAT.at(0),
-  pMel: PMEL.at(0),
-  pFx: PFX.at(0),
+  banks: {
+    '808': Array.of(P808.at(0), P808.at(1)),
+    BEAT: Array.of(PBEAT.at(0)),
+    MEL: Array.of(PMEL.at(0)),
+    FX: Array.of(PFX.at(0))
+  },
   vol: { '808': 0.9, BEAT: 0.85, MEL: 0.72, FX: 0.7 },
   mute: new Set(),
   solo: new Set(),
   lock: new Set(),
   strIdx: 0,
   song: cloneSong(0),
+  keyOpen: false,
   libOpen: false,
   libTab: '808',
   songOpen: false
 };
 let ctx = null, eng = null, timer = null, playing = false;
-let nextT = 0, step = 0, bar = 0, secIdx = 0;
+let nextT = 0, step = 0, bar = 0, totalBars = 0, secIdx = 0;
 
 const ledsEl = document.getElementById('leds');
 for (let i = 0; i < 16; i++) {
@@ -113,24 +116,52 @@ for (let i = 0; i < 16; i++) {
 }
 
 const audible = (id) => (st.solo.size > 0 ? st.solo.has(id) : !st.mute.has(id));
-const getCur = (id) => (id === '808' ? st.p808 : id === 'BEAT' ? st.pBeat : id === 'MEL' ? st.pMel : st.pFx);
-const setCur = (id, v) => {
-  if (id === '808') st.p808 = v;
-  if (id === 'BEAT') st.pBeat = v;
-  if (id === 'MEL') st.pMel = v;
-  if (id === 'FX') st.pFx = v;
-};
+const activeItem = (id, bNum) => st.banks[id].at(bNum % st.banks[id].length);
 
 function openLib(tab) {
   st.libTab = tab;
   st.libOpen = true;
   st.songOpen = false;
+  st.keyOpen = false;
   render();
+}
+
+function toggleBankItem(id, item) {
+  const bank = st.banks[id];
+  const idx = bank.indexOf(item);
+  if (idx !== -1 && bank.length > 1) bank.splice(idx, 1);
+  else if (idx === -1) {
+    if (bank.length >= 4) bank.shift();
+    bank.push(item);
+  }
+}
+
+function buildBank(pool, count) {
+  const res = Array.of();
+  const copy = pool.slice();
+  while (res.length < count && copy.length > 0) {
+    res.push(copy.splice(Math.floor(Math.random() * copy.length), 1).at(0));
+  }
+  return res;
 }
 
 function rndTrack(id) {
   if (st.lock.has(id)) return;
-  setCur(id, pick(LIB_MAP[id]));
+  const count = Math.min(4, Math.max(1, st.banks[id].length));
+  if (id === 'MEL') {
+    const match = PMEL.filter((m) => m.mode === st.key.mode);
+    st.banks.MEL = buildBank(match.length ? match : PMEL, count);
+    return;
+  }
+  st.banks[id] = buildBank(LIB_MAP[id], count);
+}
+
+function rndHarmonyKey() {
+  const others = KEYS.filter((k) => k !== st.key);
+  st.key = pick(others.length ? others : KEYS);
+  st.bpm = st.key.bpm;
+  rndTrack('MEL');
+  render();
 }
 
 function genAll() {
@@ -140,45 +171,53 @@ function genAll() {
   }
   rndTrack('808');
   if (!st.lock.has('BEAT')) {
-    st.pBeat = pick(PBEAT.filter((b) => b.mood === st.p808.mood));
+    const mood = st.banks['808'].at(0).mood;
+    const pool = PBEAT.filter((b) => b.mood === mood);
+    const count = Math.min(4, Math.max(1, st.banks.BEAT.length));
+    st.banks.BEAT = buildBank(pool.length ? pool : PBEAT, count);
   }
   rndTrack('MEL');
   rndTrack('FX');
   const hb = pick(Array.of(4, 8));
-  st.song.forEach((s) => { s.bars = s.name.includes('Hook') || s.name.includes('Drop') ? hb : s.name === 'Verse' ? 8 : pick(Array.of(2, 4)); });
+  st.song.forEach((s) => {
+    s.bars = s.name.includes('Hook') || s.name.includes('Drop') ? hb : s.name === 'Verse' ? 8 : pick(Array.of(2, 4));
+  });
   render();
 }
-
-function schedule(sIdx, t) {
+function schedule(sIdx, t, bNum) {
   const sec = st.song.at(secIdx);
+  const cur8 = activeItem('808', bNum);
+  const curB = activeItem('BEAT', bNum);
+  const curM = activeItem('MEL', bNum);
+  const curF = activeItem('FX', bNum);
   const fxOn = audible('FX');
-  if (eng) eng.revGain.gain.setValueAtTime(fxOn ? st.pFx.rev * st.vol.FX : 0.04, t);
+  if (eng) eng.revGain.gain.setValueAtTime(fxOn ? curF.rev * st.vol.FX : 0.04, t);
   const dark = sec.mode === 'LPF' && fxOn;
   const half = sec.mode === 'Half' && fxOn;
   const full = sec.mode === 'Full';
   const light = sec.mode === 'Light';
 
   if (audible('808') && (full || light)) {
-    const pos = st.p808.st.indexOf(sIdx);
+    const pos = cur8.st.indexOf(sIdx);
     if (pos !== -1) {
-      const f = semi(st.key.root, st.p808.off.at(pos));
-      const sl = sIdx === st.p808.sl ? semi(f, 3) : 0;
-      eng.bass(t, f, sl, 0.58, fxOn ? st.pFx.drive : 0.25, st.vol['808']);
+      const f = semi(st.key.root, cur8.off.at(pos));
+      const sl = sIdx === cur8.sl ? semi(f, 3) : 0;
+      eng.bass(t, f, sl, 0.58, fxOn ? curF.drive : 0.25, st.vol['808']);
       if (sIdx === 0 || full) eng.kick(t, st.vol.BEAT);
     }
   }
   if (audible('BEAT') && (full || light)) {
     if (sIdx === 8) eng.clap(t, st.vol.BEAT);
-    const hats = light ? PBEAT.at(0).hats : st.pBeat.hats;
+    const hats = light ? PBEAT.at(0).hats : curB.hats;
     if (hats.includes(sIdx)) eng.hat(t, st.vol.BEAT);
-    if (full && st.pBeat.rolls.includes(sIdx)) {
+    if (full && curB.rolls.includes(sIdx)) {
       const sub = (60 / st.bpm / 4) / 3;
       eng.hat(t + sub, st.vol.BEAT * 0.72);
       eng.hat(t + sub * 2, st.vol.BEAT * 0.58);
     }
   }
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
-    const d = st.pMel.deg.at(half ? sIdx / 2 : sIdx);
+    const d = curM.deg.at(half ? sIdx / 2 : sIdx);
     if (d >= 0) {
       const f = semi(st.key.root * (half ? 2 : 4), st.key.sc.at(d % st.key.sc.length));
       eng.bell(t, f, dark, st.vol.MEL);
@@ -195,30 +234,35 @@ function schedule(sIdx, t) {
 
 function pump() {
   while (nextT < ctx.currentTime + 0.14) {
-    schedule(step, nextT);
+    schedule(step, nextT, totalBars);
     nextT += 60 / st.bpm / 4;
     step = (step + 1) % 16;
-    if (step === 0 && ++bar >= st.song.at(secIdx).bars) {
-      bar = 0;
-      secIdx = (secIdx + 1) % st.song.length;
+    if (step === 0) {
+      totalBars += 1;
+      if (++bar >= st.song.at(secIdx).bars) {
+        bar = 0;
+        secIdx = (secIdx + 1) % st.song.length;
+      }
     }
   }
 }
-
 function render() {
   document.getElementById('bpmBtn').textContent = st.bpm + ' BPM';
-  document.getElementById('keyBtn').textContent = st.key.name;
+  const kBtn = document.getElementById('keyBtn');
+  kBtn.textContent = st.key.name;
+  kBtn.classList.toggle('on', st.keyOpen);
   document.getElementById('libBtn').classList.toggle('on', st.libOpen);
   document.getElementById('songBtn').classList.toggle('on', st.songOpen);
 
   const box = document.getElementById('cards');
   box.innerHTML = '';
   Array.of(
-    { id: '808', c: '#ef4444', pat: st.p808.name },
-    { id: 'BEAT', c: '#3b82f6', pat: st.pBeat.name },
-    { id: 'MEL', c: '#8b5cf6', pat: st.pMel.name },
-    { id: 'FX', c: '#e2e8f0', pat: st.pFx.name }
+    { id: '808', c: '#ef4444' },
+    { id: 'BEAT', c: '#3b82f6' },
+    { id: 'MEL', c: '#8b5cf6' },
+    { id: 'FX', c: '#e2e8f0' }
   ).forEach((d) => {
+    const bank = st.banks[d.id];
     const card = document.createElement('div');
     card.className = 'card' + (audible(d.id) ? '' : ' off');
     card.style.setProperty('--c', d.c);
@@ -228,7 +272,7 @@ function render() {
     nm.className = 'cname'; nm.textContent = d.id;
     nm.onclick = () => openLib(d.id);
     const pt = document.createElement('span');
-    pt.className = 'cpat'; pt.textContent = d.pat;
+    pt.className = 'cpat'; pt.textContent = bank.length + '/4 · ' + bank.at(0).name;
     pt.onclick = () => openLib(d.id);
     const rn = document.createElement('button');
     rn.type = 'button'; rn.className = 'mini'; rn.textContent = '🎲';
@@ -236,15 +280,27 @@ function render() {
     const lk = document.createElement('button');
     lk.type = 'button'; lk.className = 'mini lk' + (st.lock.has(d.id) ? ' on' : '');
     lk.textContent = st.lock.has(d.id) ? '🔒' : '🔓';
-    lk.onclick = () => { if (st.lock.has(d.id)) st.lock.delete(d.id); else st.lock.add(d.id); render(); };
+    lk.onclick = () => {
+      if (st.lock.has(d.id)) st.lock.delete(d.id);
+      else st.lock.add(d.id);
+      render();
+    };
     const m = document.createElement('button');
     m.type = 'button'; m.className = 'mini m' + (st.mute.has(d.id) ? ' on' : '');
     m.textContent = 'M';
-    m.onclick = () => { if (st.mute.has(d.id)) st.mute.delete(d.id); else st.mute.add(d.id); render(); };
+    m.onclick = () => {
+      if (st.mute.has(d.id)) st.mute.delete(d.id);
+      else st.mute.add(d.id);
+      render();
+    };
     const s = document.createElement('button');
     s.type = 'button'; s.className = 'mini s' + (st.solo.has(d.id) ? ' on' : '');
     s.textContent = 'S';
-    s.onclick = () => { if (st.solo.has(d.id)) st.solo.delete(d.id); else st.solo.add(d.id); render(); };
+    s.onclick = () => {
+      if (st.solo.has(d.id)) st.solo.delete(d.id);
+      else st.solo.add(d.id);
+      render();
+    };
     hd.append(nm, pt, rn, lk, m, s);
     const sl = document.createElement('input');
     sl.type = 'range'; sl.className = 'slider'; sl.min = 0; sl.max = 100;
@@ -253,6 +309,33 @@ function render() {
     card.append(hd, sl);
     box.appendChild(card);
   });
+  const kb = document.getElementById('keyBox');
+  kb.classList.toggle('open', st.keyOpen);
+  kb.innerHTML = '';
+  if (st.keyOpen) {
+    const kh = document.createElement('div');
+    kh.className = 'shead';
+    const kt = document.createElement('span');
+    kt.textContent = 'Tonalités & Gammes';
+    const kr = document.createElement('button');
+    kr.type = 'button'; kr.className = 'mini';
+    kr.textContent = '🎲 Harmonieux';
+    kr.onclick = rndHarmonyKey;
+    kh.append(kt, kr);
+    const tbl = document.createElement('table');
+    tbl.className = 'ktable';
+    tbl.innerHTML = '<thead><tr><th>Clé</th><th>Mode</th><th>Notes</th><th>BPM</th></tr></thead>';
+    const tb = document.createElement('tbody');
+    KEYS.forEach((k) => {
+      const tr = document.createElement('tr');
+      if (k === st.key) tr.className = 'on';
+      tr.innerHTML = '<td>' + k.name + '</td><td>' + k.mode + '</td><td>' + k.notes + '</td><td>' + k.bpm + '</td>';
+      tr.onclick = () => { st.key = k; st.bpm = k.bpm; rndTrack('MEL'); render(); };
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    kb.append(kh, tbl);
+  }
 
   const lb = document.getElementById('libBox');
   lb.classList.toggle('open', st.libOpen);
@@ -262,19 +345,21 @@ function render() {
     tabs.className = 'dtabs';
     Array.of('808', 'BEAT', 'MEL', 'FX').forEach((t) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.textContent = t;
+      b.type = 'button'; b.textContent = t + ' ' + st.banks[t].length + '/4';
       b.className = st.libTab === t ? 'on' : '';
       b.onclick = () => { st.libTab = t; render(); };
       tabs.appendChild(b);
     });
     const list = document.createElement('div');
     list.className = 'vlist';
-    const cur = getCur(st.libTab);
+    const bank = st.banks[st.libTab];
     LIB_MAP[st.libTab].forEach((item) => {
+      const slot = bank.indexOf(item);
       const b = document.createElement('button');
-      b.type = 'button'; b.textContent = item.name;
-      b.className = cur === item ? 'on' : '';
-      b.onclick = () => { setCur(st.libTab, item); render(); };
+      b.type = 'button';
+      b.textContent = (slot !== -1 ? (slot + 1) + ' · ' : '') + item.name;
+      b.className = slot !== -1 ? 'on' : '';
+      b.onclick = () => { toggleBankItem(st.libTab, item); render(); };
       list.appendChild(b);
     });
     lb.append(tabs, list);
@@ -294,7 +379,7 @@ function render() {
     sw.onclick = () => {
       st.strIdx = (st.strIdx + 1) % STRUCTURES.length;
       st.song = cloneSong(st.strIdx);
-      secIdx = 0; bar = 0;
+      secIdx = 0; bar = 0; totalBars = 0;
       render();
     };
     sh.append(title, sw);
@@ -327,17 +412,18 @@ document.getElementById('bpmBtn').onclick = () => {
   render();
 };
 document.getElementById('keyBtn').onclick = () => {
-  st.key = KEYS.at((KEYS.indexOf(st.key) + 1) % KEYS.length);
+  st.keyOpen = !st.keyOpen;
+  if (st.keyOpen) { st.libOpen = false; st.songOpen = false; }
   render();
 };
 document.getElementById('libBtn').onclick = () => {
   st.libOpen = !st.libOpen;
-  if (st.libOpen) st.songOpen = false;
+  if (st.libOpen) { st.songOpen = false; st.keyOpen = false; }
   render();
 };
 document.getElementById('songBtn').onclick = () => {
   st.songOpen = !st.songOpen;
-  if (st.songOpen) st.libOpen = false;
+  if (st.songOpen) { st.libOpen = false; st.keyOpen = false; }
   render();
 };
 document.getElementById('gen').onclick = genAll;
@@ -349,7 +435,7 @@ document.getElementById('play').onclick = (e) => {
   e.target.textContent = playing ? 'STOP' : 'PLAY';
   e.target.classList.toggle('on', playing);
   if (playing) {
-    secIdx = 0; bar = 0; step = 0; nextT = ctx.currentTime + 0.05;
+    secIdx = 0; bar = 0; totalBars = 0; step = 0; nextT = ctx.currentTime + 0.05;
     pump();
     timer = setInterval(pump, 25);
   } else {
