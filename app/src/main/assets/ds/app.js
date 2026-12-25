@@ -447,6 +447,8 @@ function render() {
     ebBar.appendChild(eb);
     sb.parentElement.insertBefore(ebBar, sb);
   }
+  const oldLib = document.getElementById('libBox');
+  if (oldLib) oldLib.classList.remove('open');
   renderFullPages();
   sb.classList.toggle('open', st.songOpen);
   sb.innerHTML = '';
@@ -500,7 +502,7 @@ document.getElementById('keyBtn').onclick = () => {
   if (st.keyOpen) { st.libOpen = false; st.songOpen = false; }
   render();
 };
-document.getElementById('libBtn').onclick = () => {
+document.getElementById('libBtn').onclick = () => { openPage(st.page === 'LIB' ? 'MAIN' : 'LIB'); return;
   st.libOpen = !st.libOpen;
   if (st.libOpen) { st.songOpen = false; st.keyOpen = false; }
   render();
