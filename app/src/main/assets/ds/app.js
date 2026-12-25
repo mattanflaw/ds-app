@@ -278,9 +278,9 @@ function schedule(sIdx, t, bNum) {
       eng.hat(t + sub * 2, st.vol.BEAT * 0.58);
     }
   }
-  if (sIdx === 0 && audible('PAD') && eng && eng.pad) {
+  if (sIdx === 0 && audible('WAVE') && eng && eng.pad) {
     const barDur = (60 / st.bpm) * 4;
-    eng.pad(t, st.key.root * 2, barDur * 0.98, st.vol.PAD, bNum);
+    eng.pad(t, st.key.root * 2, barDur * 0.98, st.vol.WAVE, bNum);
   }
   if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) {
     eng.fxHit(t, st.vol.FX);
@@ -289,8 +289,21 @@ function schedule(sIdx, t, bNum) {
     const d = curM.deg.at(half ? sIdx / 2 : sIdx);
     if (d >= 0) {
       const f = semi(st.key.root * (half ? 2 : 4), st.key.sc.at(d % st.key.sc.length));
-      if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && eng.glass) eng.glass(t, f * 2, dark, st.vol.MEL * 0.85);
-      else eng.bell(t, f, dark, st.vol.MEL);
+      const inst = st.melInst || 'MIX';
+      const playVoice = (freq, gainMul) => {
+        if (inst === 'CLOCHE' && eng.glass) eng.glass(t, freq * 2, dark, st.vol.MEL * gainMul);
+        else if (inst === 'PIANO') eng.bell(t, freq, dark, st.vol.MEL * gainMul);
+        else if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && eng.glass) eng.glass(t, freq * 2, dark, st.vol.MEL * 0.85 * gainMul);
+        else eng.bell(t, freq, dark, st.vol.MEL * gainMul);
+      };
+      playVoice(f, 1.0);
+      if (st.melChord) {
+        const sc = st.key.sc;
+        const f3 = semi(st.key.root * 4, sc.at((d + 2) % sc.length));
+        const f5 = semi(st.key.root * 4, sc.at((d + 4) % sc.length));
+        playVoice(f3, 0.42);
+        playVoice(f5, 0.36);
+      }
     if (sIdx === 0 && eng.pad) {
       const barDur = (60 / st.bpm) * 4;
       eng.pad(t, st.key.root * 2, barDur * 0.96, st.vol.MEL);
@@ -335,6 +348,7 @@ function render() {
     { id: '808', c: '#ef4444' },
     { id: 'BEAT', c: '#3b82f6' },
     { id: 'MEL', c: '#8b5cf6' },
+    { id: 'WAVE', c: '#06b6d4' },
     { id: 'FX', c: '#e2e8f0' }
   ).forEach((d) => {
     const bank = st.banks[d.id];
@@ -382,6 +396,31 @@ function render() {
     sl.value = Math.round(st.vol[d.id] * 100);
     sl.oninput = () => { st.vol[d.id] = Number(sl.value) / 100; };
     card.append(hd, sl);
+    if (d.id === 'MEL') {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center;';
+      const insts = Array.of('PIANO', 'CLOCHE', 'MIX');
+      const curInst = st.melInst || 'MIX';
+      const instBtn = document.createElement('button');
+      instBtn.type = 'button';
+      instBtn.className = 'mini';
+      instBtn.textContent = 'INST: ' + curInst;
+      instBtn.onclick = () => {
+        const next = insts.at((insts.indexOf(curInst) + 1) % insts.length);
+        st.melInst = next;
+        render();
+      };
+      const chBtn = document.createElement('button');
+      chBtn.type = 'button';
+      chBtn.className = 'mini' + (st.melChord ? ' on' : '');
+      chBtn.textContent = 'ACCORD: ' + (st.melChord ? 'ON' : 'OFF');
+      chBtn.onclick = () => {
+        st.melChord = !st.melChord;
+        render();
+      };
+      row.append(instBtn, chBtn);
+      card.appendChild(row);
+    }
     box.appendChild(card);
   });
   const kb = document.getElementById('keyBox');
@@ -481,9 +520,12 @@ function render() {
       btn.disabled = true;
       btn.textContent = 'RENDER...';
       try {
-        const exp = document.getElementById('exportMp3Btn');
-        if (exp) await exp.onclick();
-        btn.textContent = 'SAVED';
+        if (window.dsExportAudio) {
+          await window.dsExportAudio(8);
+          btn.textContent = 'SAVED';
+        } else {
+          btn.textContent = 'NO EXP';
+        }
       } catch (e) {
         btn.textContent = 'ERR';
       } finally {
@@ -576,7 +618,19 @@ render();
 st.banks['808'] = st.banks['808'].map((b) => makeHypno808(b));
 st.banks.MEL = st.banks.MEL.map((m) => makeHypnoMel(m));
 
-if (st.vol && st.vol.PAD === undefined) st.vol.PAD = 0.72;
+
+if (st.melInst === undefined) st.melInst = 'MIX';
+if (st.melChord === undefined) st.melChord = false;
+if (st.vol && st.vol.WAVE === undefined) st.vol.WAVE = 0.72;
+if (typeof LIB_MAP !== 'undefined' && !LIB_MAP.WAVE) {
+  const PWAVE = Array.of(
+    { name: 'Nuit I-bVI', mode: st.key.mode },
+    { name: 'Velours Mineur', mode: st.key.mode }
+  );
+  LIB_MAP.WAVE = PWAVE;
+  if (st.banks && !st.banks.WAVE) st.banks.WAVE = Array.of(PWAVE.at(0));
+}
+
 if (typeof LIB_MAP !== 'undefined' && !LIB_MAP.PAD) {
   const PPAD = Array.of(
     { name: 'Nuit I-bVI', mode: st.key.mode },
@@ -668,7 +722,7 @@ if (typeof LIB_MAP !== 'undefined' && !LIB_MAP.PAD) {
     return new Blob(chunks, { type: 'audio/mpeg' });
   }
 
-  async function renderAndDownload(bars = 8) {
+  window.dsExportAudio = async function renderAndDownload(bars = 8) {
     const sr = 44100;
     const stepDur = 60 / st.bpm / 4;
     const totalSteps = bars * 16;
