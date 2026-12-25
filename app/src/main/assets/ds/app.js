@@ -10,6 +10,7 @@ function ensureExtraState() {
   if (st.padTone === undefined) st.padTone = 0.55;
   if (st.padHold === undefined) st.padHold = true;
   if (st.doorTag === undefined) st.doorTag = false;
+  if (st.human === undefined) st.human = 0.65;
   if (!st.fxCfg) st.fxCfg = { drive: 0.44, rev: 0.14, dlyTime: 0.16, dlyFb: 0.20, dlyLp: 1500, subCut: 220 };
 }
 const semi = (base, st) => +(base * Math.pow(2, st / 12)).toFixed(2);
@@ -264,6 +265,7 @@ function schedule(sIdx, t, bNum) {
   const half = sec.mode === 'Half' && fxOn;
   const full = sec.mode === 'Full';
   const light = sec.mode === 'Light';
+  const preDropCut = sIdx >= 14 && bar === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name);
 
   if (audible('808') && (full || light)) {
     const pos = cur8.st.indexOf(sIdx);
@@ -273,17 +275,19 @@ function schedule(sIdx, t, bNum) {
       const f = semi(st.key.root, cur8.off.at(pos) + emoShift);
       const sl = sIdx === cur8.sl ? semi(f, 3) : 0;
       eng.bass(t, f, sl, 0.72, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.35, st.vol['808']);
-      if (sIdx === 0 || full) eng.kick(t, st.vol.BEAT);
+      if ((sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
     }
   }
   if (audible('BEAT') && (full || light)) {
-    if (sIdx === 8) eng.clap(t, st.vol.BEAT);
+    if (sIdx === 8 && !preDropCut) eng.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
     const hats = light ? PBEAT.at(0).hats : curB.hats;
-    if (hats.includes(sIdx)) eng.hat(t, st.vol.BEAT);
+    if (hats.includes(sIdx) && !preDropCut) eng.hat(Math.max(0, t + hSwing(sIdx) + hJitter(4)), hVel(st.vol.BEAT * (sIdx % 4 === 0 ? 1.0 : (sIdx % 2 === 0 ? 0.78 : 0.56)), 0.14));
     if (full && curB.rolls.includes(sIdx)) {
       const sub = (60 / st.bpm / 4) / 3;
-      eng.hat(t + sub, st.vol.BEAT * 0.72);
-      eng.hat(t + sub * 2, st.vol.BEAT * 0.58);
+      if (!preDropCut) {
+        eng.hat(Math.max(0, t + sub + hSwing(sIdx) + hJitter(2)), hVel(st.vol.BEAT * 0.70, 0.12));
+        eng.hat(Math.max(0, t + sub * 2 + hSwing(sIdx) + hJitter(2)), hVel(st.vol.BEAT * 0.48, 0.14));
+      }
     }
   }
   ensureExtraState();
@@ -295,20 +299,23 @@ function schedule(sIdx, t, bNum) {
       const mul = half ? 2 : 4, sc = st.key.sc;
       const f = semi(st.key.root * mul, sc.at(d % sc.length));
       const inst = st.melInst || 'MIX';
-      const pv = (freq, g) => {
-        if (inst === 'CLOCHE' && eng.glass) eng.glass(t, freq * 2, dark, st.vol.MEL * g);
-        else if (inst === 'PIANO') eng.bell(t, freq, dark, st.vol.MEL * g);
-        else if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && eng.glass) eng.glass(t, freq * 2, dark, st.vol.MEL * 0.85 * g);
-        else eng.bell(t, freq, dark, st.vol.MEL * g);
+      const mVel = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
+      const pv = (freq, g, strum = 0) => {
+        const tm = Math.max(0, t + hJitter(9) + strum * hAmt());
+        const vg = hVel(st.vol.MEL * g * mVel, 0.14);
+        if (inst === 'CLOCHE' && eng.glass) eng.glass(tm, freq * 2, dark, vg);
+        else if (inst === 'PIANO') eng.bell(tm, freq, dark, vg);
+        else if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && eng.glass) eng.glass(tm, freq * 2, dark, vg * 0.85);
+        else eng.bell(tm, freq, dark, vg);
       };
-      pv(f, 1.0);
+      pv(f, 1.0, 0);
       const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
       const inv = st.melCfg ? st.melCfg.inv : 0;
       const d3 = (d + 2 + inv * 2) % sc.length;
       const d5 = (d + 4 + inv * 2) % sc.length;
       if (playMode === 'CHORD' || st.melChord) {
-        pv(semi(st.key.root * mul, sc.at(d3)), 0.42);
-        pv(semi(st.key.root * mul, sc.at(d5)), 0.36);
+        pv(semi(st.key.root * mul, sc.at(d3)), 0.42, 0.016);
+        pv(semi(st.key.root * mul, sc.at(d5)), 0.36, 0.031);
       } else if (playMode === 'ARP') {
         const arpPick = (sIdx % 3 === 1) ? d3 : (sIdx % 3 === 2 ? d5 : d % sc.length);
         pv(semi(st.key.root * mul * 2, sc.at(arpPick)), 0.55);
@@ -525,6 +532,7 @@ function render() {
       panel.appendChild(makeSlider('MIX ÉCHO (MEL/WAVE)', 0, 0.6, 0.01, st.fxCfg.rev, (v) => Math.round(v * 100) + '%', (v) => { st.fxCfg.rev = v; }));
       panel.appendChild(makeSlider('TEMPS ÉCHO', 0.06, 0.38, 0.01, st.fxCfg.dlyTime, (v) => Math.round(v * 1000) + ' ms', (v) => { st.fxCfg.dlyTime = v; }));
       panel.appendChild(makeSlider('FEEDBACK ÉCHO', 0, 0.55, 0.01, st.fxCfg.dlyFb, (v) => Math.round(v * 100) + '%', (v) => { st.fxCfg.dlyFb = v; }));
+      panel.appendChild(makeSlider('HUMANIZE (GROOVE)', 0, 1, 0.01, st.human, (v) => Math.round(v * 100) + '%', (v) => { st.human = v; }));
       panel.appendChild(makeSlider('FILTRE ÉCHO (LPF)', 500, 4000, 50, st.fxCfg.dlyLp, (v) => Math.round(v) + ' Hz', (v) => { st.fxCfg.dlyLp = v; }));
       root.appendChild(panel);
 
@@ -701,17 +709,17 @@ window.dsExportAudio = async function () {
               const f = semi(st.key.root, c8.off.at(pos) + rootProg[bNum % 4]);
               const sl = sIdx === c8.sl ? semi(f, 3) : 0;
               oe.bass(t, f, sl, 0.72, fxOn ? cFx.drive : 0.30, st.vol['808']);
-              if (sIdx === 0 || full) oe.kick(t, st.vol.BEAT);
+              if ((sIdx === 0 || full) && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) oe.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
             }
           }
           if (audible('BEAT') && (full || light)) {
-            if (sIdx === 8) oe.clap(t, st.vol.BEAT);
+            if (sIdx === 8 && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) oe.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
             const hats = light ? PBEAT.at(0).hats : cB.hats;
-            if (hats.includes(sIdx)) oe.hat(t, st.vol.BEAT);
+            if (hats.includes(sIdx) && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) oe.hat(Math.max(0, t + hSwing(sIdx) + hJitter(4)), hVel(st.vol.BEAT * (sIdx % 4 === 0 ? 1.0 : (sIdx % 2 === 0 ? 0.78 : 0.56)), 0.14));
             if (full && cB.rolls.includes(sIdx)) {
               const sub = stepDur / 3;
-              oe.hat(t + sub, st.vol.BEAT * 0.72);
-              oe.hat(t + sub * 2, st.vol.BEAT * 0.58);
+              oe.hat(Math.max(0, t + sub + hSwing(sIdx) + hJitter(2)), hVel(st.vol.BEAT * 0.70, 0.12));
+              oe.hat(Math.max(0, t + sub * 2 + hSwing(sIdx) + hJitter(2)), hVel(st.vol.BEAT * 0.48, 0.14));
             }
           }
           if (audible('MEL') && (!half || sIdx % 2 === 0)) {
@@ -720,13 +728,16 @@ window.dsExportAudio = async function () {
               const mul = half ? 2 : 4, sc = st.key.sc;
               const f = semi(st.key.root * mul, sc.at(d % sc.length));
               const inst = (st.melCfg && st.melCfg.inst) || st.melInst || 'MIX';
-              const pv = (freq, g) => {
-                if (inst === 'CLOCHE' && oe.glass) oe.glass(t, freq * 2, dark, st.vol.MEL * g);
-                else if (inst === 'PIANO') oe.bell(t, freq, dark, st.vol.MEL * g);
-                else if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && oe.glass) oe.glass(t, freq * 2, dark, st.vol.MEL * 0.85 * g);
-                else oe.bell(t, freq, dark, st.vol.MEL * g);
+              const mVelE = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
+              const pv = (freq, g, strum = 0) => {
+                const tm = Math.max(0, t + hJitter(9) + strum * hAmt());
+                const vg = hVel(st.vol.MEL * g * mVelE, 0.14);
+                if (inst === 'CLOCHE' && oe.glass) oe.glass(tm, freq * 2, dark, vg);
+                else if (inst === 'PIANO') oe.bell(tm, freq, dark, vg);
+                else if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && oe.glass) oe.glass(tm, freq * 2, dark, vg * 0.85);
+                else oe.bell(tm, freq, dark, vg);
               };
-              pv(f, 1.0);
+              pv(f, 1.0, 0);
               const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
               const inv = st.melCfg ? st.melCfg.inv : 0;
               const d3 = (d + 2 + inv * 2) % sc.length;
@@ -1003,4 +1014,17 @@ function toggleDoorTag() {
     if (!eng && window.DSEngine) eng = window.DSEngine.create(ctx);
     if (eng && eng.door) eng.door(ctx.currentTime + 0.02, 0.95);
   }
+}
+
+function hAmt() { return (typeof st !== 'undefined' && st.human !== undefined) ? st.human : 0.65; }
+function hJitter(ms) { return ((Math.random() * 2 - 1) * ms * hAmt()) / 1000; }
+function hVel(base, spread) {
+  const f = 1 + (Math.random() * 2 - 1) * spread * hAmt();
+  return Math.max(0.18, Math.min(1.12, base * f));
+}
+function hSwing(sIdx) {
+  return (sIdx % 2 === 1) ? (0.013 * hAmt()) : 0;
+}
+function hSnarePocket() {
+  return (0.008 + Math.random() * 0.004) * hAmt();
 }
