@@ -316,6 +316,7 @@ function pump() {
       if (++bar >= st.song.at(secIdx).bars) {
         bar = 0;
         secIdx = (secIdx + 1) % st.song.length;
+        if (st.songOpen) setTimeout(() => render(), 0);
       }
     }
   }
@@ -440,7 +441,58 @@ function render() {
   }
 
   const sb = document.getElementById('songBox');
-  sb.classList.toggle('open', st.songOpen);
+  let extra = document.getElementById('dsExtraBar');
+  if (!extra) {
+    extra = document.createElement('div');
+    extra.id = 'dsExtraBar';
+    extra.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;';
+    sb.parentElement.insertBefore(extra, sb);
+  }
+  extra.innerHTML = '';
+  const mkBtn = (txt, active, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mini' + (active ? ' on' : '');
+    b.textContent = txt;
+    b.onclick = fn;
+    return b;
+  };
+  const lblMel = document.createElement('span');
+  lblMel.textContent = 'MELODIE:';
+  lblMel.style.cssText = 'font-size:11px;opacity:0.75;';
+  extra.append(
+    lblMel,
+    mkBtn('MEL ' + (st.vol.MEL > 0 ? 'ON' : 'OFF'), st.vol.MEL > 0, () => {
+      st.vol.MEL = st.vol.MEL > 0 ? 0 : 0.78;
+      render();
+    })
+  );
+  const lblWave = document.createElement('span');
+  lblWave.textContent = 'WAVE:';
+  lblWave.style.cssText = 'font-size:11px;opacity:0.75;margin-left:6px;';
+  extra.append(
+    lblWave,
+    mkBtn('PAD ' + (st.vol.PAD > 0 ? 'ON' : 'OFF'), st.vol.PAD > 0, () => {
+      st.vol.PAD = st.vol.PAD > 0 ? 0 : 0.72;
+      render();
+    }),
+    mkBtn('EXPORT AUDIO', false, async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'RENDER...';
+      try {
+        const exp = document.getElementById('exportMp3Btn');
+        if (exp) await exp.onclick();
+        btn.textContent = 'SAVED';
+      } catch (e) {
+        btn.textContent = 'ERR';
+      } finally {
+        btn.disabled = false;
+        setTimeout(() => { btn.textContent = 'EXPORT AUDIO'; }, 1600);
+      }
+    })
+  );
+    sb.classList.toggle('open', st.songOpen);
   sb.innerHTML = '';
   if (st.songOpen) {
     const sh = document.createElement('div');
@@ -463,6 +515,8 @@ function render() {
       r.className = 'srow' + (playing && i === secIdx ? ' pl' : '');
       const sp = document.createElement('span');
       sp.textContent = sec.name;
+      sp.style.cursor = 'pointer';
+      sp.onclick = () => { secIdx = i; bar = 0; step = 0; render(); };
       r.appendChild(sp);
       BARS.forEach((n) => {
         const b = document.createElement('button');
@@ -680,14 +734,24 @@ if (typeof LIB_MAP !== 'undefined' && !LIB_MAP.PAD) {
     const ext = mp3Blob ? 'mp3' : 'wav';
     const fileName = 'ds-' + st.bpm + 'bpm.' + ext;
 
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    if (window.AndroidExport && window.AndroidExport.saveFile) {
+      const ab = await blob.arrayBuffer();
+      const u8 = new Uint8Array(ab);
+      let bin = '';
+      for (let i = 0; i < u8.length; i += 8192) {
+        bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+      }
+      window.AndroidExport.saveFile(fileName, blob.type || 'audio/wav', btoa(bin));
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
   }
 
   const host = document.getElementById('padTrackBtn')

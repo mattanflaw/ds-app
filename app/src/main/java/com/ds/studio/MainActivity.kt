@@ -2,13 +2,52 @@ package com.ds.studio
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ContentValues
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import java.io.File
 
 class MainActivity : Activity() {
+  inner class ExportBridge {
+    @JavascriptInterface
+    fun saveFile(fileName: String, mime: String, b64Data: String): Boolean {
+      return try {
+        val bytes = Base64.decode(b64Data, Base64.DEFAULT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          val vals = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+            put(MediaStore.Downloads.MIME_TYPE, mime)
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+          }
+          val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, vals)
+            ?: return false
+          contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return false
+        } else {
+          val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+          dl.mkdirs()
+          File(dl, fileName).writeBytes(bytes)
+        }
+        runOnUiThread {
+          Toast.makeText(this@MainActivity, "Exporte: Download/$fileName", Toast.LENGTH_LONG).show()
+        }
+        true
+      } catch (e: Exception) {
+        runOnUiThread {
+          Toast.makeText(this@MainActivity, "Erreur export: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+        false
+      }
+    }
+  }
+
   @SuppressLint("SetJavaScriptEnabled")
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -24,6 +63,7 @@ class MainActivity : Activity() {
     web.settings.domStorageEnabled = true
     web.settings.allowFileAccess = true
     web.settings.mediaPlaybackRequiresUserGesture = false
+    web.addJavascriptInterface(ExportBridge(), "AndroidExport")
     web.loadUrl("file://${File(dir, "index.html").absolutePath}")
     setContentView(web)
   }
