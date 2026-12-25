@@ -447,9 +447,9 @@ function render() {
     ebBar.appendChild(eb);
     sb.parentElement.insertBefore(ebBar, sb);
   }
-  const oldLib = document.getElementById('libBox');
-  if (oldLib) oldLib.classList.remove('open');
-  renderFullPages();
+  const lbClose = document.getElementById('libBox');
+  if (lbClose && st.page !== 'MAIN') lbClose.classList.remove('open');
+  try { renderFullPages(); } catch (err) { console.error(err); }
   sb.classList.toggle('open', st.songOpen);
   sb.innerHTML = '';
   if (st.songOpen) {
