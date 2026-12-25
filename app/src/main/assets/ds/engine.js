@@ -16,10 +16,17 @@ window.DSEngine = (function () {
     lim.attack.value = 0.002;
     lim.release.value = 0.12;
 
-    const bassBus = ctx.createBiquadFilter();
+        const bassBus = ctx.createBiquadFilter();
     bassBus.type = 'lowpass';
-    bassBus.frequency.value = 220;
-    bassBus.connect(master);
+    bassBus.frequency.value = 340;
+    bassBus.Q.value = 0.7;
+    const bassShelf = ctx.createBiquadFilter();
+    bassShelf.type = 'lowshelf';
+    bassShelf.frequency.value = 78;
+    bassShelf.gain.value = 4.5;
+    const bassDuck = ctx.createGain();
+    bassDuck.gain.value = 1.0;
+    bassBus.connect(bassShelf).connect(bassDuck).connect(master);
 
     const revGain = ctx.createGain();
     revGain.gain.value = 0.14;
@@ -86,15 +93,19 @@ window.DSEngine = (function () {
       if (hit) return hit;
       let ph = 0;
       const b = makeBuf(dur, (sec) => {
-        const punch = 1 + 0.95 * Math.exp(-sec * 78);
-        const glide = slideFreq ? Math.min(1, Math.max(0, (sec - dur * 0.42) / 0.09)) : 0;
+        const punch = 1 + 1.25 * Math.exp(-sec * 92);
+        const glide = slideFreq ? Math.min(1, Math.max(0, (sec - dur * 0.44) / 0.09)) : 0;
         const smooth = glide * glide * (3 - 2 * glide);
         const curFreq = (slideFreq ? freq + (slideFreq - freq) * smooth : freq) * punch;
         ph += (2 * Math.PI * curFreq) / sr;
-        const body = Math.sin(ph) + 0.18 * Math.sin(ph * 2) + 0.08 * Math.sin(ph * 3);
-        const k = 1.45 + Math.min(1.6, drive * 1.45);
-        const env = Math.min(1, sec / 0.0028) * Math.exp(-sec * (1.75 / dur));
-        return (Math.tanh(k * body) / Math.tanh(k)) * env;
+        // Sub pur (zero bouillie)
+        const sub = Math.sin(ph);
+        // Couche de pression controlee (donne l'effet caisson qui va casser)
+        const gritRaw = 0.42 * Math.sin(ph * 2) + 0.22 * Math.sin(ph * 3) + 0.09 * Math.sin(ph * 4);
+        const k = 1.35 + Math.min(1.5, drive * 1.4);
+        const grit = Math.tanh(k * gritRaw) / Math.tanh(k);
+        const env = Math.min(1, sec / 0.0022) * Math.exp(-sec * (1.35 / dur));
+        return Math.tanh(1.18 * (sub * 0.78 + grit * 0.46)) * env;
       });
       if (cache808.size > 32) cache808.clear();
       cache808.set(key, b);
@@ -268,7 +279,15 @@ window.DSEngine = (function () {
 
     return {
       revGain, dly, dlyLp, dlyFb, bassBus,
-      kick: (t, v) => playSample(kickBuf, t, 0.72 * v),
+      kick: (t, v) => {
+        if (typeof bassDuck !== 'undefined') {
+          bassDuck.gain.cancelScheduledValues(t);
+          bassDuck.gain.setValueAtTime(1.0, t);
+          bassDuck.gain.linearRampToValueAtTime(0.32, t + 0.004);
+          bassDuck.gain.exponentialRampToValueAtTime(1.0, t + 0.048);
+        }
+        playSample(kickBuf, t, 0.78 * v);
+      },
       clap: playClap,
       hat: playHat,
       bass: play808,
