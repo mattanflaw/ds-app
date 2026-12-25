@@ -145,12 +145,63 @@ function buildBank(pool, count) {
   return res;
 }
 
+function makeHypno808(base) {
+  const fallback = Array.of(0, 1, 3, 5, 7, 8, 10);
+  const sc = st.key.sc && st.key.sc.length ? st.key.sc : fallback;
+  const grooves = Array.of(
+    Array.of(0, 6, 12),
+    Array.of(0, 3, 10, 14),
+    Array.of(0, 7, 10),
+    Array.of(0, 6, 11, 15),
+    Array.of(0, 4, 10)
+  );
+  const hits = pick(grooves);
+  const tension = sc.length > 5 && Math.random() < 0.5 ? sc.at(5) : (sc.at(1) ?? 1);
+  const fifth = sc.at(4) ?? 7;
+  const off = hits.map((step, i) => {
+    if (i === 0) return 0;
+    if (i === hits.length - 1) return Math.random() < 0.65 ? tension : fifth;
+    return Math.random() < 0.35 ? fifth : 0;
+  });
+  return {
+    ...(base || {}),
+    mood: (base && base.mood) || 'dark',
+    st: hits,
+    off,
+    sl: Math.random() < 0.75 ? hits.at(hits.length - 1) : -1,
+  };
+}
+
+function makeHypnoMel(base) {
+  const fallback = Array.of(0, 1, 3, 5, 7, 8, 10);
+  const sc = st.key.sc && st.key.sc.length ? st.key.sc : fallback;
+  const loopLen = pick(Array.of(5, 7));
+  const core = Array.of(0, 1, Math.min(4, sc.length - 1), Math.min(5, sc.length - 1));
+  const cell = Array.from({ length: loopLen }, (_, i) => {
+    if (i === 0) return core.at(0);
+    if (Math.random() < 0.48) return -1;
+    return pick(core);
+  });
+  const deg = Array.from({ length: 16 }, (_, s) => cell.at(s % loopLen));
+  return {
+    ...(base || {}),
+    mode: st.key.mode,
+    deg,
+  };
+}
+
 function rndTrack(id) {
   if (st.lock.has(id)) return;
   const count = Math.min(4, Math.max(1, st.banks[id].length));
   if (id === 'MEL') {
     const match = PMEL.filter((m) => m.mode === st.key.mode);
-    st.banks.MEL = buildBank(match.length ? match : PMEL, count);
+    const base = buildBank(match.length ? match : PMEL, count);
+    st.banks.MEL = base.map((m) => makeHypnoMel(m));
+    return;
+  }
+  if (id === '808') {
+    const base = buildBank(LIB_MAP['808'], count);
+    st.banks['808'] = base.map((b) => makeHypno808(b));
     return;
   }
   st.banks[id] = buildBank(LIB_MAP[id], count);
@@ -200,8 +251,10 @@ function schedule(sIdx, t, bNum) {
   if (audible('808') && (full || light)) {
     const pos = cur8.st.indexOf(sIdx);
     if (pos !== -1) {
-      const f = semi(st.key.root, cur8.off.at(pos));
-      const sl = sIdx === cur8.sl ? semi(f, 3) : 0;
+      const turn = bNum % 4 === 3 && pos === cur8.st.length - 1;
+      const degOff = turn ? (st.key.sc.at(1) ?? 1) : cur8.off.at(pos);
+      const f = semi(st.key.root, degOff);
+      const sl = (sIdx === cur8.sl || turn) ? semi(f, turn ? 12 : 1) : 0;
       eng.bass(t, f, sl, 0.58, fxOn ? curF.drive : 0.25, st.vol['808']);
       if (sIdx === 0 || full) eng.kick(t, st.vol.BEAT);
     }
@@ -217,7 +270,8 @@ function schedule(sIdx, t, bNum) {
     }
   }
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
-    const d = curM.deg.at(half ? sIdx / 2 : sIdx);
+    const mStep = ((half ? sIdx / 2 : sIdx) + (bNum % 8) * 3) % curM.deg.length;
+    const d = curM.deg.at(mStep);
     if (d >= 0) {
       const f = semi(st.key.root * (half ? 2 : 4), st.key.sc.at(d % st.key.sc.length));
       eng.bell(t, f, dark, st.vol.MEL);
