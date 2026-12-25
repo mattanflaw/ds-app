@@ -1,3 +1,12 @@
+function ensureExtraState() {
+  if (typeof st === 'undefined' || !st) return;
+  if (!st.banks) st.banks = {};
+  if (!st.banks.WAVE) st.banks.WAVE = Array.of({ name: 'Nuit I-bVI', mode: 'minor' });
+  if (!st.vol) st.vol = {};
+  if (st.vol.WAVE === undefined) st.vol.WAVE = 0.72;
+  if (st.melInst === undefined) st.melInst = 'MIX';
+  if (st.melChord === undefined) st.melChord = false;
+}
 const semi = (base, st) => +(base * Math.pow(2, st / 12)).toFixed(2);
 const pick = (arr) => arr.at(Math.floor(Math.random() * arr.length));
 
