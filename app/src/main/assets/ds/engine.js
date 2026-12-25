@@ -2,15 +2,15 @@ window.DSEngine = (function () {
   function create(ctx) {
     const sr = ctx.sampleRate;
     const master = ctx.createGain();
-    master.gain.value = 0.64;
+    master.gain.value = 0.46;
 
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -11;
+    comp.threshold.value = -14;
     comp.knee.value = 14;
     comp.ratio.value = 3.0;
 
     const lim = ctx.createDynamicsCompressor();
-    lim.threshold.value = -2.0;
+    lim.threshold.value = -3.0;
     lim.knee.value = 0;
     lim.ratio.value = 20;
     lim.attack.value = 0.002;
@@ -21,7 +21,7 @@ window.DSEngine = (function () {
     bassBus.frequency.value = 195;
     bassBus.connect(master);
 
-    const revLen = Math.floor(sr * 2.5);
+    const revLen = Math.floor(sr * 0.85);
     const revBuf = ctx.createBuffer(2, revLen, sr);
     for (let c = 0; c < 2; c++) {
       const ch = revBuf.getChannelData(c);
@@ -36,7 +36,7 @@ window.DSEngine = (function () {
     const rev = ctx.createConvolver();
     rev.buffer = revBuf;
     const revGain = ctx.createGain();
-    revGain.gain.value = 0.28;
+    revGain.gain.value = 0.14;
 
     master.connect(comp).connect(lim).connect(ctx.destination);
     revGain.connect(rev).connect(comp);
@@ -180,7 +180,7 @@ window.DSEngine = (function () {
 
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.16 * vol, t + 0.012);
+      g.gain.linearRampToValueAtTime(0.12 * vol, t + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.92);
 
       o1.connect(lp);
@@ -211,7 +211,7 @@ window.DSEngine = (function () {
 
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.048 * vol, t + Math.min(0.45, dur * 0.25));
+      g.gain.linearRampToValueAtTime(0.036 * vol, t + Math.min(0.35, dur * 0.22));
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       lp.connect(g);
