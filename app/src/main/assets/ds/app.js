@@ -354,7 +354,7 @@ function render() {
   box.innerHTML = '';
   Array.of(
     { id: '808', c: '#ef4444' },
-    { id: 'BEAT', c: '#3b82f6' },
+    { id: 'BEAT', c: '#dc2626' },
     { id: 'MEL', c: '#8b5cf6' },
     { id: 'WAVE', c: '#06b6d4' },
     { id: 'FX', c: '#e2e8f0' }
@@ -491,13 +491,13 @@ function render() {
 
       const makeSlider = (label, min, max, step, val, fmt, onChange) => {
         const box = document.createElement('div');
-        box.style.cssText = 'display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid #27272a;border-radius:8px;background:#111113;';
+        box.style.cssText = 'display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid #2a1216;border-radius:8px;background:#0b0506;';
         const head = document.createElement('div');
         head.style.cssText = 'display:flex;justify-content:space-between;font-size:11px;color:#e4e4e7;letter-spacing:0.06em;';
         const lb = document.createElement('span');
         lb.textContent = label;
         const readout = document.createElement('span');
-        readout.style.color = '#38bdf8';
+        readout.style.color = '#dc2626';
         readout.textContent = fmt(val);
         head.append(lb, readout);
 
@@ -507,7 +507,7 @@ function render() {
         inp.max = String(max);
         inp.step = String(step);
         inp.value = String(val);
-        inp.style.cssText = 'width:100%;accent-color:#38bdf8;';
+        inp.style.cssText = 'width:100%;accent-color:#dc2626;';
         inp.oninput = () => {
           const nv = parseFloat(inp.value);
           readout.textContent = fmt(nv);
@@ -531,7 +531,7 @@ function render() {
       const testBtn = document.createElement('button');
       testBtn.type = 'button';
       testBtn.textContent = '▶ TEST FX';
-      testBtn.style.cssText = 'margin-top:6px;padding:10px;border:1px solid #38bdf8;border-radius:8px;background:#18181b;color:#38bdf8;font-size:12px;letter-spacing:0.1em;';
+      testBtn.style.cssText = 'margin-top:6px;padding:10px;border:1px solid #dc2626;border-radius:8px;background:#18181b;color:#dc2626;font-size:12px;letter-spacing:0.1em;';
       testBtn.onclick = () => {
         if (typeof previewLibItem === 'function') previewLibItem('FX', { drive: st.fxCfg.drive, rev: st.fxCfg.rev });
         setTimeout(applyFxCfg, 20);
@@ -603,7 +603,7 @@ function render() {
       BARS.forEach((n) => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'mini'; b.textContent = n;
-        b.style.borderColor = sec.bars === n ? '#3b82f6' : '';
+        b.style.borderColor = sec.bars === n ? '#dc2626' : '';
         b.onclick = () => { sec.bars = n; render(); };
         r.appendChild(b);
       });
@@ -722,11 +722,11 @@ function renderFullPages() {
     root.innerHTML = '';
     return;
   }
-  root.style.cssText = 'position:fixed;top:114px;left:0;right:0;bottom:54px;width:100%;height:auto;z-index:900;background:#040609;color:#e2e8f0;display:flex;flex-direction:column;padding:8px 10px 14px;gap:6px;overflow-y:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;border-top:1px solid #1d2432;border-bottom:1px solid #1d2432;';
+  root.style.cssText = 'position:fixed;top:114px;left:0;right:0;bottom:54px;width:100%;height:auto;z-index:900;background:#050304;color:#e2e8f0;display:flex;flex-direction:column;padding:8px 10px 14px;gap:6px;overflow-y:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;border-top:1px solid #2a1216;border-bottom:1px solid #2a1216;';
   root.innerHTML = '';
 
   const top = document.createElement('div');
-  top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #27272a;padding-bottom:6px;';
+  top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2a1216;padding-bottom:6px;';
   const back = document.createElement('button');
   back.type = 'button';
   back.className = 'mini';
@@ -787,25 +787,28 @@ function renderFullPages() {
       const playBtn = document.createElement('button');
       playBtn.type = 'button';
       playBtn.textContent = '▶';
-      playBtn.style.cssText = 'min-width:42px;border:1px solid #3f3f46;background:#18181b;color:#38bdf8;font-size:13px;border-radius:6px;cursor:pointer;';
+      playBtn.style.cssText = 'min-width:42px;border:1px solid #3f3f46;background:#18181b;color:#dc2626;font-size:13px;border-radius:6px;cursor:pointer;';
       playBtn.onclick = (ev) => {
         ev.stopPropagation();
         previewLibItem(st.libTab, item);
-        playBtn.style.borderColor = '#38bdf8';
+        playBtn.style.borderColor = '#dc2626';
         setTimeout(() => { playBtn.style.borderColor = '#3f3f46'; }, 280);
       };
 
       const row = document.createElement('button');
       row.type = 'button';
-      row.style.cssText = 'flex:1;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid ' + (active ? '#3b82f6' : '#27272a') + ';background:' + (active ? '#18181b' : 'transparent') + ';color:#e4e4e7;font-size:12px;border-radius:6px;text-align:left;';
+      row.style.cssText = 'flex:1;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid ' + (active ? '#dc2626' : '#2a1216') + ';background:' + (active ? '#18181b' : 'transparent') + ';color:#e4e4e7;font-size:12px;border-radius:6px;text-align:left;';
       const left = document.createElement('span');
       left.textContent = item.name || 'Pattern';
       const right = document.createElement('span');
       right.style.cssText = 'font-size:10px;color:#71717a;';
-      right.textContent = (item.mode || (item.rev !== undefined ? 'REV ' + Math.round(item.rev * 100) + '%' : st.melCfg.style)) + (active ? ' · ACTIF' : '');
+      right.textContent = (item.mode || (item.rev !== undefined ? 'REV ' + Math.round(item.rev * 100) + '%' : st.melCfg.style)) + (active ? ' · ACTIF' : ' · LOAD');
       row.append(left, right);
       row.onclick = () => {
-        if (typeof toggleBankItem === 'function') toggleBankItem(st.libTab, item);
+        st.banks[st.libTab] = Array.of(item);
+        if ((typeof playing === 'undefined' || !playing) && typeof previewLibItem === 'function') {
+          previewLibItem(st.libTab, item);
+        }
         if (typeof render === 'function') render();
         renderFullPages();
       };
@@ -831,7 +834,7 @@ function renderFullPages() {
     degs.forEach((pDef) => {
       const pad = document.createElement('button');
       pad.type = 'button';
-      pad.style.cssText = 'min-height:68px;border:1px solid #27272a;background:#111113;color:#e4e4e7;border-radius:6px;font-size:11px;letter-spacing:0.08em;';
+      pad.style.cssText = 'min-height:68px;border:1px solid #2a1216;background:#0b0506;color:#e4e4e7;border-radius:6px;font-size:11px;letter-spacing:0.08em;';
       pad.textContent = pDef.lbl;
       pad.onclick = () => {
         if (typeof eng !== 'undefined' && eng && eng.pad && typeof ctx !== 'undefined' && ctx) {
