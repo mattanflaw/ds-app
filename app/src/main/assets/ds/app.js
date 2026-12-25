@@ -175,12 +175,21 @@ function makeHypno808(base) {
 function makeHypnoMel(base) {
   const fallback = Array.of(0, 1, 3, 5, 7, 8, 10);
   const sc = st.key.sc && st.key.sc.length ? st.key.sc : fallback;
-  const loopLen = pick(Array.of(5, 7));
-  const core = Array.of(0, 1, Math.min(4, sc.length - 1), Math.min(5, sc.length - 1));
+  const loopLen = pick(Array.of(3, 5, 6, 7, 9));
+  const pool = Array.of(
+    Array.of(0, 1, 4, 5),
+    Array.of(0, 2, 4, 6),
+    Array.of(0, 1, 3, 5),
+    Array.of(2, 3, 5, 6)
+  );
+  const core = pick(pool).map((d) => d % sc.length);
+  const rot = Math.floor(Math.random() * loopLen);
+  const octShift = Math.random() < 0.45 ? sc.length : 0;
   const cell = Array.from({ length: loopLen }, (_, i) => {
-    if (i === 0) return core.at(0);
-    if (Math.random() < 0.48) return -1;
-    return pick(core);
+    const idx = (i + rot) % loopLen;
+    if (idx === 0) return core.at(0) + octShift;
+    if (Math.random() < 0.52) return -1;
+    return pick(core) + (Math.random() < 0.35 ? sc.length : 0);
   });
   const deg = Array.from({ length: 16 }, (_, s) => cell.at(s % loopLen));
   return {
@@ -499,3 +508,5 @@ document.getElementById('play').onclick = (e) => {
 };
 
 render();
+st.banks['808'] = st.banks['808'].map((b) => makeHypno808(b));
+st.banks.MEL = st.banks.MEL.map((m) => makeHypnoMel(m));

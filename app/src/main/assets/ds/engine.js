@@ -48,10 +48,12 @@ window.DSEngine = (function () {
       return b;
     }
 
-    const kickBuf = makeBuf(0.22, (t) => {
-      const f = 46 + 115 * Math.exp(-t * 36);
-      const att = Math.min(1, t / 0.003);
-      return Math.tanh(1.4 * Math.sin(2 * Math.PI * f * t)) * att * Math.exp(-t * 14);
+    let kickPh = 0;
+    const kickBuf = makeBuf(0.24, (t) => {
+      const f = 45 + 105 * Math.exp(-t * 32);
+      kickPh += (2 * Math.PI * f) / sr;
+      const att = Math.min(1, t / 0.004);
+      return Math.tanh(1.15 * Math.sin(kickPh)) * att * Math.exp(-t * 13);
     });
 
     const clapBuf = makeBuf(0.16, (t) => {
@@ -68,17 +70,19 @@ window.DSEngine = (function () {
     let last808 = null;
 
     function get808Buf(freq, slideFreq, dur, drive) {
-      const key = freq + ':' + slideFreq + ':' + dur + ':' + drive;
+      const key = freq.toFixed(2) + ':' + (slideFreq ? slideFreq.toFixed(2) : 0) + ':' + dur + ':' + drive.toFixed(2);
       const hit = cache808.get(key);
       if (hit) return hit;
+      let ph = 0;
       const b = makeBuf(dur, (sec) => {
-        const punch = 1 + 0.72 * Math.exp(-sec * 42);
-        const glide = slideFreq ? Math.min(1, Math.max(0, (sec - dur * 0.35) / 0.14)) : 0;
-        const target = slideFreq ? freq + (slideFreq - freq) * glide : freq;
-        const ph = 2 * Math.PI * target * punch * sec;
-        const body = Math.sin(ph) + 0.1 * Math.sin(ph * 2);
-        const k = 1 + drive * 0.85;
-        const env = Math.min(1, sec / 0.008) * Math.exp(-sec * (2.4 / dur));
+        const punch = 1 + 0.48 * Math.exp(-sec * 38);
+        const glide = slideFreq ? Math.min(1, Math.max(0, (sec - dur * 0.36) / 0.12)) : 0;
+        const smooth = glide * glide * (3 - 2 * glide);
+        const curFreq = (slideFreq ? freq + (slideFreq - freq) * smooth : freq) * punch;
+        ph += (2 * Math.PI * curFreq) / sr;
+        const body = Math.sin(ph) + 0.06 * Math.sin(ph * 2);
+        const k = 1 + Math.min(0.65, drive * 0.45);
+        const env = Math.min(1, sec / 0.012) * Math.exp(-sec * (2.3 / dur));
         return (Math.tanh(k * body) / Math.tanh(k)) * env;
       });
       if (cache808.size > 32) cache808.clear();
