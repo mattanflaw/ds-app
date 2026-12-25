@@ -263,7 +263,7 @@ function schedule(sIdx, t, bNum) {
       const turn = bNum % 4 === 3 && pos === cur8.st.length - 1;
       const degOff = turn ? (st.key.sc.at(1) ?? 1) : cur8.off.at(pos);
       const f = semi(st.key.root, degOff);
-      const sl = (sIdx === cur8.sl || turn) ? semi(f, turn ? 12 : 1) : 0;
+      const sl = (sIdx === cur8.sl || turn) ? semi(f, turn ? 2 : 1) : 0;
       eng.bass(t, f, sl, 0.58, fxOn ? curF.drive : 0.25, st.vol['808']);
       if (sIdx === 0 || full) eng.kick(t, st.vol.BEAT);
     }
@@ -278,17 +278,23 @@ function schedule(sIdx, t, bNum) {
       eng.hat(t + sub * 2, st.vol.BEAT * 0.58);
     }
   }
-  if (sIdx === 0 && audible('MEL') && eng && eng.pad) {
+  if (sIdx === 0 && audible('PAD') && eng && eng.pad) {
     const barDur = (60 / st.bpm) * 4;
-    eng.pad(t, st.key.root * 2, barDur * 0.98, st.vol.MEL, bNum);
+    eng.pad(t, st.key.root * 2, barDur * 0.98, st.vol.PAD, bNum);
+  }
+  if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) {
+    eng.fxHit(t, st.vol.FX);
   }
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
-    const mStep = ((half ? sIdx / 2 : sIdx) + (bNum % 8) * 3) % curM.deg.length;
-    const d = curM.deg.at(mStep);
+    const d = curM.deg.at(half ? sIdx / 2 : sIdx);
     if (d >= 0) {
       const f = semi(st.key.root * (half ? 2 : 4), st.key.sc.at(d % st.key.sc.length));
-      eng.bell(t, f, dark, st.vol.MEL);
-
+      if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && eng.glass) eng.glass(t, f * 2, dark, st.vol.MEL * 0.85);
+      else eng.bell(t, f, dark, st.vol.MEL);
+    if (sIdx === 0 && eng.pad) {
+      const barDur = (60 / st.bpm) * 4;
+      eng.pad(t, st.key.root * 2, barDur * 0.96, st.vol.MEL);
+    }
     }
   }
 
@@ -515,3 +521,28 @@ document.getElementById('play').onclick = (e) => {
 render();
 st.banks['808'] = st.banks['808'].map((b) => makeHypno808(b));
 st.banks.MEL = st.banks.MEL.map((m) => makeHypnoMel(m));
+
+if (st.vol && st.vol.PAD === undefined) st.vol.PAD = 0.72;
+if (typeof LIB_MAP !== 'undefined' && !LIB_MAP.PAD) {
+  const PPAD = Array.of(
+    { name: 'Nuit I-bVI', mode: st.key.mode },
+    { name: 'Velours Mineur', mode: st.key.mode }
+  );
+  LIB_MAP.PAD = PPAD;
+  if (st.banks && !st.banks.PAD) st.banks.PAD = Array.of(PPAD.at(0));
+}
+(function ensurePadBtn() {
+  if (typeof document === 'undefined' || document.getElementById('padTrackBtn')) return;
+  const host = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim().startsWith('MEL'));
+  if (!host || !host.parentElement) return;
+  const btn = document.createElement('button');
+  btn.id = 'padTrackBtn';
+  btn.type = 'button';
+  btn.className = host.className;
+  btn.textContent = 'PAD ON';
+  btn.onclick = () => {
+    st.vol.PAD = st.vol.PAD > 0 ? 0 : 0.72;
+    btn.textContent = st.vol.PAD > 0 ? 'PAD ON' : 'PAD OFF';
+  };
+  host.parentElement.appendChild(btn);
+})();
