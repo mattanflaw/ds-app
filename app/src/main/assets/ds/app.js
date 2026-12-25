@@ -355,7 +355,7 @@ function render() {
   Array.of(
     { id: '808', c: '#ef4444' },
     { id: 'BEAT', c: '#dc2626' },
-    { id: 'MEL', c: '#8b5cf6' },
+    { id: 'MEL', c: '#dc2626' },
     { id: 'WAVE', c: '#06b6d4' },
     { id: 'FX', c: '#e2e8f0' }
   ).forEach((d) => {
@@ -656,39 +656,95 @@ document.getElementById('play').onclick = (e) => {
 
 render();
 
-window.dsExportAudio = async function (bars = 8) {
-  ensureExtraState();
-  const sr = 44100, stepDur = 60 / st.bpm / 4, totalSteps = bars * 16;
-  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  const off = new Offline(2, Math.ceil(sr * (totalSteps * stepDur + 1.0)), sr);
-  const oe = window.DSEngine.create(off);
-  const fxOn = audible('FX');
-  for (let i = 0; i < totalSteps; i++) {
-    const bNum = Math.floor(i / 16), sIdx = i % 16, t = i * stepDur;
-    const c8 = activeItem('808', bNum), cB = activeItem('BEAT', bNum);
-    const cM = activeItem('MEL', bNum), cF = activeItem('FX', bNum);
-    oe.revGain.gain.setValueAtTime(fxOn ? cF.rev * st.vol.FX : 0.04, t);
-    if (sIdx === 0 && audible('WAVE') && oe.pad) oe.pad(t, st.key.root * 2, stepDur * 15.6, st.vol.WAVE, bNum);
-    if (fxOn && oe.fxHit && sIdx === 12 && bNum % 4 === 3) oe.fxHit(t, st.vol.FX);
-    if (audible('808')) {
-      const pos = c8.st.indexOf(sIdx);
-      if (pos !== -1) {
-        const f = semi(st.key.root, c8.off.at(pos));
-        oe.bass(t, f, sIdx === c8.sl ? semi(f, 2) : 0, 0.58, fxOn ? cF.drive : 0.25, st.vol['808']);
-        oe.kick(t, st.vol.BEAT);
+window.dsExportAudio = async function () {
+    ensureExtraState();
+    const sr = 44100, stepDur = 60 / st.bpm / 4;
+    const totalBarsExp = st.song.reduce((sum, sec) => sum + (sec.bars || 0), 0) || 8;
+    const totalSteps = totalBarsExp * 16;
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const off = new Offline(2, Math.ceil(sr * (totalSteps * stepDur + 1.8)), sr);
+    const oe = window.DSEngine.create(off);
+    const fxOn = audible('FX');
+    const cFx = st.fxCfg || { drive: 0.44, rev: 0.14, dlyTime: 0.16, dlyFb: 0.20, dlyLp: 1500, subCut: 220 };
+    if (oe.dly) oe.dly.delayTime.setValueAtTime(cFx.dlyTime, 0);
+    if (oe.dlyFb) oe.dlyFb.gain.setValueAtTime(cFx.dlyFb, 0);
+    if (oe.dlyLp) oe.dlyLp.frequency.setValueAtTime(cFx.dlyLp, 0);
+    if (oe.bassBus) oe.bassBus.frequency.setValueAtTime(cFx.subCut, 0);
+
+    let bNum = 0;
+    for (let si = 0; si < st.song.length; si++) {
+      const sec = st.song.at(si);
+      const dark = sec.mode === 'LPF' && fxOn;
+      const half = sec.mode === 'Half' && fxOn;
+      const full = sec.mode === 'Full';
+      const light = sec.mode === 'Light';
+
+      for (let bi = 0; bi < sec.bars; bi++) {
+        for (let sIdx = 0; sIdx < 16; sIdx++) {
+          const t = (bNum * 16 + sIdx) * stepDur;
+          const c8 = activeItem('808', bNum), cB = activeItem('BEAT', bNum);
+          const cM = activeItem('MEL', bNum), cF = activeItem('FX', bNum);
+          if (oe.revGain) oe.revGain.gain.setValueAtTime(fxOn ? (cFx.rev !== undefined ? cFx.rev : cF.rev) * st.vol.FX : 0.0, t);
+
+          if (st.doorTag && oe.door && sIdx === 0 && (bNum === 0 || (bi === 0 && /hook|drop/i.test(sec.name)))) {
+            oe.door(t, 0.95);
+          }
+          if (sIdx === 0 && audible('WAVE') && oe.pad) {
+            oe.pad(t, st.key.root * 2, stepDur * 15.6, st.vol.WAVE, bNum);
+          }
+          if (fxOn && oe.fxHit && sIdx === 12 && bNum % 4 === 3) oe.fxHit(t, st.vol.FX);
+
+          if (audible('808') && (full || light)) {
+            const pos = c8.st.indexOf(sIdx);
+            if (pos !== -1) {
+              const rootProg = st.key.root < 55 ? [0, 0, 8, 7] : [0, 0, -4, -5];
+              const f = semi(st.key.root, c8.off.at(pos) + rootProg[bNum % 4]);
+              const sl = sIdx === c8.sl ? semi(f, 3) : 0;
+              oe.bass(t, f, sl, 0.72, fxOn ? cFx.drive : 0.30, st.vol['808']);
+              if (sIdx === 0 || full) oe.kick(t, st.vol.BEAT);
+            }
+          }
+          if (audible('BEAT') && (full || light)) {
+            if (sIdx === 8) oe.clap(t, st.vol.BEAT);
+            const hats = light ? PBEAT.at(0).hats : cB.hats;
+            if (hats.includes(sIdx)) oe.hat(t, st.vol.BEAT);
+            if (full && cB.rolls.includes(sIdx)) {
+              const sub = stepDur / 3;
+              oe.hat(t + sub, st.vol.BEAT * 0.72);
+              oe.hat(t + sub * 2, st.vol.BEAT * 0.58);
+            }
+          }
+          if (audible('MEL') && (!half || sIdx % 2 === 0)) {
+            const d = cM.deg.at(half ? sIdx / 2 : sIdx);
+            if (d >= 0) {
+              const mul = half ? 2 : 4, sc = st.key.sc;
+              const f = semi(st.key.root * mul, sc.at(d % sc.length));
+              const inst = (st.melCfg && st.melCfg.inst) || st.melInst || 'MIX';
+              const pv = (freq, g) => {
+                if (inst === 'CLOCHE' && oe.glass) oe.glass(t, freq * 2, dark, st.vol.MEL * g);
+                else if (inst === 'PIANO') oe.bell(t, freq, dark, st.vol.MEL * g);
+                else if ((sIdx === 6 || sIdx === 14) && bNum % 2 === 1 && oe.glass) oe.glass(t, freq * 2, dark, st.vol.MEL * 0.85 * g);
+                else oe.bell(t, freq, dark, st.vol.MEL * g);
+              };
+              pv(f, 1.0);
+              const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
+              const inv = st.melCfg ? st.melCfg.inv : 0;
+              const d3 = (d + 2 + inv * 2) % sc.length;
+              const d5 = (d + 4 + inv * 2) % sc.length;
+              if (playMode === 'CHORD' || st.melChord) {
+                pv(semi(st.key.root * mul, sc.at(d3)), 0.42);
+                pv(semi(st.key.root * mul, sc.at(d5)), 0.36);
+              } else if (playMode === 'ARP') {
+                const arpPick = (sIdx % 3 === 1) ? d3 : (sIdx % 3 === 2 ? d5 : d % sc.length);
+                pv(semi(st.key.root * mul * 2, sc.at(arpPick)), 0.55);
+              }
+            }
+          }
+        }
+        bNum++;
       }
     }
-    if (audible('BEAT')) {
-      if (sIdx === 8) oe.clap(t, st.vol.BEAT);
-      if (cB.hats.includes(sIdx)) oe.hat(t, st.vol.BEAT);
-      if (cB.rolls.includes(sIdx)) { const sub = stepDur / 3; oe.hat(t + sub, st.vol.BEAT * 0.72); oe.hat(t + sub * 2, st.vol.BEAT * 0.58); }
-    }
-    if (audible('MEL')) {
-      const d = cM.deg.at(sIdx);
-      if (d >= 0) { const sc = st.key.sc; oe.bell(t, semi(st.key.root * 4, sc.at(d % sc.length)), false, st.vol.MEL); }
-    }
-  }
-  const ren = await off.startRendering();
+    const ren = await off.startRendering();
   const nCh = Math.min(2, ren.numberOfChannels), len = ren.length, bytes = len * nCh * 2;
   const buf = new ArrayBuffer(44 + bytes), v = new DataView(buf);
   const ws = (o, str) => { for (let k = 0; k < str.length; k++) v.setUint8(o + k, str.charCodeAt(k)); };
