@@ -4,8 +4,11 @@ function ensureExtraState() {
   if (!st.banks.WAVE) st.banks.WAVE = Array.of({ name: 'Nuit I-bVI', mode: 'minor' });
   if (!st.vol) st.vol = {};
   if (st.vol.WAVE === undefined) st.vol.WAVE = 0.72;
-  if (st.melInst === undefined) st.melInst = 'MIX';
-  if (st.melChord === undefined) st.melChord = false;
+  if (!st.page) st.page = 'MAIN';
+  if (!st.libTab) st.libTab = 'MEL';
+  if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
+  if (st.padTone === undefined) st.padTone = 0.55;
+  if (st.padHold === undefined) st.padHold = true;
 }
 const semi = (base, st) => +(base * Math.pow(2, st / 12)).toFixed(2);
 const pick = (arr) => arr.at(Math.floor(Math.random() * arr.length));
@@ -128,6 +131,16 @@ for (let i = 0; i < 16; i++) {
 const audible = (id) => (st.solo.size > 0 ? st.solo.has(id) : !st.mute.has(id));
 const activeItem = (id, bNum) => st.banks[id].at(bNum % st.banks[id].length);
 
+function openPage(pg, tab) {
+  ensureExtraState();
+  st.page = pg;
+  if (tab) st.libTab = tab;
+  st.libOpen = pg === 'LIB';
+  st.songOpen = false;
+  st.page = 'LIB';
+  st.keyOpen = false;
+  render();
+}
 function openLib(tab) {
   st.libTab = tab;
   st.libOpen = true;
@@ -242,9 +255,18 @@ function schedule(sIdx, t, bNum) {
         else eng.bell(t, freq, dark, st.vol.MEL * g);
       };
       pv(f, 1.0);
-      if (st.melChord) {
-        pv(semi(st.key.root * mul, sc.at((d + 2) % sc.length)), 0.42);
-        pv(semi(st.key.root * mul, sc.at((d + 4) % sc.length)), 0.36);
+      const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
+      const inv = st.melCfg ? st.melCfg.inv : 0;
+      const d3 = (d + 2 + inv * 2) % sc.length;
+      const d5 = (d + 4 + inv * 2) % sc.length;
+      if (playMode === 'CHORD' || st.melChord) {
+        pv(semi(st.key.root * mul, sc.at(d3)), 0.42);
+        pv(semi(st.key.root * mul, sc.at(d5)), 0.36);
+      } else if (playMode === 'ARP') {
+        const arpPick = (sIdx % 3 === 1) ? d3 : (sIdx % 3 === 2 ? d5 : d % sc.length);
+        pv(semi(st.key.root * mul * 2, sc.at(arpPick)), 0.55);
+      } else if (playMode === 'HOLD' && eng && eng.pad) {
+        eng.pad(t, f * 0.5, (60 / st.bpm) * 2.0, st.vol.MEL * 0.65, bNum);
       }
     }
   }
@@ -298,10 +320,10 @@ function render() {
     hd.className = 'chd';
     const nm = document.createElement('span');
     nm.className = 'cname'; nm.textContent = d.id;
-    nm.onclick = () => openLib(d.id);
+    nm.onclick = () => openPage(d.id === 'WAVE' ? 'PAD' : 'LIB', d.id);
     const pt = document.createElement('span');
     pt.className = 'cpat'; pt.textContent = bank.length + '/4 · ' + bank.at(0).name;
-    pt.onclick = () => openLib(d.id);
+    pt.onclick = () => openPage(d.id === 'WAVE' ? 'PAD' : 'LIB', d.id);
     const rn = document.createElement('button');
     rn.type = 'button'; rn.className = 'mini'; rn.textContent = '🎲';
     rn.onclick = () => { rndTrack(d.id); render(); };
@@ -425,6 +447,7 @@ function render() {
     ebBar.appendChild(eb);
     sb.parentElement.insertBefore(ebBar, sb);
   }
+  renderFullPages();
   sb.classList.toggle('open', st.songOpen);
   sb.innerHTML = '';
   if (st.songOpen) {
@@ -559,3 +582,122 @@ window.dsExportAudio = async function (bars = 8) {
     window.AndroidExport.saveFile('ds-' + st.bpm + 'bpm.wav', 'audio/wav', btoa(bin));
   }
 };
+
+function renderFullPages() {
+  ensureExtraState();
+  let root = document.getElementById('dsFullPage');
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'dsFullPage';
+    document.body.appendChild(root);
+  }
+  if (st.page === 'MAIN') {
+    root.style.display = 'none';
+    root.innerHTML = '';
+    return;
+  }
+  root.style.cssText = 'position:fixed;inset:0;z-index:50;background:#09090b;color:#e4e4e7;display:flex;flex-direction:column;padding:10px 12px;gap:8px;overflow-y:auto;font-family:system-ui,sans-serif;';
+  root.innerHTML = '';
+
+  const top = document.createElement('div');
+  top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #27272a;padding-bottom:6px;';
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'mini';
+  back.textContent = '← STUDIO';
+  back.onclick = () => openPage('MAIN');
+  const ttl = document.createElement('span');
+  ttl.style.cssText = 'font-size:11px;letter-spacing:0.14em;color:#a1a1aa;';
+  ttl.textContent = st.page === 'LIB' ? 'BIBLIOTHEQUE' : 'PAD / WAVE';
+  const toOther = document.createElement('button');
+  toOther.type = 'button';
+  toOther.className = 'mini';
+  toOther.textContent = st.page === 'LIB' ? 'PAD' : 'LIB';
+  toOther.onclick = () => openPage(st.page === 'LIB' ? 'PAD' : 'LIB');
+  top.append(back, ttl, toOther);
+  root.appendChild(top);
+
+  const chipRow = (label, items, active, onPick) => {
+    const r = document.createElement('div');
+    r.style.cssText = 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;';
+    const lb = document.createElement('span');
+    lb.style.cssText = 'font-size:10px;color:#71717a;width:44px;letter-spacing:0.08em;';
+    lb.textContent = label;
+    r.appendChild(lb);
+    items.forEach((it) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mini' + (active === it ? ' on' : '');
+      b.style.cssText = 'font-size:10px;padding:3px 7px;';
+      b.textContent = it;
+      b.onclick = () => { onPick(it); render(); };
+      r.appendChild(b);
+    });
+    return r;
+  };
+
+  if (st.page === 'LIB') {
+    root.appendChild(chipRow('CAT', Array.of('BEAT', '808', 'MEL', 'WAVE'), st.libTab, (t) => { st.libTab = t; }));
+    if (st.libTab === 'MEL') {
+      root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
+      root.appendChild(chipRow('INST', Array.of('PIANO', 'CLOCHE', 'MIX'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
+        st.melCfg.play = v;
+        st.melChord = v === 'CHORD';
+      }));
+      root.appendChild(chipRow('VOIC', Array.of('R', '1ST', '2ND'), Array.of('R', '1ST', '2ND').at(st.melCfg.inv), (v) => {
+        st.melCfg.inv = Array.of('R', '1ST', '2ND').indexOf(v);
+      }));
+    }
+    const list = document.createElement('div');
+    list.style.cssText = 'display:grid;grid-template-columns:1fr;gap:4px;margin-top:4px;';
+    const pool = (typeof LIB_MAP !== 'undefined' && LIB_MAP[st.libTab]) ? LIB_MAP[st.libTab] : Array.of();
+    const bank = st.banks[st.libTab] || Array.of();
+    pool.forEach((item) => {
+      const active = bank.includes(item);
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid ' + (active ? '#3b82f6' : '#27272a') + ';background:' + (active ? '#18181b' : 'transparent') + ';color:#e4e4e7;font-size:12px;border-radius:6px;text-align:left;';
+      const left = document.createElement('span');
+      left.textContent = item.name || 'Pattern';
+      const right = document.createElement('span');
+      right.style.cssText = 'font-size:10px;color:#71717a;';
+      right.textContent = (item.mode || st.melCfg.style) + (active ? ' · ACTIF' : '');
+      row.append(left, right);
+      row.onclick = () => {
+        if (typeof toggleBankItem === 'function') toggleBankItem(st.libTab, item);
+        render();
+      };
+      list.appendChild(row);
+    });
+    root.appendChild(list);
+  } else {
+    root.appendChild(chipRow('MODE', Array.of('HOLD', 'TRIG'), st.padHold ? 'HOLD' : 'TRIG', (v) => { st.padHold = v === 'HOLD'; }));
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:6px;flex:1;align-content:start;';
+    const degs = Array.of(
+      { lbl: 'i · TONIQUE', semi: 0, bar: 0 },
+      { lbl: 'bVI · SOMBRE', semi: -4, bar: 2 },
+      { lbl: 'iv · TENSION', semi: 5, bar: 0 },
+      { lbl: 'v · SUSP', semi: 7, bar: 2 },
+      { lbl: 'bIII · AIR', semi: 3, bar: 0 },
+      { lbl: 'bII · PHRYG', semi: 1, bar: 2 },
+      { lbl: 'i -8 · SUB', semi: -12, bar: 0 },
+      { lbl: 'bVI -8 · NUIT', semi: -16, bar: 2 }
+    );
+    degs.forEach((pDef) => {
+      const pad = document.createElement('button');
+      pad.type = 'button';
+      pad.style.cssText = 'min-height:68px;border:1px solid #27272a;background:#111113;color:#e4e4e7;border-radius:6px;font-size:11px;letter-spacing:0.08em;';
+      pad.textContent = pDef.lbl;
+      pad.onclick = () => {
+        if (typeof eng !== 'undefined' && eng && eng.pad && typeof ctx !== 'undefined' && ctx) {
+          const f = semi(st.key.root * 2, pDef.semi);
+          eng.pad(ctx.currentTime, f, st.padHold ? 2.6 : 0.9, st.vol.WAVE, pDef.bar);
+        }
+      };
+      grid.appendChild(pad);
+    });
+    root.appendChild(grid);
+  }
+}
