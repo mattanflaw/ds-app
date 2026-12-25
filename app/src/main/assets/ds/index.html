@@ -107,6 +107,7 @@ button:active{transform:scale(.97);background:#101722}
     <div class="pills">
       <button type="button" class="pill" id="bpmBtn">130 BPM</button>
       <button type="button" class="pill" id="keyBtn">Bbm</button>
+      <button type="button" class="pill" id="doorBtn">DOOR</button>
       <span class="pill" id="secTag">INTRO</span>
     </div>
   </div>
@@ -140,6 +141,8 @@ button:active{transform:scale(.97);background:#101722}
 <script src="app.js"></script>
 <script>
 (function () {
+  const doorBtn = document.getElementById('doorBtn');
+  if (doorBtn) doorBtn.addEventListener('click', () => { if (typeof toggleDoorTag === 'function') toggleDoorTag(); });
   const rack = document.getElementById('termRack');
   if (!rack) return;
   const setActive = (tag) => {

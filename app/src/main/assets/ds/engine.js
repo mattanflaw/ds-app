@@ -226,6 +226,46 @@ window.DSEngine = (function () {
       });
     }
 
+    // Signature sonore : grande porte metallique qui se referme
+    let doorPh = 0;
+    const doorParts = Array.of(147, 233, 319, 467, 681, 912);
+    const doorBuf = makeBuf(1.35, (t) => {
+      const fSub = 31 + 88 * Math.exp(-t * 28);
+      doorPh += (2 * Math.PI * fSub) / sr;
+      const subEnv = Math.min(1, t / 0.004) * Math.exp(-t * 4.8);
+      const sub = Math.tanh(1.65 * Math.sin(doorPh)) * subEnv * 0.72;
+      const latch1 = (t > 0.004 && t < 0.032) ? Math.exp(-(t - 0.004) * 140) : 0;
+      const latch2 = (t > 0.085 && t < 0.125) ? Math.exp(-(t - 0.085) * 110) * 0.55 : 0;
+      const noise = Math.random() * 2 - 1;
+      const latch = noise * (latch1 + latch2) * 0.52;
+      let clang = 0;
+      for (let i = 0; i < doorParts.length; i++) {
+        const decay = 2.4 + i * 1.15;
+        clang += Math.sin(2 * Math.PI * doorParts[i] * t + i * 0.7) * Math.exp(-t * decay);
+      }
+      clang = (clang / doorParts.length) * Math.min(1, t / 0.003) * 0.58;
+      const air = noise * Math.exp(-t * 6.5) * 0.16;
+      return Math.tanh(1.35 * (sub + latch + clang + air)) * 0.88;
+    });
+
+    function playDoor(t, vol) {
+      const s = ctx.createBufferSource();
+      s.buffer = doorBuf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(2400, t);
+      lp.frequency.exponentialRampToValueAtTime(620, t + 1.1);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.88 * (vol || 1), t);
+      s.connect(lp).connect(g);
+      g.connect(master);
+      g.connect(revGain);
+      s.onended = () => {
+        try { s.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {}
+      };
+      s.start(t);
+    }
+
     return {
       revGain, dly, dlyLp, dlyFb, bassBus,
       kick: (t, v) => playSample(kickBuf, t, 0.72 * v),
@@ -233,7 +273,8 @@ window.DSEngine = (function () {
       hat: playHat,
       bass: play808,
       bell: playPiano,
-      pad: playPad
+      pad: playPad,
+      door: playDoor
     };
   }
   return { create };

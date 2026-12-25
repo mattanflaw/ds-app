@@ -9,6 +9,7 @@ function ensureExtraState() {
   if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
   if (st.padTone === undefined) st.padTone = 0.55;
   if (st.padHold === undefined) st.padHold = true;
+  if (st.doorTag === undefined) st.doorTag = false;
   if (!st.fxCfg) st.fxCfg = { drive: 0.44, rev: 0.14, dlyTime: 0.16, dlyFb: 0.20, dlyLp: 1500, subCut: 220 };
 }
 const semi = (base, st) => +(base * Math.pow(2, st / 12)).toFixed(2);
@@ -175,6 +176,9 @@ const activeItem = (id, bNum) => st.banks[id].at(bNum % st.banks[id].length);
 
 function openPage(pg, tab) {
   ensureExtraState();
+  if (st.doorTag && eng && eng.door && sIdx === 0 && (bNum === 0 || (bar === 0 && /hook|drop/i.test(sec.name)))) {
+    eng.door(t, 0.95);
+  }
   st.page = pg;
   if (tab) st.libTab = tab;
   st.libOpen = pg === 'LIB';
@@ -925,4 +929,19 @@ function applyFxCfg() {
   if (eng.dlyFb) eng.dlyFb.gain.setValueAtTime(c.dlyFb, now);
   if (eng.dlyLp) eng.dlyLp.frequency.setValueAtTime(c.dlyLp, now);
   if (eng.bassBus) eng.bassBus.frequency.setValueAtTime(c.subCut, now);
+}
+function toggleDoorTag() {
+  ensureExtraState();
+  st.doorTag = !st.doorTag;
+  const btn = document.getElementById('doorBtn');
+  if (btn) {
+    btn.classList.toggle('on', st.doorTag);
+    btn.textContent = st.doorTag ? 'DOOR ON' : 'DOOR';
+  }
+  if (st.doorTag) {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+    if (ctx.state === 'suspended') ctx.resume();
+    if (!eng && window.DSEngine) eng = window.DSEngine.create(ctx);
+    if (eng && eng.door) eng.door(ctx.currentTime + 0.02, 0.95);
+  }
 }

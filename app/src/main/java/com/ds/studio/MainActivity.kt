@@ -64,7 +64,9 @@ class MainActivity : Activity() {
     web.settings.allowFileAccess = true
     web.settings.mediaPlaybackRequiresUserGesture = false
     web.addJavascriptInterface(ExportBridge(), "AndroidExport")
-    web.loadUrl("file://${File(dir, "index.html").absolutePath}")
+    web.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+    web.clearCache(true)
+    web.loadUrl("file://${File(dir, "index.html").absolutePath}?v=${System.currentTimeMillis()}")
     setContentView(web)
   }
 }
