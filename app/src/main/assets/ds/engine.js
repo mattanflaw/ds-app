@@ -70,7 +70,7 @@ window.DSEngine = (function () {
       return (Math.random() * 2 - 1) * burst * 0.62;
     });
 
-    const hatRatios =;
+    const hatRatios = Array.of(263, 400, 421, 474, 587, 845);
     const hatBuf = makeBuf(0.055, (t) => {
       let sq = 0;
       for (let i = 0; i < hatRatios.length; i++) {
@@ -174,8 +174,8 @@ window.DSEngine = (function () {
 
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(dark ? 780 : 1950, t);
-      lp.frequency.exponentialRampToValueAtTime(dark ? 320 : 620, t + 0.68);
+      lp.frequency.setValueAtTime(dark ? 680 : 1550, t);
+      lp.frequency.exponentialRampToValueAtTime(dark ? 280 : 420, t + 0.42);
       lp.Q.setValueAtTime(0.9, t);
 
       const g = ctx.createGain();
@@ -198,8 +198,11 @@ window.DSEngine = (function () {
       o1.stop(t + 0.95); o2.stop(t + 0.95); o3.stop(t + 0.95);
     }
 
-    function playPad(t, freq, dur, vol) {
-      const ratios = [1, 1.1892, 1.4983];
+    function playPad(t, freq, dur, vol, barNum) {
+      const isShift = (barNum || 0) % 4 >= 2;
+      const ratios = isShift
+        ? Array.of(0.7937, 1.0, 1.1892)
+        : Array.of(1.0, 1.1892, 1.4983);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.setValueAtTime(420, t);
