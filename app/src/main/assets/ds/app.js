@@ -9,7 +9,7 @@ function ensureExtraState() {
   if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
   if (st.padTone === undefined) st.padTone = 0.55;
   if (st.padHold === undefined) st.padHold = true;
-  if (!st.fxCfg) st.fxCfg = { drive: 0.32, rev: 0.14, dlyTime: 0.16, dlyFb: 0.20, dlyLp: 1500, subCut: 175 };
+  if (!st.fxCfg) st.fxCfg = { drive: 0.44, rev: 0.14, dlyTime: 0.16, dlyFb: 0.20, dlyLp: 1500, subCut: 220 };
 }
 const semi = (base, st) => +(base * Math.pow(2, st / 12)).toFixed(2);
 const pick = (arr) => arr.at(Math.floor(Math.random() * arr.length));
@@ -264,9 +264,11 @@ function schedule(sIdx, t, bNum) {
   if (audible('808') && (full || light)) {
     const pos = cur8.st.indexOf(sIdx);
     if (pos !== -1) {
-      const f = semi(st.key.root, cur8.off.at(pos));
+      const rootProg = st.key.root < 55 ? [0, 0, 8, 7] : [0, 0, -4, -5];
+      const emoShift = rootProg[bNum % 4];
+      const f = semi(st.key.root, cur8.off.at(pos) + emoShift);
       const sl = sIdx === cur8.sl ? semi(f, 3) : 0;
-      eng.bass(t, f, sl, 0.50, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.20, st.vol['808']);
+      eng.bass(t, f, sl, 0.72, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.35, st.vol['808']);
       if (sIdx === 0 || full) eng.kick(t, st.vol.BEAT);
     }
   }

@@ -18,7 +18,7 @@ window.DSEngine = (function () {
 
     const bassBus = ctx.createBiquadFilter();
     bassBus.type = 'lowpass';
-    bassBus.frequency.value = 175;
+    bassBus.frequency.value = 220;
     bassBus.connect(master);
 
     const revGain = ctx.createGain();
@@ -86,14 +86,14 @@ window.DSEngine = (function () {
       if (hit) return hit;
       let ph = 0;
       const b = makeBuf(dur, (sec) => {
-        const punch = 1 + 0.45 * Math.exp(-sec * 40);
-        const glide = slideFreq ? Math.min(1, Math.max(0, (sec - dur * 0.36) / 0.11)) : 0;
+        const punch = 1 + 0.95 * Math.exp(-sec * 78);
+        const glide = slideFreq ? Math.min(1, Math.max(0, (sec - dur * 0.42) / 0.09)) : 0;
         const smooth = glide * glide * (3 - 2 * glide);
         const curFreq = (slideFreq ? freq + (slideFreq - freq) * smooth : freq) * punch;
         ph += (2 * Math.PI * curFreq) / sr;
-        const body = Math.sin(ph) + 0.05 * Math.sin(ph * 2);
-        const k = 1 + Math.min(0.6, drive * 0.4);
-        const env = Math.min(1, sec / 0.011) * Math.exp(-sec * (2.25 / dur));
+        const body = Math.sin(ph) + 0.18 * Math.sin(ph * 2) + 0.08 * Math.sin(ph * 3);
+        const k = 1.45 + Math.min(1.6, drive * 1.45);
+        const env = Math.min(1, sec / 0.0028) * Math.exp(-sec * (1.75 / dur));
         return (Math.tanh(k * body) / Math.tanh(k)) * env;
       });
       if (cache808.size > 32) cache808.clear();
@@ -147,7 +147,7 @@ window.DSEngine = (function () {
       const s = ctx.createBufferSource();
       s.buffer = get808Buf(freq, slideFreq, dur, drive);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.58 * vol, t);
+      g.gain.setValueAtTime(0.68 * vol, t);
       s.connect(g).connect(bassBus);
       s.onended = () => { s.disconnect(); g.disconnect(); };
       s.start(t);
