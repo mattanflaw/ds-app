@@ -467,7 +467,7 @@ window.DSEngine = (function () {
       s.playbackRate.setValueAtTime(Math.max(0.25, Math.min(3.5, freq / def.base)), t);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(dark ? 880 : 2800, t);
+      lp.frequency.setValueAtTime(dark ? 1350 : 2800, t);
       const g = ctx.createGain();
       const maxDur = Math.min(buf.duration / Math.max(0.5, freq / def.base), 1.45);
       g.gain.setValueAtTime(0.0001, t);

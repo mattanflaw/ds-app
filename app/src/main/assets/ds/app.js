@@ -2596,11 +2596,27 @@ function encodeAudioBufferToMp3B64(audioBuf, kbps) {
   const L = audioBuf.getChannelData(0);
   const R = audioBuf.numberOfChannels > 1 ? audioBuf.getChannelData(1) : L;
   const n = L.length;
+
+  // Mesure du peak global puis normalisation à -0.8 dBFS (0.912)
+  let peak = 0;
+  for (let i = 0; i < n; i++) {
+    const al = Math.abs(L[i]);
+    const ar = Math.abs(R[i]);
+    if (al > peak) peak = al;
+    if (ar > peak) peak = ar;
+  }
+  const targetPeak = Math.pow(10, -0.8 / 20); // 0.9120
+  const gain = peak > 0.0001 ? Math.min(8.0, targetPeak / peak) : 1.0;
+  const normT = Math.tanh(1.12);
+
   const lInt = new Int16Array(n);
   const rInt = new Int16Array(n);
   for (let i = 0; i < n; i++) {
-    let lv = Math.max(-1, Math.min(1, L[i]));
-    let rv = Math.max(-1, Math.min(1, R[i]));
+    let lv = L[i] * gain;
+    let rv = R[i] * gain;
+    // Soft-clip ultra doux pour garder du punch sans saturer
+    lv = Math.max(-1, Math.min(1, Math.tanh(lv * 1.12) / normT * targetPeak));
+    rv = Math.max(-1, Math.min(1, Math.tanh(rv * 1.12) / normT * targetPeak));
     lInt[i] = lv < 0 ? lv * 0x8000 : lv * 0x7FFF;
     rInt[i] = rv < 0 ? rv * 0x8000 : rv * 0x7FFF;
   }
