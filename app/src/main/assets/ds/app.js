@@ -787,7 +787,13 @@ function renderFullPages() {
     root.innerHTML = '';
     return;
   }
-  root.style.cssText = 'position:fixed;top:114px;left:0;right:0;bottom:54px;width:100%;height:auto;z-index:900;background:#050304;color:#e2e8f0;display:flex;flex-direction:column;padding:8px 10px 14px;gap:6px;overflow-y:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;border-top:1px solid #2a1216;border-bottom:1px solid #2a1216;';
+  const topBarEl = document.querySelector('.term-top');
+  const topH = topBarEl ? Math.ceil(topBarEl.getBoundingClientRect().height) : 136;
+  const dockEl = document.querySelector('.dock');
+  const botH = dockEl ? Math.ceil(dockEl.getBoundingClientRect().height) : 58;
+  document.body.style.paddingTop = (topH + 8) + 'px';
+  document.body.style.paddingBottom = (botH + 10) + 'px';
+  root.style.cssText = 'position:fixed;top:' + topH + 'px;left:0;right:0;bottom:' + botH + 'px;width:100%;height:auto;z-index:900;background:#050304;color:#e2e8f0;display:flex;flex-direction:column;padding:10px 10px 16px;gap:6px;overflow-y:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;border-top:1px solid #2a1216;border-bottom:1px solid #2a1216;';
   root.innerHTML = '';
 
   const top = document.createElement('div');
