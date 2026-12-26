@@ -2005,6 +2005,14 @@ function renderStrPage(root) {
   hdr.innerHTML = '<span>🧱 STRUCTURE (' + st.song.length + ' BLOCS)</span><span style="color:#dc2626;font-weight:700;">' + totalBars + ' MES.</span>';
   wrap.appendChild(hdr);
 
+  const expStr = document.createElement('button');
+  expStr.type = 'button';
+  expStr.id = 'dsExportStrBtn';
+  expStr.textContent = '⬇ EXPORT WAV (' + totalBars + ' MESURES)';
+  expStr.style.cssText = 'width:100%;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#7f1d1d;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;';
+  expStr.onclick = () => triggerDsExport(expStr);
+  wrap.appendChild(expStr);
+
   const modes = ['Full', 'Light', 'LPF', 'Half'];
   st.song.forEach((sec, idx) => {
     const isNow = (typeof secIdx !== 'undefined' && secIdx === idx);
@@ -2379,13 +2387,39 @@ function renderFavsModal() {
 })();
 
 
-function triggerDsExport() {
-  if (typeof askExportTitle === 'function') {
-    askExportTitle();
-  } else if (typeof window.dsExportAudio === 'function') {
-    const defName = ((st.key && st.key.name) ? st.key.name.split(' ')[0] : 'DS') + '_' + (st.bpm || 120) + 'bpm';
-    window.dsExportAudio(defName);
-  } else if (typeof showDsToast === 'function') {
-    showDsToast('Export indisponible');
+function triggerDsExport(btn) {
+  if (window._dsExportBusy) return;
+  try {
+    if (typeof askExportTitle === 'function') {
+      askExportTitle();
+      return;
+    }
+    if (typeof window.dsExportAudio === 'function') {
+      window._dsExportBusy = true;
+      const orig = btn ? btn.textContent : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.style.opacity = '0.6';
+        btn.textContent = '⏳ EXPORT EN COURS...';
+      }
+      const defName = ((st.key && st.key.name) ? st.key.name.split(' ')[0] : 'DS') + '_' + (st.bpm || 120) + 'bpm';
+      Promise.resolve(window.dsExportAudio(defName))
+        .catch((err) => {
+          if (typeof showDsToast === 'function') showDsToast('Erreur export: ' + (err && err.message ? err.message : err));
+        })
+        .finally(() => {
+          window._dsExportBusy = false;
+          if (btn) {
+            btn.disabled = false;
+            btn.style.opacity = '';
+            btn.textContent = orig || '⬇ EXPORT WAV (STRUCTURE COMPLÈTE)';
+          }
+        });
+      return;
+    }
+    if (typeof showDsToast === 'function') showDsToast('Export indisponible');
+  } catch (err) {
+    window._dsExportBusy = false;
+    if (typeof showDsToast === 'function') showDsToast('Erreur export: ' + (err && err.message ? err.message : err));
   }
 }
