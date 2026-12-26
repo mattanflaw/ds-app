@@ -467,6 +467,7 @@ function pump() {
   }
 }
 function render() {
+  setTimeout(() => { if (typeof renderNowPlayingHome === 'function') renderNowPlayingHome(); }, 0);
   setTimeout(() => { if (typeof updateMixLiveBar === 'function') updateMixLiveBar(); }, 0);
   ensureExtraState();
   document.getElementById('bpmBtn').textContent = st.bpm + ' BPM';
@@ -913,8 +914,10 @@ function renderFullPages() {
   if (st.page === 'MAIN') {
     root.style.display = 'none';
     root.innerHTML = '';
+    if (typeof renderNowPlayingHome === 'function') renderNowPlayingHome();
     return;
   }
+  { const _np = document.getElementById('dsNowPlaying'); if (_np) _np.style.display = 'none'; }
   const topBarEl = document.querySelector('.term-top');
   const topH = topBarEl ? Math.ceil(topBarEl.getBoundingClientRect().height) : 136;
   const dockEl = document.querySelector('.dock');
@@ -961,6 +964,10 @@ function renderFullPages() {
     return r;
   };
 
+  if (st.page === 'MIXER') {
+    if (typeof renderMixerPage === 'function') renderMixerPage(root);
+    return;
+  }
   if (st.page === 'LIB') {
     root.appendChild(chipRow('CAT', Array.of('BEAT', '808', 'MEL', 'WAVE', 'FX'), st.libTab, (t) => { st.libTab = t; }));
     if (st.libTab === '808' || st.libTab === 'BEAT' || st.libTab === 'WAVE') {
@@ -1647,3 +1654,221 @@ function updateMixLiveBar() {
 }
 
 setTimeout(() => { if (typeof updateMixLiveBar === 'function') updateMixLiveBar(); }, 180);
+
+
+function renderNowPlayingHome() {
+  const isMain = !st.page || st.page === 'MAIN';
+  let home = document.getElementById('dsNowPlaying');
+  // Masque l'ancien mix inline sur MAIN pour garder la page ultra propre
+  const oldLive = document.getElementById('dsMixLiveBar');
+  if (oldLive) oldLive.style.display = 'none';
+  document.querySelectorAll('#mixList, #tracks, .tracks, .channels').forEach((el) => {
+    if (el.id !== 'dsNowPlaying' && el.id !== 'dsFullPage') {
+      el.style.display = isMain ? 'none' : '';
+    }
+  });
+
+  if (!isMain) {
+    if (home) home.style.display = 'none';
+    return;
+  }
+
+  const topBarEl = document.querySelector('.term-top');
+  const topH = topBarEl ? Math.ceil(topBarEl.getBoundingClientRect().height) : 136;
+  const dockEl = document.querySelector('.dock');
+  const botH = dockEl ? Math.ceil(dockEl.getBoundingClientRect().height) : 58;
+
+  if (!home) {
+    home = document.createElement('div');
+    home.id = 'dsNowPlaying';
+    document.body.appendChild(home);
+  }
+  home.style.cssText =
+    'position:fixed;left:0;right:0;top:' + topH + 'px;bottom:' + botH + 'px;' +
+    'overflow-y:auto;padding:10px;background:#050304;color:#e2e8f0;font-family:monospace;' +
+    'z-index:850;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;';
+
+  const isPlay = (typeof playing !== 'undefined' && playing);
+  const sec = (st.song && st.song[typeof secIdx !== 'undefined' ? secIdx : 0]) ? st.song[typeof secIdx !== 'undefined' ? secIdx : 0] : { name: '—', mode: 'Full', bars: 4 };
+  const curBar = (typeof bar !== 'undefined' ? bar : 0) + 1;
+  const keyName = (st.key && st.key.name) ? st.key.name : '—';
+  const bpmVal = st.bpm || 120;
+  const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
+  const playM = (st.melCfg && st.melCfg.play) || 'SEUL';
+  const isIntro = /intro/i.test(sec.name || '');
+
+  const getItem = (k) => {
+    const arr = st.banks && st.banks[k];
+    return (arr && arr[0]) ? arr[0] : null;
+  };
+  const mItem = getItem('MEL');
+  const b8Item = getItem('808');
+  const beatItem = getItem('BEAT');
+  const wItem = getItem('WAVE');
+  const fxItem = getItem('FX');
+
+  const isAud = (k) => (typeof audible === 'function' ? audible(k) : true);
+  const rowHtml = (code, title, badge, active) =>
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 9px;' +
+      'border:1px solid ' + (active ? '#3b181f' : '#180c0f') + ';border-radius:4px;' +
+      'background:' + (active ? '#0d0608' : '#070405') + ';opacity:' + (active ? '1' : '0.45') + ';">' +
+      '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+        '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;' +
+          'background:' + (active ? '#dc2626' : '#334155') + ';box-shadow:' + (active ? '0 0 6px #dc2626' : 'none') + ';"></span>' +
+        '<span style="color:#dc2626;font-weight:700;font-size:10px;width:36px;flex-shrink:0;">' + code + '</span>' +
+        '<span style="color:#fff;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + title + '</span>' +
+      '</div>' +
+      '<span style="color:#fca5a5;font-size:8px;letter-spacing:0.06em;margin-left:6px;flex-shrink:0;">' + badge + '</span>' +
+    '</div>';
+
+  // Mini visualiseur 16 pas de la mélodie active
+  const curStep = (typeof step !== 'undefined' ? step : -1);
+  let vizHtml = '<div style="display:grid;grid-template-columns:repeat(16,1fr);gap:2px;margin-top:4px;">';
+  const degs = (mItem && Array.isArray(mItem.deg)) ? mItem.deg : Array(16).fill(-1);
+  for (let i = 0; i < 16; i++) {
+    const on = degs[i] >= 0;
+    const now = isPlay && (curStep % 16 === i);
+    const bg = now ? '#ef4444' : (on ? '#991b1b' : '#14090b');
+    const brd = now ? '#fca5a5' : (on ? '#dc2626' : '#241014');
+    const h = on ? (10 + (degs[i] % 6) * 4) : 6;
+    vizHtml += '<div style="height:32px;display:flex;align-items:flex-end;">' +
+      '<div style="width:100%;height:' + h + 'px;border-radius:1px;background:' + bg + ';border:1px solid ' + brd + ';"></div>' +
+    '</div>';
+  }
+  vizHtml += '</div>';
+
+  home.innerHTML =
+    '<div style="padding:10px;border:1px solid #3b181f;border-radius:5px;background:#0a0406;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
+        '<span style="font-size:9px;letter-spacing:0.12em;color:' + (isPlay ? '#ef4444' : '#94a3b8') + ';font-weight:700;">' +
+          (isPlay ? '● EN LECTURE' : '○ EN PAUSE') +
+        '</span>' +
+        '<span style="font-size:9px;color:#94a3b8;letter-spacing:0.08em;">' + (sec.name || '—').toUpperCase() + ' · ' + curBar + '/' + (sec.bars || 4) + '</span>' +
+      '</div>' +
+      '<div style="font-size:18px;font-weight:800;color:#fff;letter-spacing:0.03em;">' + keyName + '</div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:3px;font-size:10px;color:#fca5a5;">' +
+        '<span>' + bpmVal + ' BPM · ' + inst + ' (' + playM + ')</span>' +
+        '<span style="color:#94a3b8;">' + (isIntro ? 'INTRO: MEL + HATS' : (sec.mode || 'Full').toUpperCase()) + '</span>' +
+      '</div>' +
+      vizHtml +
+    '</div>' +
+    '<div style="display:flex;flex-direction:column;gap:5px;">' +
+      rowHtml('MEL', mItem ? (mItem.name || 'MEL') : '—', inst, isAud('MEL')) +
+      rowHtml('808', b8Item ? (b8Item.name || '808') : '—', (b8Item && b8Item.matched ? 'MATCHÉ' : 'DRY'), isAud('808') && !isIntro) +
+      rowHtml('BEAT', beatItem ? (beatItem.name || 'BEAT') : '—', isIntro ? 'HATS SEULS' : 'DRY', isAud('BEAT')) +
+      rowHtml('WAVE', wItem ? (wItem.name || 'WAVE') : '—', isIntro ? 'OFF INTRO' : 'PAD', isAud('WAVE') && !isIntro) +
+      rowHtml('FX', fxItem ? (fxItem.name || 'FX') : '—', 'ÉCHO MEL/WAVE', isAud('FX')) +
+    '</div>' +
+    '<div style="display:flex;gap:6px;margin-top:auto;">' +
+      '<button type="button" id="dsOpenMixerBtn" style="flex:1;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#1a070a;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">🎛 OUVRIR MIXER</button>' +
+      '<button type="button" id="dsOpenLibBtn" style="flex:1;padding:9px;border:1px solid #3b181f;border-radius:4px;background:#0d0608;color:#fca5a5;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">📚 BIBLIOTHÈQUE</button>' +
+    '</div>';
+
+  const mixB = document.getElementById('dsOpenMixerBtn');
+  if (mixB) mixB.onclick = () => openPage('MIXER');
+  const libB = document.getElementById('dsOpenLibBtn');
+  if (libB) libB.onclick = () => openPage('LIB');
+}
+
+function renderMixerPage(root) {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:4px 0 12px;';
+
+  const hdr = document.createElement('div');
+  hdr.style.cssText = 'font-size:10px;color:#fca5a5;letter-spacing:0.08em;padding:2px 2px 4px;border-bottom:1px solid #2a1216;';
+  hdr.textContent = '🎛 MIXER · VOLUMES, MUTE & SOLO';
+  wrap.appendChild(hdr);
+
+  const channels = ['MEL', '808', 'BEAT', 'WAVE', 'FX'];
+  channels.forEach((ch) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'padding:8px 9px;border:1px solid #2a1216;border-radius:4px;background:#0d0608;display:flex;flex-direction:column;gap:6px;';
+
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;';
+    const label = document.createElement('span');
+    label.style.cssText = 'color:#dc2626;font-weight:700;font-size:11px;letter-spacing:0.08em;';
+    label.textContent = ch + (ch === '808' || ch === 'BEAT' ? ' (DRY)' : '');
+
+    const valEl = document.createElement('span');
+    valEl.style.cssText = 'color:#fff;font-size:10px;';
+    const curV = (st.vol && typeof st.vol[ch] === 'number') ? st.vol[ch] : 0.8;
+    valEl.textContent = Math.round(curV * 100) + '%';
+
+    const btnGrp = document.createElement('div');
+    btnGrp.style.cssText = 'display:flex;gap:4px;align-items:center;';
+
+    const mkFlag = (txt, isOn, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = txt;
+      b.style.cssText = 'padding:3px 7px;border-radius:3px;font-size:9px;font-weight:700;font-family:monospace;' +
+        'border:1px solid ' + (isOn ? '#dc2626' : '#3b181f') + ';' +
+        'background:' + (isOn ? '#7f1d1d' : '#090506') + ';' +
+        'color:' + (isOn ? '#fff' : '#94a3b8') + ';';
+      b.onclick = onClick;
+      return b;
+    };
+
+    const isMuted = !!(st.mute && st.mute[ch]);
+    const isSolo = !!(st.solo && st.solo[ch]);
+    const mBtn = mkFlag('M', isMuted, () => {
+      if (!st.mute) st.mute = {};
+      st.mute[ch] = !st.mute[ch];
+      renderFullPages();
+      renderNowPlayingHome();
+    });
+    const sBtn = mkFlag('S', isSolo, () => {
+      if (!st.solo) st.solo = {};
+      st.solo[ch] = !st.solo[ch];
+      renderFullPages();
+      renderNowPlayingHome();
+    });
+
+    btnGrp.append(valEl, mBtn, sBtn);
+    top.append(label, btnGrp);
+
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = '0';
+    slider.max = '1.2';
+    slider.step = '0.01';
+    slider.value = String(curV);
+    slider.style.cssText = 'width:100%;accent-color:#dc2626;';
+    slider.oninput = () => {
+      const nv = parseFloat(slider.value);
+      if (!st.vol) st.vol = {};
+      st.vol[ch] = nv;
+      valEl.textContent = Math.round(nv * 100) + '%';
+    };
+
+    row.append(top, slider);
+    wrap.appendChild(row);
+  });
+
+  root.appendChild(wrap);
+}
+
+(function bindTopMixAsSection() {
+  const hook = () => {
+    const btns = Array.from(document.querySelectorAll('.term-top button'));
+    const mixBtn = btns.find((b) => (b.textContent || '').trim().toUpperCase() === 'MIX');
+    if (mixBtn && !mixBtn.dataset.mixerSecBound) {
+      mixBtn.dataset.mixerSecBound = '1';
+      mixBtn.onclick = (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        openPage(st.page === 'MIXER' ? 'MAIN' : 'MIXER');
+      };
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook);
+  else hook();
+  setInterval(hook, 700);
+  setInterval(() => {
+    if ((!st.page || st.page === 'MAIN') && typeof renderNowPlayingHome === 'function') {
+      if (typeof playing !== 'undefined' && playing) renderNowPlayingHome();
+    }
+  }, 180);
+})();
+
+setTimeout(() => { if (typeof renderNowPlayingHome === 'function') renderNowPlayingHome(); }, 220);
