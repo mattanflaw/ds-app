@@ -392,7 +392,7 @@ function schedule(sIdx, t, bNum) {
     const pos = cur8.st.indexOf(sIdx);
     if (pos !== -1) {
       const rootProg = st.key.root < 55 ? [0, 0, 8, 7] : [0, 0, -4, -5];
-      const emoShift = (cur8 && cur8.pedal) ? 0 : rootProg[bNum % 4];
+      const emoShift = rootProg[bNum % 4];
       const f = semi(st.key.root, cur8.off.at(pos) + emoShift);
       const sl = sIdx === cur8.sl ? semi(f, 3) : 0;
       eng.bass(t, f, sl, 0.72, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.35, st.vol['808']);
@@ -1525,7 +1525,7 @@ function match808WithAll() {
       st: chosen.st.slice(),
       off: chosen.st.map(() => 0), // 100% fondamentale juste
       sl: -1,                      // zéro slide hors-gamme
-      pedal: true,                 // bloque emoShift hors-registre
+      pedal: false,                 // bloque emoShift hors-registre
       matched: true
     };
     if (!st.banks) st.banks = {};
@@ -1853,7 +1853,7 @@ function renderMixerPage(root) {
   setInterval(hook, 700);
   setInterval(() => {
     if ((!st.page || st.page === 'MAIN') && typeof renderNowPlayingHome === 'function') {
-      if (typeof playing !== 'undefined' && playing) renderNowPlayingHome();
+      /* géré sans lag par tickLiveMonitor() */
     }
   }, 180);
 })();
@@ -2033,3 +2033,100 @@ function renderStrPage(root) {
   else hook();
   setInterval(hook, 700);
 })();
+
+
+function noteNameFromHz(hz) {
+  if (!hz || !isFinite(hz)) return '—';
+  const names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const midi = Math.round(69 + 12 * Math.log2(hz / 440));
+  return names[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+}
+
+function ensureLiveMonitorDom() {
+  const home = document.getElementById('dsNowPlaying');
+  if (!home) return null;
+  let mon = document.getElementById('dsRtMonitor');
+  if (!mon) {
+    mon = document.createElement('div');
+    mon.id = 'dsRtMonitor';
+    mon.style.cssText = 'padding:7px 8px;border:1px solid #dc2626;border-radius:4px;background:#100406;display:flex;flex-direction:column;gap:5px;flex-shrink:0;';
+    mon.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;font-size:9px;font-family:monospace;">' +
+        '<span id="rtStatus" style="color:#ef4444;font-weight:700;letter-spacing:0.1em;">○ EN DIRECT</span>' +
+        '<span id="rtMeta" style="color:#fca5a5;font-weight:700;">—</span>' +
+      '</div>' +
+      '<div id="rtLeds" style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px;">' +
+        '<div data-l="MEL" style="text-align:center;font-size:8px;padding:3px 0;border-radius:2px;border:1px solid #2a1216;background:#080405;color:#64748b;font-weight:700;">MEL</div>' +
+        '<div data-l="808" style="text-align:center;font-size:8px;padding:3px 0;border-radius:2px;border:1px solid #2a1216;background:#080405;color:#64748b;font-weight:700;">808</div>' +
+        '<div data-l="KICK" style="text-align:center;font-size:8px;padding:3px 0;border-radius:2px;border:1px solid #2a1216;background:#080405;color:#64748b;font-weight:700;">KICK</div>' +
+        '<div data-l="CLAP" style="text-align:center;font-size:8px;padding:3px 0;border-radius:2px;border:1px solid #2a1216;background:#080405;color:#64748b;font-weight:700;">CLAP</div>' +
+        '<div data-l="HAT" style="text-align:center;font-size:8px;padding:3px 0;border-radius:2px;border:1px solid #2a1216;background:#080405;color:#64748b;font-weight:700;">HAT</div>' +
+        '<div data-l="WAVE" style="text-align:center;font-size:8px;padding:3px 0;border-radius:2px;border:1px solid #2a1216;background:#080405;color:#64748b;font-weight:700;">WAVE</div>' +
+      '</div>' +
+      '<div id="rtStepRow" style="display:grid;grid-template-columns:repeat(16,1fr);gap:2px;">' +
+        Array(16).fill('<div class="rt-s" style="height:5px;border-radius:1px;background:#1a0a0d;"></div>').join('') +
+      '</div>';
+    home.insertBefore(mon, home.firstChild);
+  }
+  return mon;
+}
+
+function tickLiveMonitor() {
+  if (!st.page || st.page === 'MAIN') {
+    const mon = ensureLiveMonitorDom();
+    if (mon) {
+      const isPlay = (typeof playing !== 'undefined' && playing);
+      const s = (typeof step !== 'undefined' ? ((step % 16) + 16) % 16 : 0);
+      const b = (typeof bar !== 'undefined' ? bar : 0);
+      const si = (typeof secIdx !== 'undefined' ? secIdx : 0);
+      const sec = (st.song && st.song[si]) ? st.song[si] : { name: '—', bars: 4, mode: 'Full' };
+      const isIntro = /intro/i.test(sec.name || '');
+
+      const rootProg = (st.key && st.key.root < 55) ? [0, 0, 8, 7] : [0, 0, -4, -5];
+      const emoShift = rootProg[b % 4];
+      const bassHz = (st.key && st.key.root) ? st.key.root * Math.pow(2, emoShift / 12) : 0;
+      const bassNote = noteNameFromHz(bassHz);
+
+      const stEl = document.getElementById('rtStatus');
+      if (stEl) {
+        stEl.textContent = isPlay ? ('● LIVE · ' + (sec.name || '—').toUpperCase() + ' ' + (b + 1) + '/' + (sec.bars || 4)) : '○ PAUSE';
+        stEl.style.color = isPlay ? '#ef4444' : '#94a3b8';
+      }
+      const metaEl = document.getElementById('rtMeta');
+      if (metaEl) {
+        metaEl.textContent = '808: ' + bassNote + ' · ' + (st.bpm || 120) + ' BPM · ' + ((st.melCfg && st.melCfg.inst) || 'PIANO');
+      }
+
+      const curM = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+      const cur8 = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : null;
+      const curB = (st.banks && st.banks.BEAT && st.banks.BEAT[0]) ? st.banks.BEAT[0] : null;
+      const hatsArr = (isIntro || sec.mode === 'Light') ? ((typeof PBEAT !== 'undefined' && PBEAT[0] && PBEAT[0].hats) || []) : ((curB && curB.hats) || []);
+
+      const active = {
+        MEL: isPlay && !!(curM && curM.deg && curM.deg[s] >= 0),
+        '808': isPlay && !isIntro && !!(cur8 && cur8.st && cur8.st.includes(s)),
+        KICK: isPlay && !isIntro && !!(cur8 && cur8.st && cur8.st.includes(s)),
+        CLAP: isPlay && !isIntro && s === 8,
+        HAT: isPlay && hatsArr.includes(s),
+        WAVE: isPlay && !isIntro && s < 4
+      };
+      mon.querySelectorAll('#rtLeds [data-l]').forEach((el) => {
+        const on = !!active[el.dataset.l];
+        el.style.background = on ? '#dc2626' : '#080405';
+        el.style.borderColor = on ? '#fca5a5' : '#2a1216';
+        el.style.color = on ? '#fff' : '#64748b';
+      });
+      const stepEls = mon.querySelectorAll('#rtStepRow .rt-s');
+      for (let i = 0; i < stepEls.length; i++) {
+        const isNow = isPlay && i === s;
+        const hasM = !!(curM && curM.deg && curM.deg[i] >= 0);
+        stepEls[i].style.background = isNow ? '#ef4444' : (hasM ? '#7f1d1d' : '#1a0a0d');
+      }
+    }
+  }
+  requestAnimationFrame(tickLiveMonitor);
+}
+if (!window._rtMonitorStarted) {
+  window._rtMonitorStarted = true;
+  requestAnimationFrame(tickLiveMonitor);
+}
