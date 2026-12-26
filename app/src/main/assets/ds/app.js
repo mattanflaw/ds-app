@@ -1270,7 +1270,15 @@ function generateHypnoticMel(arch) {
 
   const label = 'HYP · ' + k + ' #' + Math.floor(10 + Math.random() * 89);
   const mel = { name: label, mode: mode, deg: deg };
-  if (typeof PMEL !== 'undefined') PMEL.unshift(mel);
+  if (typeof PMEL !== 'undefined') {
+    const hypCount = PMEL.filter((x) => x && String(x.name || '').startsWith('HYP ·')).length;
+    if (hypCount >= 4) {
+      for (let hi = PMEL.length - 1; hi >= 0; hi--) {
+        if (String(PMEL[hi].name || '').startsWith('HYP ·')) { PMEL.splice(hi, 1); break; }
+      }
+    }
+    PMEL.unshift(mel);
+  }
   if (!st.banks) st.banks = {};
   if (typeof generateHypnoticMel === 'function') generateHypnoticMel(null);
   return mel;

@@ -420,13 +420,13 @@ window.DSEngine = (function () {
 
     // Moteur sampler : charge de vrais one-shots depuis assets/ds/samples/
     const SAMPLE_DEFS = {
-      PIANO: { base: 261.63, files: Array.of('piano.ogg', 'piano.wav') },
-      FLUTE: { base: 261.63, files: Array.of('flute.ogg', 'flute.wav') },
-      CELLO: { base: 130.81, files: Array.of('cello.ogg', 'cello.wav') },
-      PLUCK: { base: 261.63, files: Array.of('pluck.ogg', 'pluck.wav') },
-      BELL: { base: 261.63, files: Array.of('bell.ogg', 'bell.wav') },
-      KEYS: { base: 261.63, files: Array.of('keys.ogg', 'keys.wav') },
-      STRINGS: { base: 261.63, files: Array.of('strings.ogg', 'strings.wav') }
+      PIANO: { base: 261.63, files: Array.of('piano.mp3', 'piano.ogg', 'piano.wav') },
+      FLUTE: { base: 261.63, files: Array.of('flute.mp3', 'flute.ogg', 'flute.wav') },
+      CELLO: { base: 130.81, files: Array.of('cello.mp3', 'cello.ogg', 'cello.wav') },
+      PLUCK: { base: 261.63, files: Array.of('pluck.mp3', 'pluck.ogg', 'pluck.wav') },
+      BELL: { base: 261.63, files: Array.of('bell.mp3', 'bell.ogg', 'bell.wav') },
+      KEYS: { base: 261.63, files: Array.of('keys.mp3', 'keys.ogg', 'keys.wav') },
+      STRINGS: { base: 261.63, files: Array.of('strings.mp3', 'strings.ogg', 'strings.wav') }
     };
     const sampleBufs = {};
     let samplesLoaded = false;
@@ -447,7 +447,7 @@ window.DSEngine = (function () {
         const def = SAMPLE_DEFS[inst];
         for (let i = 0; i < def.files.length; i++) {
           const b64 = window.AndroidExport.readSampleB64(def.files[i]);
-          if (b64 && b64.length > 64) {
+          if (b64 && b64.length > 200) {
             ctx.decodeAudioData(b64ToBuf(b64))
               .then((ab) => { sampleBufs[inst] = ab; })
               .catch(() => {});
