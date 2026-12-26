@@ -1,3 +1,13 @@
+
+window._ds808Logic = window._ds808Logic || 'EMOT'; // 'PEDAL' | 'EMOT' | 'FOLLOW'
+function get808EmoShift(c8, bNum) {
+  const mode = window._ds808Logic || 'EMOT';
+  if (mode === 'PEDAL') return 0;
+  if (mode === 'EMOT') return [0, 0, -4, -5][bNum % 4];
+  if (c8 && Array.isArray(c8.prog) && c8.prog.length === 4) return c8.prog[bNum % 4];
+  return [0, 0, -4, -5][bNum % 4];
+}
+
 function ensureExtraState() {
   if (typeof st.introHats !== 'boolean') st.introHats = true;
   if (typeof st === 'undefined' || !st) return;
@@ -397,7 +407,7 @@ function schedule(sIdx, t, bNum) {
     const pos = cur8.st.indexOf(sIdx);
     if (pos !== -1) {
       const rootProg = (cur8 && Array.isArray(cur8.prog) && cur8.prog.length === 4) ? cur8.prog : (st.key.root < 55 ? [0, 0, -4, -5] : [0, 0, -4, -5]);
-      const emoShift = rootProg[bNum % 4];
+      const emoShift = get808EmoShift(cur8, bNum);
       const f = semi(st.key.root, cur8.off.at(pos) + emoShift);
       const sl = (sIdx === cur8.sl && emoShift === 0) ? semi(f, 12) : 0;
       eng.bass(t, f, sl, 0.72, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.35, st.vol['808']);
@@ -848,7 +858,7 @@ window.dsExportAudio = async function (customName) {
             const pos = c8.st.indexOf(sIdx);
             if (pos !== -1) {
               const rootProg = (c8 && Array.isArray(c8.prog) && c8.prog.length === 4) ? c8.prog : [0, 0, -4, -5];
-              const emoShiftE = rootProg[bNum % 4];
+              const emoShiftE = get808EmoShift(c8, bNum);
               const f = semi(st.key.root, c8.off.at(pos) + emoShiftE);
               const sl = (sIdx === c8.sl && emoShiftE === 0) ? semi(f, 12) : 0;
               oe.bass(t, f, sl, 0.72, fxOn ? cFx.drive : 0.30, st.vol['808']);
@@ -1851,6 +1861,21 @@ function renderNowPlayingHome() {
       rowHtml('WAVE', wItem ? (wItem.name || 'WAVE') : '—', isIntro ? 'OFF INTRO' : 'PAD', isAud('WAVE') && !isIntro) +
       rowHtml('FX', fxItem ? (fxItem.name || 'FX') : '—', 'ÉCHO MEL/WAVE', isAud('FX')) +
     '</div>' +
+    '<div id="dsQuick808Bar" style="padding:6px;border:1px solid #2a1216;border-radius:4px;background:#090506;display:flex;flex-direction:column;gap:4px;">' +
+      '<div style="display:flex;gap:3px;">' +
+        ['PEDAL', 'EMOT', 'FOLLOW'].map((lg) => {
+          const on = (window._ds808Logic || 'EMOT') === lg;
+          return '<button type="button" data-qlogic="' + lg + '" style="flex:1;padding:4px 2px;border-radius:3px;font-size:8px;font-weight:700;font-family:monospace;border:1px solid ' + (on ? '#dc2626' : '#2a1216') + ';background:' + (on ? '#7f1d1d' : '#0d0608') + ';color:' + (on ? '#fff' : '#94a3b8') + ';">' + lg + '</button>';
+        }).join('') +
+        '<button type="button" id="dsReroll808Btn" style="padding:4px 7px;border-radius:3px;font-size:8px;font-weight:700;font-family:monospace;border:1px solid #dc2626;background:#2b0b10;color:#fca5a5;">↻ 808</button>' +
+      '</div>' +
+      '<div style="display:flex;gap:3px;">' +
+        ['LONG', 'DIST', 'SUB', 'PUNCH'].map((kd) => {
+          const on = (window._ds808Kind || 'LONG') === kd;
+          return '<button type="button" data-qkind="' + kd + '" style="flex:1;padding:4px 2px;border-radius:3px;font-size:8px;font-weight:700;font-family:monospace;border:1px solid ' + (on ? '#dc2626' : '#2a1216') + ';background:' + (on ? '#2b0b10' : '#0d0608') + ';color:' + (on ? '#fca5a5' : '#64748b') + ';">' + kd + '</button>';
+        }).join('') +
+      '</div>' +
+    '</div>' +
     '<div style="display:flex;gap:6px;margin-top:auto;">' +
       '<button type="button" id="dsOpenMixerBtn" style="flex:1;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#1a070a;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">🎛 OUVRIR MIXER</button>' +
       '<button type="button" id="dsOpenLibBtn" style="flex:1;padding:9px;border:1px solid #3b181f;border-radius:4px;background:#0d0608;color:#fca5a5;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">📚 BIBLIOTHÈQUE</button>' +
@@ -1858,6 +1883,24 @@ function renderNowPlayingHome() {
     '</div>';
     '<button type="button" id="dsExportHomeBtn" style="width:100%;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#7f1d1d;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;">⬇ EXPORT MP3 (192 KBPS)</button>';
 
+  home.querySelectorAll('[data-qlogic]').forEach((el) => {
+    el.onclick = () => {
+      window._ds808Logic = el.dataset.qlogic;
+      renderNowPlayingHome();
+    };
+  });
+  home.querySelectorAll('[data-qkind]').forEach((el) => {
+    el.onclick = () => {
+      window._ds808Kind = el.dataset.qkind;
+      if (typeof ctx !== 'undefined' && ctx && window.dsEnsure808Samples) window.dsEnsure808Samples(ctx);
+      renderNowPlayingHome();
+    };
+  });
+  const rr8 = document.getElementById('dsReroll808Btn');
+  if (rr8) rr8.onclick = () => {
+    if (typeof match808WithAll === 'function') match808WithAll();
+    renderNowPlayingHome();
+  };
   const mixB = document.getElementById('dsOpenMixerBtn');
   if (mixB) mixB.onclick = () => openPage('MIXER');
   const libB = document.getElementById('dsOpenLibBtn');
@@ -2260,7 +2303,7 @@ function tickLiveMonitor() {
     if (mon) {
       const isIntro = /intro/i.test(sec.name || '');
       const _c8rt = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : null; const rootProg = (_c8rt && Array.isArray(_c8rt.prog) && _c8rt.prog.length === 4) ? _c8rt.prog : [0, 0, -4, -5];
-      const emoShift = rootProg[b % 4];
+      const emoShift = get808EmoShift(_c8rt, b);
       const bassHz = (st.key && st.key.root) ? st.key.root * Math.pow(2, emoShift / 12) : 0;
       const bassNote = noteNameFromHz(bassHz);
 
