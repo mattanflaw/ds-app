@@ -1954,6 +1954,7 @@ function renderStrPage(root) {
   st.song.forEach((sec, idx) => {
     const isNow = (typeof secIdx !== 'undefined' && secIdx === idx);
     const card = document.createElement('div');
+    card.dataset.secIdx = String(idx);
     card.style.cssText = 'padding:8px;border:1px solid ' + (isNow ? '#dc2626' : '#2a1216') + ';border-radius:4px;background:' + (isNow ? '#190609' : '#0d0608') + ';display:flex;flex-direction:column;gap:6px;';
 
     const top = document.createElement('div');
@@ -2082,25 +2083,52 @@ function ensureLiveMonitorDom() {
 }
 
 function tickLiveMonitor() {
+  const isPlay = (typeof playing !== 'undefined' && playing);
+  if (!isPlay && Array.isArray(window._rtQueue) && window._rtQueue.length) {
+    window._rtQueue.length = 0;
+  }
+
+  let s = (typeof step !== 'undefined' ? ((step % 16) + 16) % 16 : 0);
+  let b = (typeof bar !== 'undefined' ? bar : 0);
+  let si = (typeof secIdx !== 'undefined' ? secIdx : 0);
+
+  if (isPlay && typeof ctx !== 'undefined' && ctx && Array.isArray(window._rtQueue) && window._rtQueue.length) {
+    const nowT = ctx.currentTime;
+    let hit = null;
+    for (let qi = window._rtQueue.length - 1; qi >= 0; qi--) {
+      if (window._rtQueue[qi].t <= nowT + 0.015) { hit = window._rtQueue[qi]; break; }
+    }
+    if (hit) {
+      s = hit.sIdx;
+      b = hit.bar;
+      si = hit.secIdx;
+    }
+  }
+
+  const sec = (st.song && st.song[si]) ? st.song[si] : { name: '—', bars: 4, mode: 'Full' };
+
+  // 1. Met à jour le badge de section dans la barre du haut (#secTag)
+  const secTagEl = document.getElementById('secTag');
+  if (secTagEl) {
+    const txt = (sec.name || '—').toUpperCase() + ' ' + (b + 1) + '/' + (sec.bars || 4);
+    if (secTagEl.textContent !== txt) secTagEl.textContent = txt;
+  }
+
+  // 2. Met à jour en direct le surlignage rouge des blocs sur la page STR
+  if (st.page === 'STR') {
+    document.querySelectorAll('[data-sec-idx]').forEach((card) => {
+      const idx = parseInt(card.dataset.secIdx, 10);
+      const active = (idx === si);
+      card.style.borderColor = active ? '#dc2626' : '#2a1216';
+      card.style.background = active ? '#190609' : '#0d0608';
+    });
+  }
+
+  // 3. Met à jour le moniteur EN DIRECT sur MAIN
   if (!st.page || st.page === 'MAIN') {
     const mon = ensureLiveMonitorDom();
     if (mon) {
-      const isPlay = (typeof playing !== 'undefined' && playing);
-      let s = (typeof step !== 'undefined' ? ((step % 16) + 16) % 16 : 0);
-      let b = (typeof bar !== 'undefined' ? bar : 0);
-      let si = (typeof secIdx !== 'undefined' ? secIdx : 0);
-      /* rtSynced */
-      if (isPlay && typeof ctx !== 'undefined' && ctx && Array.isArray(window._rtQueue) && window._rtQueue.length) {
-        const nowT = ctx.currentTime;
-        let hit = null;
-        for (let qi = window._rtQueue.length - 1; qi >= 0; qi--) {
-          if (window._rtQueue[qi].t <= nowT + 0.015) { hit = window._rtQueue[qi]; break; }
-        }
-        if (hit) { s = hit.sIdx; b = hit.bar; si = hit.secIdx; }
-      }
-      const sec = (st.song && st.song[si]) ? st.song[si] : { name: '—', bars: 4, mode: 'Full' };
       const isIntro = /intro/i.test(sec.name || '');
-
       const rootProg = (st.key && st.key.root < 55) ? [0, 0, 8, 7] : [0, 0, -4, -5];
       const emoShift = rootProg[b % 4];
       const bassHz = (st.key && st.key.root) ? st.key.root * Math.pow(2, emoShift / 12) : 0;
