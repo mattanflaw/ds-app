@@ -1,4 +1,5 @@
 function ensureExtraState() {
+  if (typeof st.introHats !== 'boolean') st.introHats = true;
   if (typeof st === 'undefined' || !st) return;
   if (!st.banks) st.banks = {};
   if (!st.banks.WAVE) st.banks.WAVE = Array.of({ name: 'Nuit I-bVI', mode: 'minor' });
@@ -403,7 +404,7 @@ function schedule(sIdx, t, bNum) {
       if ((sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
     }
   }
-  if (audible('BEAT') && (full || light || isIntro)) {
+  if (audible('BEAT') && (full || light || (isIntro && st.introHats !== false))) {
     if (sIdx === 8 && !isIntro && !preDropCut) eng.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
       if (!isIntro && !preDropCut && bNum >= 7 && bNum % 8 === 7 && sIdx === 15) {
         eng.clap(Math.max(0, t), hVel(st.vol.BEAT * 0.34, 0.06)); // ghostClapBreak
@@ -1742,14 +1743,14 @@ function renderNowPlayingHome() {
       '<div style="font-size:18px;font-weight:800;color:#fff;letter-spacing:0.03em;">' + keyName + '</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:3px;font-size:10px;color:#fca5a5;">' +
         '<span>' + bpmVal + ' BPM · ' + inst + ' (' + playM + ')</span>' +
-        '<span style="color:#94a3b8;">' + (isIntro ? 'INTRO: MEL + HATS' : (sec.mode || 'Full').toUpperCase()) + '</span>' +
+        '<span style="color:#94a3b8;">' + (isIntro ? (st.introHats !== false ? 'INTRO: MEL + HATS' : 'INTRO: MEL SEULE') : (sec.mode || 'Full').toUpperCase()) + '</span>' +
       '</div>' +
       vizHtml +
     '</div>' +
     '<div style="display:flex;flex-direction:column;gap:5px;">' +
       rowHtml('MEL', mItem ? (mItem.name || 'MEL') : '—', inst, isAud('MEL')) +
       rowHtml('808', b8Item ? (b8Item.name || '808') : '—', (b8Item && b8Item.matched ? 'MATCHÉ' : 'DRY'), isAud('808') && !isIntro) +
-      rowHtml('BEAT', beatItem ? (beatItem.name || 'BEAT') : '—', isIntro ? 'HATS SEULS' : 'DRY', isAud('BEAT')) +
+      rowHtml('BEAT', beatItem ? (beatItem.name || 'BEAT') : '—', isIntro ? (st.introHats !== false ? 'HATS SEULS' : 'OFF INTRO') : 'DRY', isAud('BEAT') && (!isIntro || st.introHats !== false)) +
       rowHtml('WAVE', wItem ? (wItem.name || 'WAVE') : '—', isIntro ? 'OFF INTRO' : 'PAD', isAud('WAVE') && !isIntro) +
       rowHtml('FX', fxItem ? (fxItem.name || 'FX') : '—', 'ÉCHO MEL/WAVE', isAud('FX')) +
     '</div>' +
@@ -1961,7 +1962,7 @@ function renderStrPage(root) {
     top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;';
     const nm = document.createElement('span');
     nm.style.cssText = 'color:#fff;font-weight:700;font-size:11px;letter-spacing:0.04em;';
-    nm.textContent = (idx + 1) + '. ' + (sec.name || 'BLOC') + (/intro/i.test(sec.name || '') ? ' (MEL+HATS)' : '');
+    nm.textContent = (idx + 1) + '. ' + (sec.name || 'BLOC') + (/intro/i.test(sec.name || '') ? (st.introHats !== false ? ' (MEL+HATS)' : ' (MEL SEULE)') : '');
 
     const ctrl = document.createElement('div');
     ctrl.style.cssText = 'display:flex;gap:4px;align-items:center;';
@@ -2004,6 +2005,20 @@ function renderStrPage(root) {
     });
 
     card.append(top, modeRow);
+    if (/intro/i.test(sec.name || '')) {
+      const hBtn = document.createElement('button');
+      hBtn.type = 'button';
+      hBtn.className = 'dsIntroHatsToggle';
+      const hOn = st.introHats !== false;
+      hBtn.textContent = hOn ? 'HATS EN INTRO : ON' : 'HATS EN INTRO : OFF';
+      hBtn.style.cssText = 'width:100%;padding:5px;border-radius:3px;font-size:9px;font-weight:700;font-family:monospace;border:1px solid ' + (hOn ? '#dc2626' : '#3b181f') + ';background:' + (hOn ? '#2b0b10' : '#080405') + ';color:' + (hOn ? '#fca5a5' : '#94a3b8') + ';';
+      hBtn.onclick = () => {
+        st.introHats = !hOn;
+        renderFullPages();
+        if (typeof renderNowPlayingHome === 'function') renderNowPlayingHome();
+      };
+      card.appendChild(hBtn);
+    }
     wrap.appendChild(card);
   });
 
@@ -2154,7 +2169,7 @@ function tickLiveMonitor() {
         '808': isPlay && !isIntro && !!(cur8 && cur8.st && cur8.st.includes(s)),
         KICK: isPlay && !isIntro && !!(cur8 && cur8.st && cur8.st.includes(s)),
         CLAP: isPlay && !isIntro && s === 8,
-        HAT: isPlay && hatsArr.includes(s),
+        HAT: isPlay && (!isIntro || st.introHats !== false) && hatsArr.includes(s),
         WAVE: isPlay && !isIntro && s < 4
       };
       mon.querySelectorAll('#rtLeds [data-l]').forEach((el) => {
