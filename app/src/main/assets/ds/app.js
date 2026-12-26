@@ -544,87 +544,6 @@ function render() {
       root.appendChild(testBtn);
       return;
     }
-    if (st.libTab === 'MEL') {
-      const hBar = document.createElement('div');
-      hBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 4px;';
-      const runHypno = (arch) => {
-        const m = generateHypnoticMel(arch);
-        if ((typeof playing === 'undefined' || !playing) && typeof previewLibItem === 'function') {
-          previewLibItem('MEL', m);
-        }
-        if (typeof render === 'function') render();
-        renderFullPages();
-      };
-      const mainGen = document.createElement('button');
-      mainGen.type = 'button';
-      mainGen.textContent = '⚡ GEN HYPNO';
-      mainGen.style.cssText = 'padding:5px 8px;border:1px solid #dc2626;background:#2b0b10;color:#fff;font-size:10px;border-radius:3px;font-weight:700;';
-      mainGen.onclick = () => runHypno(null);
-      hBar.appendChild(mainGen);
-      Array.of('PENDULE', 'DESCENTE', 'TRANCE', 'CHUTE').forEach((arch) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'mini';
-        b.style.cssText = 'font-size:9px;padding:4px 6px;';
-        b.textContent = arch;
-        b.onclick = () => runHypno(arch);
-        hBar.appendChild(b);
-      });
-      const testM = document.createElement('button');
-      testM.type = 'button';
-      testM.className = 'mini';
-      testM.style.cssText = 'font-size:9px;padding:4px 7px;border-color:#dc2626;color:#dc2626;';
-      testM.textContent = '▶ TEST';
-      testM.onclick = () => {
-        const cm = (st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
-        if (cm && typeof previewLibItem === 'function') previewLibItem('MEL', cm);
-      };
-      hBar.appendChild(testM);
-      root.appendChild(hBar);
-
-      const curMel = (st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
-      if (curMel && curMel.deg) {
-        const prWrap = document.createElement('div');
-        prWrap.style.cssText = 'margin:2px 0 6px;padding:6px;border:1px solid #2a1216;border-radius:4px;background:#080405;';
-        const prHead = document.createElement('div');
-        prHead.style.cssText = 'display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;letter-spacing:0.08em;margin-bottom:4px;';
-        const phL = document.createElement('span');
-        phL.textContent = 'LECTEUR · ' + (curMel.name || 'MEL');
-        const phR = document.createElement('span');
-        phR.style.color = '#dc2626';
-        phR.textContent = ((st.melCfg && st.melCfg.inst) || 'PIANO') + ' · TAP = ÉDITER';
-        prHead.append(phL, phR);
-        prWrap.appendChild(prHead);
-        const prGrid = document.createElement('div');
-        prGrid.style.cssText = 'display:grid;grid-template-columns:repeat(16,1fr);gap:2px;';
-        for (let rowDeg = 6; rowDeg >= 0; rowDeg--) {
-          for (let col = 0; col < 16; col++) {
-            const cell = document.createElement('button');
-            cell.type = 'button';
-            const on = curMel.deg[col] === rowDeg;
-            const isBeat = col % 4 === 0;
-            cell.style.cssText = 'height:13px;padding:0;border-radius:1px;border:1px solid ' + (on ? '#dc2626' : (isBeat ? '#3b181f' : '#1b0b0e')) + ';background:' + (on ? '#dc2626' : (isBeat ? '#120709' : '#090405')) + ';';
-            cell.onclick = () => {
-              curMel.deg[col] = (curMel.deg[col] === rowDeg) ? -1 : rowDeg;
-              if (curMel.deg[col] >= 0) {
-                if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
-                if (ctx.state === 'suspended') ctx.resume();
-                if (!eng && window.DSEngine) eng = window.DSEngine.create(ctx);
-                if (eng) {
-                  const f = semi(st.key.root * 4, st.key.sc.at(rowDeg % st.key.sc.length));
-                  if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', ctx.currentTime + 0.01, f, false, 0.72);
-                  else eng.bell(ctx.currentTime + 0.01, f, false, 0.72);
-                }
-              }
-              renderFullPages();
-            };
-            prGrid.appendChild(cell);
-          }
-        }
-        prWrap.appendChild(prGrid);
-        root.appendChild(prWrap);
-      }
-    }
     const list = document.createElement('div');
     list.className = 'vlist';
     const bank = st.banks[st.libTab];
@@ -920,6 +839,87 @@ function renderFullPages() {
       root.appendChild(chipRow('VOIC', Array.of('R', '1ST', '2ND'), Array.of('R', '1ST', '2ND').at(st.melCfg.inv), (v) => {
         st.melCfg.inv = Array.of('R', '1ST', '2ND').indexOf(v);
       }));
+    }
+    if (st.libTab === 'MEL') {
+      const hBar = document.createElement('div');
+      hBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 4px;';
+      const runHypno = (arch) => {
+        const m = generateHypnoticMel(arch);
+        if ((typeof playing === 'undefined' || !playing) && typeof previewLibItem === 'function') {
+          previewLibItem('MEL', m);
+        }
+        if (typeof render === 'function') render();
+        renderFullPages();
+      };
+      const mainGen = document.createElement('button');
+      mainGen.type = 'button';
+      mainGen.textContent = '⚡ GEN HYPNO';
+      mainGen.style.cssText = 'padding:5px 8px;border:1px solid #dc2626;background:#2b0b10;color:#fff;font-size:10px;border-radius:3px;font-weight:700;';
+      mainGen.onclick = () => runHypno(null);
+      hBar.appendChild(mainGen);
+      Array.of('PENDULE', 'DESCENTE', 'TRANCE', 'CHUTE').forEach((arch) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mini';
+        b.style.cssText = 'font-size:9px;padding:4px 6px;';
+        b.textContent = arch;
+        b.onclick = () => runHypno(arch);
+        hBar.appendChild(b);
+      });
+      const testM = document.createElement('button');
+      testM.type = 'button';
+      testM.className = 'mini';
+      testM.style.cssText = 'font-size:9px;padding:4px 7px;border-color:#dc2626;color:#dc2626;';
+      testM.textContent = '▶ TEST';
+      testM.onclick = () => {
+        const cm = (st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+        if (cm && typeof previewLibItem === 'function') previewLibItem('MEL', cm);
+      };
+      hBar.appendChild(testM);
+      root.appendChild(hBar);
+
+      const curMel = (st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+      if (curMel && curMel.deg) {
+        const prWrap = document.createElement('div');
+        prWrap.style.cssText = 'margin:2px 0 6px;padding:6px;border:1px solid #2a1216;border-radius:4px;background:#080405;';
+        const prHead = document.createElement('div');
+        prHead.style.cssText = 'display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;letter-spacing:0.08em;margin-bottom:4px;';
+        const phL = document.createElement('span');
+        phL.textContent = 'LECTEUR · ' + (curMel.name || 'MEL');
+        const phR = document.createElement('span');
+        phR.style.color = '#dc2626';
+        phR.textContent = ((st.melCfg && st.melCfg.inst) || 'PIANO') + ' · TAP = ÉDITER';
+        prHead.append(phL, phR);
+        prWrap.appendChild(prHead);
+        const prGrid = document.createElement('div');
+        prGrid.style.cssText = 'display:grid;grid-template-columns:repeat(16,1fr);gap:2px;';
+        for (let rowDeg = 6; rowDeg >= 0; rowDeg--) {
+          for (let col = 0; col < 16; col++) {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            const on = curMel.deg[col] === rowDeg;
+            const isBeat = col % 4 === 0;
+            cell.style.cssText = 'height:13px;padding:0;border-radius:1px;border:1px solid ' + (on ? '#dc2626' : (isBeat ? '#3b181f' : '#1b0b0e')) + ';background:' + (on ? '#dc2626' : (isBeat ? '#120709' : '#090405')) + ';';
+            cell.onclick = () => {
+              curMel.deg[col] = (curMel.deg[col] === rowDeg) ? -1 : rowDeg;
+              if (curMel.deg[col] >= 0) {
+                if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+                if (ctx.state === 'suspended') ctx.resume();
+                if (!eng && window.DSEngine) eng = window.DSEngine.create(ctx);
+                if (eng) {
+                  const f = semi(st.key.root * 4, st.key.sc.at(rowDeg % st.key.sc.length));
+                  if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', ctx.currentTime + 0.01, f, false, 0.72);
+                  else eng.bell(ctx.currentTime + 0.01, f, false, 0.72);
+                }
+              }
+              renderFullPages();
+            };
+            prGrid.appendChild(cell);
+          }
+        }
+        prWrap.appendChild(prGrid);
+        root.appendChild(prWrap);
+      }
     }
     const list = document.createElement('div');
     list.style.cssText = 'display:grid;grid-template-columns:1fr;gap:4px;margin-top:4px;';
