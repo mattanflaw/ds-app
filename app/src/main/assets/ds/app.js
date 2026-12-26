@@ -874,10 +874,7 @@ render();
 
 window.dsExportAudio = async function (customName) {
     ensureExtraState();
-    // Empêche tout mélange entre ancienne et nouvelle mélodie pendant l'export
-    if (st.banks && Array.isArray(st.banks.MEL) && st.banks.MEL.length > 1) {
-      st.banks.MEL = [st.banks.MEL[0]];
-    }
+
     const sr = 44100, stepDur = 60 / st.bpm / 4;
     const totalBarsExp = st.song.reduce((sum, sec) => sum + (sec.bars || 0), 0) || 8;
     const totalSteps = totalBarsExp * 16;
