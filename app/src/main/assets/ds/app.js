@@ -918,7 +918,13 @@ window.dsExportAudio = async function (customName) {
     for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
     const safe = String(customName || '').trim().replace(/\.(wav|mp3|m4a)$/i, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
       const fname = (safe || ('ds-' + st.bpm + 'bpm')) + '.wav';
-      window.AndroidExport.saveFile(fname, 'audio/wav', btoa(bin));
+      if (window.lamejs && window.lamejs.Mp3Encoder && typeof ren !== 'undefined') {
+        const mp3Name = String(fname).replace(/\.wav$/i, '') + '.mp3';
+        const mp3B64 = encodeAudioBufferToMp3B64(ren, 192);
+        window.AndroidExport.saveFile(mp3Name, 'audio/mpeg', mp3B64);
+      } else {
+        window.AndroidExport.saveFile(fname, 'audio/wav', btoa(bin));
+      }
   }
 };
 
@@ -1832,7 +1838,7 @@ function renderNowPlayingHome() {
       '<button type="button" id="dsOpenLibBtn" style="flex:1;padding:9px;border:1px solid #3b181f;border-radius:4px;background:#0d0608;color:#fca5a5;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">📚 BIBLIOTHÈQUE</button>' +
       '<button type="button" id="dsFavBtn" style="padding:9px 11px;border:1px solid #dc2626;border-radius:4px;background:#2b0b10;color:#fca5a5;font-family:monospace;font-size:10px;font-weight:700;">★ ' + (typeof getFavs === 'function' ? getFavs().length : 0) + '</button>' +
     '</div>';
-    '<button type="button" id="dsExportHomeBtn" style="width:100%;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#7f1d1d;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;">⬇ EXPORT WAV (STRUCTURE COMPLÈTE)</button>';
+    '<button type="button" id="dsExportHomeBtn" style="width:100%;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#7f1d1d;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;">⬇ EXPORT MP3 (192 KBPS)</button>';
 
   const mixB = document.getElementById('dsOpenMixerBtn');
   if (mixB) mixB.onclick = () => openPage('MIXER');
@@ -1923,7 +1929,7 @@ function renderMixerPage(root) {
   const expMix = document.createElement('button');
   expMix.type = 'button';
   expMix.id = 'dsExportMixBtn';
-  expMix.textContent = '⬇ EXPORT WAV (STRUCTURE COMPLÈTE)';
+  expMix.textContent = '⬇ EXPORT MP3 (192 KBPS)';
   expMix.style.cssText = 'width:100%;margin-top:4px;padding:10px;border:1px solid #dc2626;border-radius:4px;background:#7f1d1d;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;';
   expMix.onclick = () => triggerDsExport();
   wrap.appendChild(expMix);
@@ -2037,7 +2043,7 @@ function renderStrPage(root) {
   const expStr = document.createElement('button');
   expStr.type = 'button';
   expStr.id = 'dsExportStrBtn';
-  expStr.textContent = '⬇ EXPORT WAV (' + totalBars + ' MESURES)';
+  expStr.textContent = '⬇ EXPORT MP3 (' + totalBars + ' MESURES)';
   expStr.style.cssText = 'width:100%;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#7f1d1d;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;';
   expStr.onclick = () => triggerDsExport(expStr);
   wrap.appendChild(expStr);
@@ -2416,39 +2422,77 @@ function renderFavsModal() {
 })();
 
 
-function triggerDsExport(btn) {
+async function triggerDsExport(btn) {
   if (window._dsExportBusy) return;
-  try {
-    if (typeof askExportTitle === 'function') {
-      askExportTitle();
-      return;
-    }
-    if (typeof window.dsExportAudio === 'function') {
-      window._dsExportBusy = true;
-      const orig = btn ? btn.textContent : '';
-      if (btn) {
-        btn.disabled = true;
-        btn.style.opacity = '0.6';
-        btn.textContent = '⏳ EXPORT EN COURS...';
-      }
-      const defName = ((st.key && st.key.name) ? st.key.name.split(' ')[0] : 'DS') + '_' + (st.bpm || 120) + 'bpm';
-      Promise.resolve(window.dsExportAudio(defName))
-        .catch((err) => {
-          if (typeof showDsToast === 'function') showDsToast('Erreur export: ' + (err && err.message ? err.message : err));
-        })
-        .finally(() => {
-          window._dsExportBusy = false;
-          if (btn) {
-            btn.disabled = false;
-            btn.style.opacity = '';
-            btn.textContent = orig || '⬇ EXPORT WAV (STRUCTURE COMPLÈTE)';
-          }
-        });
-      return;
-    }
-    if (typeof showDsToast === 'function') showDsToast('Export indisponible');
-  } catch (err) {
-    window._dsExportBusy = false;
-    if (typeof showDsToast === 'function') showDsToast('Erreur export: ' + (err && err.message ? err.message : err));
+  const defName = ((st.key && st.key.name) ? st.key.name.split(' ')[0] : 'DS') + '_' + (st.bpm || 120) + 'bpm';
+  let chosen = defName;
+  if (typeof askExportTitle === 'function') {
+    chosen = await askExportTitle(defName);
+    if (!chosen) return;
   }
+  if (typeof window.dsExportAudio !== 'function') {
+    if (typeof showDsToast === 'function') showDsToast('Export indisponible');
+    return;
+  }
+  window._dsExportBusy = true;
+  const orig = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.style.opacity = '0.6';
+    btn.textContent = '⏳ ENCODAGE MP3...';
+  }
+  if (typeof showDsToast === 'function') showDsToast('⏳ Rendu MP3 en cours...');
+  try {
+    await new Promise((r) => setTimeout(r, 40));
+    await window.dsExportAudio(chosen);
+    if (typeof showDsToast === 'function') showDsToast('✓ MP3 exporté dans Download/');
+  } catch (err) {
+    if (typeof showDsToast === 'function') showDsToast('Erreur export: ' + (err && err.message ? err.message : err));
+  } finally {
+    window._dsExportBusy = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.style.opacity = '';
+      btn.textContent = orig || '⬇ EXPORT MP3';
+    }
+  }
+}
+
+
+function encodeAudioBufferToMp3B64(audioBuf, kbps) {
+  const L = audioBuf.getChannelData(0);
+  const R = audioBuf.numberOfChannels > 1 ? audioBuf.getChannelData(1) : L;
+  const n = L.length;
+  const lInt = new Int16Array(n);
+  const rInt = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    let lv = Math.max(-1, Math.min(1, L[i]));
+    let rv = Math.max(-1, Math.min(1, R[i]));
+    lInt[i] = lv < 0 ? lv * 0x8000 : lv * 0x7FFF;
+    rInt[i] = rv < 0 ? rv * 0x8000 : rv * 0x7FFF;
+  }
+  const encoder = new window.lamejs.Mp3Encoder(2, audioBuf.sampleRate, kbps || 192);
+  const chunk = 1152;
+  const parts = [];
+  for (let i = 0; i < n; i += chunk) {
+    const buf = encoder.encodeBuffer(lInt.subarray(i, i + chunk), rInt.subarray(i, i + chunk));
+    if (buf.length > 0) parts.push(buf);
+  }
+  const end = encoder.flush();
+  if (end.length > 0) parts.push(end);
+
+  let total = 0;
+  for (let i = 0; i < parts.length; i++) total += parts[i].length;
+  const merged = new Uint8Array(total);
+  let off = 0;
+  for (let i = 0; i < parts.length; i++) {
+    merged.set(parts[i], off);
+    off += parts[i].length;
+  }
+  let bin = '';
+  const step = 0x8000;
+  for (let i = 0; i < merged.length; i += step) {
+    bin += String.fromCharCode.apply(null, merged.subarray(i, i + step));
+  }
+  return btoa(bin);
 }
