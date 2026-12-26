@@ -234,17 +234,30 @@ function rndHarmonyKey() {
 }
 
 function genAll() {
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const prevMelSig = (st.banks && st.banks.MEL && st.banks.MEL[0] && Array.isArray(st.banks.MEL[0].deg))
     ? st.banks.MEL[0].deg.join(',')
     : '';
 
-  if (typeof generateHypnoBeat === 'function') {
-    const b = generateHypnoBeat(null);
-    if (b) {
-      st.banks.BEAT = Array.of(b);
-      if (typeof PBEAT !== 'undefined' && PBEAT.length) PBEAT[0] = b;
-    }
+  // 1. KEY (depuis la bibliothèque KEYS) + BPM (inclut 120 BPM)
+  if (typeof KEYS !== 'undefined' && Array.isArray(KEYS) && KEYS.length) {
+    const otherKeys = KEYS.length > 1 ? KEYS.filter((k) => !st.key || k.name !== st.key.name) : KEYS;
+    st.key = pick(otherKeys.length ? otherKeys : KEYS);
   }
+  const bpms = [120, 126, 130, 136, 140, 149];
+  const otherBpms = bpms.filter((b) => b !== st.bpm);
+  st.bpm = pick(otherBpms.length ? otherBpms : bpms);
+
+  // 2. MEL : instrument solo + mode de jeu + motif hypnotique garanti différent
+  if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
+  const soloInsts = ['PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO', 'FLUTE'];
+  const otherInsts = soloInsts.filter((x) => x !== st.melCfg.inst);
+  st.melCfg.inst = pick(otherInsts.length ? otherInsts : soloInsts);
+  st.melInst = st.melCfg.inst;
+  st.melCfg.play = pick(['SEUL', 'ARP', 'HOLD', 'CHORD']);
+  st.melChord = st.melCfg.play === 'CHORD';
+  st.melCfg.inv = pick([0, 1, 2]);
+  st.melCfg.style = pick(['NOIR', 'DRILL', 'TRAP', 'CLOUD']);
 
   if (typeof generateHypnoticMel === 'function') {
     let m = null;
@@ -252,34 +265,77 @@ function genAll() {
       m = generateHypnoticMel(null);
       if (!m || !Array.isArray(m.deg) || m.deg.join(',') !== prevMelSig) break;
     }
-    if (m) {
-      st.banks.MEL = Array.of(m);
-    }
+    if (m) st.banks.MEL = Array.of(m);
+  } else if (typeof PMEL !== 'undefined' && PMEL.length) {
+    st.banks.MEL = Array.of(pick(PMEL));
   }
 
+  // 3. BEAT (depuis generateHypnoBeat ou PBEAT) + synchro PBEAT[0] pour les hats d'intro
+  if (typeof generateHypnoBeat === 'function') {
+    const b = generateHypnoBeat(null);
+    if (b) {
+      st.banks.BEAT = Array.of(b);
+      if (typeof PBEAT !== 'undefined' && PBEAT.length) PBEAT[0] = b;
+    }
+  } else if (typeof PBEAT !== 'undefined' && PBEAT.length) {
+    const b = pick(PBEAT);
+    st.banks.BEAT = Array.of(b);
+    PBEAT[0] = b;
+  }
+
+  // 4. WAVE (depuis generateHypnoWave ou PWAVE)
   if (typeof generateHypnoWave === 'function') {
     const w = generateHypnoWave(null);
     if (w) st.banks.WAVE = Array.of(w);
+  } else if (typeof PWAVE !== 'undefined' && PWAVE.length) {
+    st.banks.WAVE = Array.of(pick(PWAVE));
   }
 
+  // 5. FX (depuis PFX ; clap/hat/808 restent 100% dry dans engine.js)
+  if (typeof PFX !== 'undefined' && Array.isArray(PFX) && PFX.length) {
+    const fx = pick(PFX);
+    st.banks.FX = Array.of(fx);
+    if (st.fxCfg && fx) {
+      if (typeof fx.rev === 'number') st.fxCfg.rev = fx.rev;
+      if (typeof fx.drive === 'number') st.fxCfg.drive = fx.drive;
+    }
+  }
+
+  // 6. 808 (depuis generateHypno808 ou P808) + MATCHING auto sur MEL & KEY
   if (typeof generateHypno808 === 'function') {
     const b8 = generateHypno808(null);
     if (b8) st.banks['808'] = Array.of(b8);
+  } else if (typeof P808 !== 'undefined' && P808.length) {
+    st.banks['808'] = Array.of(pick(P808));
   }
-
   if (typeof match808WithAll === 'function') {
     match808WithAll();
   }
 
-  // Remet la lecture au début de la boucle pour entendre immédiatement le nouveau beat au Play
+  // 7. Reset lecture au début si en pause pour entendre tout de suite la nouvelle prod
   if (typeof playing !== 'undefined' && !playing) {
     if (typeof step !== 'undefined') step = 0;
     if (typeof bar !== 'undefined') bar = 0;
     if (typeof secIdx !== 'undefined') secIdx = 0;
   }
 
+  // 8. Rafraîchit l'écran + affiche brièvement la nouvelle config
   if (typeof render === 'function') render();
   if (typeof renderFullPages === 'function' && st.page && st.page !== 'HOME') renderFullPages();
+  try {
+    const tag = `${st.key && st.key.name ? st.key.name : ''} · ${st.bpm} BPM · ${st.melCfg.inst}`;
+    let toast = document.getElementById('dsGenToast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'dsGenToast';
+      toast.style.cssText = 'position:fixed;left:50%;bottom:66px;transform:translateX(-50%);z-index:10050;padding:5px 10px;border-radius:4px;background:#1a070a;border:1px solid #dc2626;color:#fca5a5;font-size:10px;font-weight:700;letter-spacing:0.06em;white-space:nowrap;pointer-events:none;transition:opacity 0.25s;';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = '⚡ ' + tag;
+    toast.style.opacity = '1';
+    clearTimeout(window._dsGenToastTimer);
+    window._dsGenToastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 2200);
+  } catch (_) {}
 }
 
 window._genAllBusy = false;
