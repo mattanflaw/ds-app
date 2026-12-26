@@ -664,7 +664,7 @@ document.getElementById('play').onclick = (e) => {
 
 render();
 
-window.dsExportAudio = async function () {
+window.dsExportAudio = async function (customName) {
     ensureExtraState();
     const sr = 44100, stepDur = 60 / st.bpm / 4;
     const totalBarsExp = st.song.reduce((sum, sec) => sum + (sec.bars || 0), 0) || 8;
@@ -772,7 +772,9 @@ window.dsExportAudio = async function () {
   if (window.AndroidExport && window.AndroidExport.saveFile) {
     const u8 = new Uint8Array(buf); let bin = '';
     for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
-    window.AndroidExport.saveFile('ds-' + st.bpm + 'bpm.wav', 'audio/wav', btoa(bin));
+    const safe = String(customName || '').trim().replace(/\.(wav|mp3|m4a)$/i, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+      const fname = (safe || ('ds-' + st.bpm + 'bpm')) + '.wav';
+      window.AndroidExport.saveFile(fname, 'audio/wav', btoa(bin));
   }
 };
 
