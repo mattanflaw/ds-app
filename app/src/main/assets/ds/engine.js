@@ -4,6 +4,20 @@ window.DSEngine = (function () {
     const master = ctx.createGain();
     master.gain.value = 0.38;
 
+    const masterHp = ctx.createBiquadFilter();
+    masterHp.type = 'highpass';
+    masterHp.frequency.value = 28;
+
+    const melBus = ctx.createBiquadFilter();
+    melBus.type = 'highpass';
+    melBus.frequency.value = 170;
+    melBus.connect(master);
+
+    const padBus = ctx.createBiquadFilter();
+    padBus.type = 'highpass';
+    padBus.frequency.value = 220;
+    padBus.connect(master);
+
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.knee.value = 14;
@@ -41,8 +55,11 @@ window.DSEngine = (function () {
     dly.connect(dlyLp);
     dlyLp.connect(dlyFb);
     dlyFb.connect(dly);
-    dlyLp.connect(comp);
-    master.connect(comp).connect(lim).connect(ctx.destination);
+    const dlyHp = ctx.createBiquadFilter();
+    dlyHp.type = 'highpass';
+    dlyHp.frequency.value = 280;
+    dlyLp.connect(dlyHp).connect(comp);
+    master.connect(masterHp).connect(comp).connect(lim).connect(ctx.destination);
 
     function makeBuf(sec, fn) {
       const len = Math.floor(sr * sec);
@@ -195,7 +212,7 @@ window.DSEngine = (function () {
       o2.connect(lp);
       o3.connect(g3).connect(lp);
       lp.connect(g);
-      g.connect(master);
+      g.connect(melBus);
       g.connect(revGain);
 
       o1.onended = () => {
@@ -223,7 +240,7 @@ window.DSEngine = (function () {
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       lp.connect(g);
-      g.connect(master);
+      g.connect(padBus);
       g.connect(revGain);
 
       ratios.forEach((r, idx) => {
@@ -254,7 +271,7 @@ window.DSEngine = (function () {
       g.gain.linearRampToValueAtTime(0.11 * vol, t + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
       o1.connect(lp); o2.connect(lp); lp.connect(g);
-      g.connect(master); g.connect(revGain);
+      g.connect(melBus); g.connect(revGain);
       o1.onended = () => { try { o1.disconnect(); o2.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
       o1.start(t); o2.start(t);
       o1.stop(t + 0.36); o2.stop(t + 0.36);
@@ -279,7 +296,7 @@ window.DSEngine = (function () {
       g.gain.linearRampToValueAtTime(0.12 * vol, t + 0.022);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
       o1.connect(lp); o2.connect(g2).connect(lp); lp.connect(g);
-      g.connect(master); g.connect(revGain);
+      g.connect(melBus); g.connect(revGain);
       o1.onended = () => { try { o1.disconnect(); o2.disconnect(); g2.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
       o1.start(t); o2.start(t);
       o1.stop(t + 0.98); o2.stop(t + 0.98);
@@ -304,7 +321,7 @@ window.DSEngine = (function () {
       g.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
       mod.connect(mGain).connect(car.frequency);
       car.connect(lp).connect(g);
-      g.connect(master); g.connect(revGain);
+      g.connect(melBus); g.connect(revGain);
       car.onended = () => { try { car.disconnect(); mod.disconnect(); mGain.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
       car.start(t); mod.start(t);
       car.stop(t + 1.08); mod.stop(t + 1.08);
@@ -328,7 +345,7 @@ window.DSEngine = (function () {
       g.gain.linearRampToValueAtTime(0.055 * vol, t + 0.14);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.92);
       o1.connect(lp); o2.connect(lp); lp.connect(g);
-      g.connect(master); g.connect(revGain);
+      g.connect(melBus); g.connect(revGain);
       o1.onended = () => { try { o1.disconnect(); o2.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
       o1.start(t); o2.start(t);
       o1.stop(t + 0.95); o2.stop(t + 0.95);
