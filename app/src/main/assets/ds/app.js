@@ -404,7 +404,20 @@ function schedule(sIdx, t, bNum) {
       if ((sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
     }
   }
-      /* alwaysDryTransHat */
+      /* proTransFx */
+    if (typeof ctx !== 'undefined' && ctx && typeof bar !== 'undefined' && sec) {
+      const _nextSec = (secIdx < st.song.length - 1) ? st.song[secIdx + 1] : null;
+      const _isLastBar = (bar === sec.bars - 1 && !!_nextSec);
+      const _isEntry = (bar === 0 && sIdx === 0 && bNum > 0 && !/intro/i.test(sec.name || ''));
+      if (_isLastBar && sIdx === 12 && window.dsPlayTransRiser) {
+        const _risDur = (60 / (st.bpm || 120)); // exactement 1 temps (pas 12 -> 16)
+        window.dsPlayTransRiser(ctx, ctx.destination, Math.max(0, t), _risDur, st.vol.FX || 0.75);
+      }
+      if (_isEntry && window.dsPlayDropImpact) {
+        window.dsPlayDropImpact(ctx, ctx.destination, Math.max(0, t), st.vol.BEAT || 0.8);
+      }
+    }
+    /* alwaysDryTransHat */
     const _isTransLive = (typeof bar !== 'undefined' && sec && bar === sec.bars - 1 && secIdx < st.song.length - 1);
     if (_isTransLive && audible('BEAT') && eng && eng.hat && (sIdx === 14 || sIdx === 15)) {
       const _s16tr = 60 / (st.bpm || 120) / 4;
