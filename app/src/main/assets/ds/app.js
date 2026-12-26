@@ -1770,11 +1770,14 @@ function renderNowPlayingHome() {
       '<button type="button" id="dsOpenLibBtn" style="flex:1;padding:9px;border:1px solid #3b181f;border-radius:4px;background:#0d0608;color:#fca5a5;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">📚 BIBLIOTHÈQUE</button>' +
       '<button type="button" id="dsFavBtn" style="padding:9px 11px;border:1px solid #dc2626;border-radius:4px;background:#2b0b10;color:#fca5a5;font-family:monospace;font-size:10px;font-weight:700;">★ ' + (typeof getFavs === 'function' ? getFavs().length : 0) + '</button>' +
     '</div>';
+    '<button type="button" id="dsExportHomeBtn" style="width:100%;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#7f1d1d;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;">⬇ EXPORT WAV (STRUCTURE COMPLÈTE)</button>';
 
   const mixB = document.getElementById('dsOpenMixerBtn');
   if (mixB) mixB.onclick = () => openPage('MIXER');
   const libB = document.getElementById('dsOpenLibBtn');
   if (libB) libB.onclick = () => openPage('LIB');
+  const expB = document.getElementById('dsExportHomeBtn');
+  if (expB) expB.onclick = () => triggerDsExport();
   const favB = document.getElementById('dsFavBtn');
   if (favB) favB.onclick = () => { if (typeof renderFavsModal === 'function') renderFavsModal(); };
 }
@@ -1855,6 +1858,13 @@ function renderMixerPage(root) {
     wrap.appendChild(row);
   });
 
+  const expMix = document.createElement('button');
+  expMix.type = 'button';
+  expMix.id = 'dsExportMixBtn';
+  expMix.textContent = '⬇ EXPORT WAV (STRUCTURE COMPLÈTE)';
+  expMix.style.cssText = 'width:100%;margin-top:4px;padding:10px;border:1px solid #dc2626;border-radius:4px;background:#7f1d1d;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;';
+  expMix.onclick = () => triggerDsExport();
+  wrap.appendChild(expMix);
   root.appendChild(wrap);
 }
 
@@ -2334,3 +2344,15 @@ function renderFavsModal() {
     });
   } catch (_) {}
 })();
+
+
+function triggerDsExport() {
+  if (typeof askExportTitle === 'function') {
+    askExportTitle();
+  } else if (typeof window.dsExportAudio === 'function') {
+    const defName = ((st.key && st.key.name) ? st.key.name.split(' ')[0] : 'DS') + '_' + (st.bpm || 120) + 'bpm';
+    window.dsExportAudio(defName);
+  } else if (typeof showDsToast === 'function') {
+    showDsToast('Export indisponible');
+  }
+}
