@@ -837,6 +837,43 @@ function renderFullPages() {
 
   if (st.page === 'LIB') {
     root.appendChild(chipRow('CAT', Array.of('BEAT', '808', 'MEL', 'WAVE', 'FX'), st.libTab, (t) => { st.libTab = t; }));
+    if (st.libTab === '808' || st.libTab === 'BEAT' || st.libTab === 'WAVE') {
+      const gBar = document.createElement('div');
+      gBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 6px;flex-shrink:0;';
+      const runTabGen = (style) => {
+        const it = st.libTab === '808' ? generateHypno808(style) : (st.libTab === 'BEAT' ? generateHypnoBeat(style) : generateHypnoWave());
+        if ((typeof playing === 'undefined' || !playing) && typeof previewLibItem === 'function') {
+          previewLibItem(st.libTab, it);
+        }
+        if (typeof render === 'function') render();
+        renderFullPages();
+      };
+      const gb = document.createElement('button');
+      gb.type = 'button';
+      gb.textContent = '⚡ GEN ' + st.libTab;
+      gb.style.cssText = 'padding:5px 8px;border:1px solid #dc2626;background:#2b0b10;color:#fff;font-size:10px;border-radius:3px;font-weight:700;';
+      gb.onclick = () => runTabGen(null);
+      gBar.appendChild(gb);
+      const presets = st.libTab === '808' ? Array.of('SUB', 'GLIDE', 'BOUNCE', 'DRILL') : (st.libTab === 'BEAT' ? Array.of('COLD', 'TRIPLET', 'SPACE', 'HARD') : Array.of());
+      presets.forEach((ps) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'mini';
+        b.style.cssText = 'font-size:9px;padding:4px 6px;';
+        b.textContent = ps;
+        b.onclick = () => runTabGen(ps);
+        gBar.appendChild(b);
+      });
+      const tb = document.createElement('button');
+      tb.type = 'button'; tb.className = 'mini';
+      tb.style.cssText = 'font-size:9px;padding:4px 7px;border-color:#dc2626;color:#dc2626;';
+      tb.textContent = '▶ TEST';
+      tb.onclick = () => {
+        const cur = (st.banks[st.libTab] && st.banks[st.libTab][0]) ? st.banks[st.libTab][0] : null;
+        if (cur && typeof previewLibItem === 'function') previewLibItem(st.libTab, cur);
+      };
+      gBar.appendChild(tb);
+      root.appendChild(gBar);
+    }
     if (st.libTab === 'MEL') {
       const hBar = document.createElement('div');
       hBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 6px;flex-shrink:0;';
@@ -1237,4 +1274,63 @@ function generateHypnoticMel(arch) {
   if (!st.banks) st.banks = {};
   if (typeof generateHypnoticMel === 'function') generateHypnoticMel(null);
   return mel;
+}
+
+function generateHypno808(style) {
+  const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const k = style || pickOne(Array.of('SUB', 'GLIDE', 'BOUNCE', 'DRILL'));
+  let stArr, offArr, sl;
+  if (k === 'SUB') {
+    stArr = pickOne(Array.of([0, 10], [0, 8], [0, 12], [0, 6, 12]));
+    offArr = stArr.map((_, i) => i === 0 ? 0 : pickOne(Array.of(0, 1, 3, -4)));
+    sl = stArr[stArr.length - 1];
+  } else if (k === 'GLIDE') {
+    stArr = pickOne(Array.of([0, 7, 14], [0, 6, 12], [0, 10, 14]));
+    offArr = stArr.map((_, i) => i === 0 ? 0 : (i === stArr.length - 1 ? 12 : pickOne(Array.of(0, 3, 7))));
+    sl = stArr[stArr.length - 1];
+  } else if (k === 'DRILL') {
+    stArr = pickOne(Array.of([0, 3, 6, 10, 13], [0, 3, 10, 14], [0, 4, 7, 10, 14]));
+    offArr = stArr.map((_, i) => i === 0 ? 0 : pickOne(Array.of(0, 1, 3, 5, 7)));
+    sl = stArr[stArr.length - 1];
+  } else {
+    // BOUNCE
+    stArr = pickOne(Array.of([0, 6, 10, 14], [0, 3, 8, 11], [0, 4, 10, 13]));
+    offArr = stArr.map((_, i) => i === 0 ? 0 : pickOne(Array.of(0, 0, 1, 3, 7)));
+    sl = stArr[stArr.length - 1];
+  }
+  const it = { name: 'HYP 808 · ' + k + ' #' + Math.floor(10 + Math.random() * 89), mood: k === 'SUB' ? 's' : 'd', st: stArr, off: offArr, sl: sl };
+  if (typeof P808 !== 'undefined') P808.unshift(it);
+  st.banks['808'] = Array.of(it);
+  return it;
+}
+
+function generateHypnoBeat(style) {
+  const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const k = style || pickOne(Array.of('COLD', 'TRIPLET', 'SPACE', 'HARD'));
+  let hats, rolls;
+  if (k === 'COLD') {
+    hats = pickOne(Array.of([0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 6, 8, 10, 12, 14, 15]));
+    rolls = pickOne(Array.of([14], [15], [6, 15]));
+  } else if (k === 'TRIPLET') {
+    hats = [0, 2, 3, 4, 6, 8, 10, 11, 12, 14, 15];
+    rolls = pickOne(Array.of([3, 11, 15], [3, 14], [11, 15]));
+  } else if (k === 'SPACE') {
+    hats = pickOne(Array.of([0, 4, 6, 8, 12, 14], [0, 2, 6, 8, 12, 15], [0, 4, 8, 12, 15]));
+    rolls = pickOne(Array.of([14], [15]));
+  } else {
+    hats = [0, 1, 2, 4, 6, 7, 8, 10, 12, 13, 14, 15];
+    rolls = pickOne(Array.of([7, 15], [1, 7, 15], [6, 13, 15]));
+  }
+  const it = { name: 'HYP BEAT · ' + k + ' #' + Math.floor(10 + Math.random() * 89), mood: (k === 'COLD' || k === 'SPACE') ? 's' : 'd', hats: hats, rolls: rolls };
+  if (typeof PBEAT !== 'undefined') PBEAT.unshift(it);
+  st.banks.BEAT = Array.of(it);
+  return it;
+}
+
+function generateHypnoWave() {
+  const names = Array.of('Nuit In-Sen', 'Oméga Sub', 'Chambre Glacée', 'Diamant Sombre', 'Givre Noir', 'Brume Lourde');
+  const it = { name: 'HYP · ' + names[Math.floor(Math.random() * names.length)] + ' #' + Math.floor(10 + Math.random() * 89), mode: 'minor' };
+  if (typeof PWAVE !== 'undefined') PWAVE.unshift(it);
+  st.banks.WAVE = Array.of(it);
+  return it;
 }
