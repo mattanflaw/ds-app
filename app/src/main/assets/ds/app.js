@@ -571,12 +571,14 @@ function render() {
     const eb = document.createElement('button');
     eb.type = 'button'; eb.className = 'mini'; eb.textContent = 'EXPORT AUDIO';
     eb.onclick = async () => {
-      eb.disabled = true; eb.textContent = 'RENDER...';
-      try { await window.dsExportAudio(8); eb.textContent = 'SAVED'; }
-      catch (e) { eb.textContent = 'ERR'; }
-      finally { eb.disabled = false; setTimeout(() => { eb.textContent = 'EXPORT AUDIO'; }, 1600); }
-    };
-    ebBar.appendChild(eb);
+        const chosen = await askExportTitle('ds-' + st.bpm + 'bpm');
+        if (chosen === null) return;
+        eb.disabled = true; eb.textContent = 'RENDER...';
+        try { await window.dsExportAudio(chosen); eb.textContent = 'SAVED'; }
+        catch (err) { eb.textContent = 'ERR'; console.error(err); }
+        setTimeout(() => { eb.disabled = false; eb.textContent = 'EXPORT AUDIO'; }, 1600);
+      };
+      ebBar.appendChild(eb);
     sb.parentElement.insertBefore(ebBar, sb);
   }
   const lbClose = document.getElementById('libBox');
@@ -1045,4 +1047,43 @@ function hSwing(sIdx) {
 }
 function hSnarePocket() {
   return (0.008 + Math.random() * 0.004) * hAmt();
+}
+
+function askExportTitle(defaultName) {
+  return new Promise((resolve) => {
+    const old = document.getElementById('dsExpModal');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'dsExpModal';
+    ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:20000;background:rgba(0,0,0,0.82);display:flex;align-items:center;justify-content:center;padding:18px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;';
+    const box = document.createElement('div');
+    box.style.cssText = 'width:100%;max-width:340px;background:#090506;border:1px solid #dc2626;border-radius:4px;padding:14px;display:flex;flex-direction:column;gap:10px;color:#e2e8f0;';
+    const ttl = document.createElement('div');
+    ttl.style.cssText = 'font-size:11px;letter-spacing:0.14em;color:#dc2626;font-weight:700;';
+    ttl.textContent = 'TITRE DE L\'EXPORT';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.value = defaultName;
+    inp.placeholder = 'Ex: Diamant-Noir';
+    inp.style.cssText = 'width:100%;padding:9px 10px;border:1px solid #3f1820;border-radius:3px;background:#050304;color:#fff;font:12px ui-monospace,SFMono-Regular,Menlo,monospace;outline:none;';
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'ANNULER';
+    cancel.style.cssText = 'padding:9px;border:1px solid #2a1216;border-radius:3px;background:#0d0608;color:#94a3b8;font:11px ui-monospace,monospace;';
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.textContent = 'EXPORTER';
+    ok.style.cssText = 'padding:9px;border:1px solid #dc2626;border-radius:3px;background:#2b0b10;color:#fff;font:11px ui-monospace,monospace;font-weight:700;';
+    const close = (val) => { ov.remove(); resolve(val); };
+    cancel.onclick = () => close(null);
+    ok.onclick = () => close(inp.value.trim() || defaultName);
+    inp.onkeydown = (ev) => { if (ev.key === 'Enter') ok.click(); if (ev.key === 'Escape') cancel.click(); };
+    btns.append(cancel, ok);
+    box.append(ttl, inp, btns);
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+    setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  });
 }
