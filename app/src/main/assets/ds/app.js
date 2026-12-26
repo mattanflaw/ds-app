@@ -399,7 +399,7 @@ function schedule(sIdx, t, bNum) {
       const rootProg = (cur8 && Array.isArray(cur8.prog) && cur8.prog.length === 4) ? cur8.prog : (st.key.root < 55 ? [0, 0, -4, -5] : [0, 0, -4, -5]);
       const emoShift = rootProg[bNum % 4];
       const f = semi(st.key.root, cur8.off.at(pos) + emoShift);
-      const sl = sIdx === cur8.sl ? semi(f, 3) : 0;
+      const sl = (sIdx === cur8.sl && emoShift === 0) ? semi(f, 12) : 0;
       eng.bass(t, f, sl, 0.72, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.35, st.vol['808']);
       if ((sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
     }
@@ -1533,16 +1533,20 @@ function match808WithAll() {
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
     const sc = (st.key && Array.isArray(st.key.sc) && st.key.sc.length) ? st.key.sc : [0, 1, 3, 5, 7, 8, 10];
     const bMel = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
-    const melDeg = (bMel && Array.isArray(bMel.deg)) ? bMel.deg.filter((d) => typeof d === 'number' && d >= 0) : [];
+    const rawDeg = (bMel && Array.isArray(bMel.deg)) ? bMel.deg : [];
+    const melDeg = rawDeg.filter((d) => typeof d === 'number' && d >= 0);
 
-    // Compte les degrés dominants de la mélodie
+    // Mémorise la signature précédente pour ne jamais répéter la même 808
+    const prevSig = (st.banks && st.banks['808'] && st.banks['808'][0] && Array.isArray(st.banks['808'][0].st))
+      ? st.banks['808'][0].st.join('-')
+      : '';
+
+    // 1. Progression 4 mesures harmonisée aux degrés dominants de la mélodie (strictement grave)
     const freqDeg = {};
     melDeg.forEach((d) => {
       const n = d % sc.length;
       freqDeg[n] = (freqDeg[n] || 0) + 1;
     });
-
-    // Convertit un degré de la gamme en demi-ton STRICTEMENT dans le grave (-7 .. +5)
     const toBassSemi = (deg) => {
       const raw = sc[((deg % sc.length) + sc.length) % sc.length];
       let s = raw > 5 ? raw - 12 : raw;
@@ -1550,32 +1554,57 @@ function match808WithAll() {
       while (s < -7) s += 12;
       return s;
     };
-
-    // Mesure 3 (émotion principale) : préfère bVI (deg 5), iv (deg 3), bIII (deg 2) selon la mélodie
     const bar3Cand = [5, 3, 2].filter((d) => d < sc.length);
     bar3Cand.sort((a, b) => (freqDeg[b] || 0) - (freqDeg[a] || 0));
     const deg3 = (freqDeg[bar3Cand[0]] || 0) > 0 ? bar3Cand[0] : 5;
-
-    // Mesure 4 (tension froide vers la tonique) : préfère v (deg 4), bII (deg 1), ou iv (deg 3)
     const bar4Cand = ((st.key && st.key.mode === 'Phrygien') ? [1, 4, 3] : [4, 3, 1]).filter((d) => d < sc.length && d !== deg3);
     bar4Cand.sort((a, b) => (freqDeg[b] || 0) - (freqDeg[a] || 0));
     const deg4 = bar4Cand.length ? bar4Cand[0] : 4;
-
     const prog = [0, 0, toBassSemi(deg3), toBassSemi(deg4)];
 
-    // 4 poches Memphis propres autour du clap (pas 8)
-    const pockets = [
-      { name: 'MEMPHIS · 0-6-10', st: [0, 6, 10] },
-      { name: 'PICASSO · 0-10-14', st: [0, 10, 14] },
-      { name: 'GLACIAL · 0-6-10-14', st: [0, 6, 10, 14] },
-      { name: 'SUB · 0-6', st: [0, 6] }
-    ];
-    const chosen = pick(pockets);
+    // 2. Extraction dynamique des poches rythmiques directement depuis la mélodie (évite le clap sur le pas 8)
+    const melHits = [];
+    for (let i = 1; i < 16; i++) {
+      if (i === 8) continue; // respire avec le clap
+      if (typeof rawDeg[i] === 'number' && rawDeg[i] >= 0) melHits.push(i);
+    }
+    const musicalPool = [3, 6, 10, 12, 13, 14, 15, 2, 5];
+
+    let chosenSteps = [0, 6, 10];
+    for (let tries = 0; tries < 8; tries++) {
+      const targetCount = pick([3, 4, 4, 5]); // varie entre sobre (3) et rebondie (5)
+      const set = new Set([0]);
+      // Priorité aux vrais pas où la mélodie frappe
+      const shuffledMel = melHits.slice().sort(() => Math.random() - 0.5);
+      for (const s of shuffledMel) {
+        if (set.size >= targetCount) break;
+        // Évite deux 808 collées à 1 pas d'écart sauf en fin de mesure
+        const tooClose = Array.from(set).some((ex) => Math.abs(ex - s) < 2 && s < 14);
+        if (!tooClose) set.add(s);
+      }
+      // Complète avec des poches Memphis naturelles si la mélodie est très épurée
+      const shuffledPool = musicalPool.slice().sort(() => Math.random() - 0.5);
+      for (const s of shuffledPool) {
+        if (set.size >= targetCount) break;
+        const tooClose = Array.from(set).some((ex) => Math.abs(ex - s) < 2 && s < 14);
+        if (!tooClose) set.add(s);
+      }
+      chosenSteps = Array.from(set).sort((a, b) => a - b);
+      if (chosenSteps.join('-') !== prevSig) break;
+    }
+
+    // 3. Rebond octave (+12) discret en fin de mesure + slide propre en gamme
+    const last = chosenSteps[chosenSteps.length - 1];
+    const allowOct = chosenSteps.length >= 4 && last >= 13 && Math.random() > 0.55;
+    const off = chosenSteps.map((s, idx) => (allowOct && idx === chosenSteps.length - 1 ? 12 : 0));
+    const sl = (!allowOct && last >= 11 && Math.random() > 0.5) ? last : -1;
+
+    const kind = window._ds808Kind || 'LONG';
     const b808 = {
-      name: chosen.name,
-      st: chosen.st.slice(),
-      off: chosen.st.map(() => 0), // 0 relatif à prog[bNum % 4] -> zéro dissonance
-      sl: -1,
+      name: kind + ' · ' + chosenSteps.join('-'),
+      st: chosenSteps,
+      off: off,
+      sl: sl,
       pedal: false,
       prog: prog,
       matched: true
