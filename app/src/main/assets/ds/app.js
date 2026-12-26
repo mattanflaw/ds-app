@@ -754,7 +754,12 @@ window.dsExportAudio = async function (customName) {
           if (audible('BEAT') && (full || light)) {
             if (sIdx === 8 && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) oe.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
             const hats = (light || isIntroE) ? PBEAT.at(0).hats : cB.hats;
-            if (hats.includes(sIdx) && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) oe.hat(Math.max(0, t + hSwing(sIdx) + hJitter(4)), hVel(st.vol.BEAT * (sIdx % 4 === 0 ? 1.0 : (sIdx % 2 === 0 ? 0.78 : 0.56)), 0.14));
+            if (hats.includes(sIdx) && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) if (typeof isPreTransitionBar === 'function' && isPreTransitionBar(bNum) && step === 15) {
+            playDryDoubleHatTransition(oe, time, 60 / (st.bpm || 120) / 4);
+          } else if (typeof isPreTransitionBar === 'function' && isPreTransitionBar(bNum) && step === 14) {
+            if (oe && oe.hat) oe.hat(time, 0.58, false);
+          }
+          oe.hat(Math.max(0, t + hSwing(sIdx) + hJitter(4)), hVel(st.vol.BEAT * (sIdx % 4 === 0 ? 1.0 : (sIdx % 2 === 0 ? 0.78 : 0.56)), 0.14));
             if (full && cB.rolls.includes(sIdx)) {
               const sub = stepDur / 3;
               oe.hat(Math.max(0, t + sub + hSwing(sIdx) + hJitter(2)), hVel(st.vol.BEAT * 0.70, 0.12));
@@ -1506,3 +1511,30 @@ function match808WithAll() {
   else apply();
   setInterval(apply, 600);
 })();
+
+
+function isPreTransitionBar(bNum) {
+  try {
+    if (!st.song || !st.song.length) return false;
+    let cursor = 0;
+    for (let i = 0; i < st.song.length; i++) {
+      const sec = st.song[i];
+      const bars = Math.max(1, sec.bars || 4);
+      const endBar = cursor + bars - 1;
+      if (bNum === endBar && i < st.song.length - 1) {
+        return true;
+      }
+      cursor += bars;
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
+function playDryDoubleHatTransition(engRef, t, s16) {
+  if (!engRef || typeof engRef.hat !== 'function') return;
+  // Double-hat sec / chirurgical (100% dry, montée de vélocité avant la transition)
+  engRef.hat(t, 0.72, false);
+  engRef.hat(t + s16 * 0.5, 0.96, false);
+}
