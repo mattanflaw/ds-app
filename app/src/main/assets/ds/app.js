@@ -1,4 +1,27 @@
 
+function flushOldNotesAndReset() {
+  // 1. Coupe proprement toute 808 encore en train de résonner
+  if (window._active808Gain && window._active808Src) {
+    try {
+      const nowT = (typeof ctx !== 'undefined' && ctx) ? ctx.currentTime : 0;
+      window._active808Gain.gain.cancelScheduledValues(nowT);
+      window._active808Gain.gain.setTargetAtTime(0.0001, nowT, 0.004);
+      window._active808Src.stop(nowT + 0.02);
+    } catch (_) {}
+    window._active808Src = null;
+    window._active808Gain = null;
+  }
+  // 2. Vide la file temps réel et remet la tête de lecture sur le temps 1
+  if (Array.isArray(window._rtQueue)) window._rtQueue.length = 0;
+  if (typeof step !== 'undefined') step = 0;
+  if (typeof bar !== 'undefined') bar = 0;
+  if (typeof secIdx !== 'undefined') secIdx = 0;
+  if (typeof nextTime !== 'undefined' && typeof ctx !== 'undefined' && ctx) {
+    nextTime = ctx.currentTime + 0.05;
+  }
+}
+
+
 window._ds808Logic = window._ds808Logic || 'EMOT'; // 'PEDAL' | 'EMOT' | 'FOLLOW'
 function get808EmoShift(c8, bNum) {
   const mode = window._ds808Logic || 'EMOT';
@@ -245,6 +268,7 @@ function rndHarmonyKey() {
 }
 
 function genAll() {
+  flushOldNotesAndReset();
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const prevMelSig = (st.banks && st.banks.MEL && st.banks.MEL[0] && Array.isArray(st.banks.MEL[0].deg))
     ? st.banks.MEL[0].deg.join(',')
@@ -331,6 +355,13 @@ function genAll() {
   }
 
   // 8. Rafraîchit l'écran + affiche brièvement la nouvelle config
+    if (st.banks) {
+    if (st.banks.MEL && st.banks.MEL[0] && typeof PMEL !== 'undefined' && PMEL.length) PMEL[0] = st.banks.MEL[0];
+    if (st.banks['808'] && st.banks['808'][0] && typeof P808 !== 'undefined' && P808.length) P808[0] = st.banks['808'][0];
+    if (st.banks.BEAT && st.banks.BEAT[0] && typeof PBEAT !== 'undefined' && PBEAT.length) PBEAT[0] = st.banks.BEAT[0];
+    if (st.banks.WAVE && st.banks.WAVE[0] && typeof PWAVE !== 'undefined' && PWAVE.length) PWAVE[0] = st.banks.WAVE[0];
+    if (st.banks.FX && st.banks.FX[0] && typeof PFX !== 'undefined' && PFX.length) PFX[0] = st.banks.FX[0];
+  }
   if (typeof render === 'function') render();
   if (typeof updateMixLiveBar === 'function') updateMixLiveBar();
   if (typeof renderFullPages === 'function' && st.page && st.page !== 'MAIN') renderFullPages();
