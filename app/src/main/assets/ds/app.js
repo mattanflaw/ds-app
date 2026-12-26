@@ -876,20 +876,47 @@ function renderFullPages() {
     }
     if (st.libTab === 'MEL') {
       const hBar = document.createElement('div');
-      hBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 6px;flex-shrink:0;';
-      const runHypno = (arch) => {
-        const m = generateHypnoticMel(arch);
-        if ((typeof playing === 'undefined' || !playing) && typeof previewLibItem === 'function') {
-          previewLibItem('MEL', m);
-        }
-        if (typeof render === 'function') render();
-        renderFullPages();
-      };
+        const hStatus = document.createElement('span');
+        hStatus.style.cssText = 'display:none;align-self:center;margin-left:4px;font-size:9px;font-weight:700;color:#fca5a5;letter-spacing:0.06em;';
+              hBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 6px;flex-shrink:0;';
+      const runHypno = (arch, triggerBtn) => {
+          if (window._hypnoBusy) return;
+          window._hypnoBusy = true;
+          hBar.querySelectorAll('button').forEach((btn) => {
+            btn.disabled = true;
+            btn.style.opacity = '0.55';
+            btn.style.pointerEvents = 'none';
+          });
+          if (triggerBtn) {
+            triggerBtn.dataset.origLabel = triggerBtn.textContent;
+            triggerBtn.textContent = '⏳ EN COURS...';
+            triggerBtn.style.background = '#7f1d1d';
+            triggerBtn.style.borderColor = '#ef4444';
+          }
+          if (typeof hStatus !== 'undefined' && hStatus) {
+            hStatus.textContent = '⏳ GÉNÉRATION EN COURS...';
+            hStatus.style.display = 'inline-block';
+          }
+          requestAnimationFrame(() => {
+            setTimeout(() => {
+              try {
+                const m = generateHypnoticMel(arch);
+                if ((typeof playing === 'undefined' || !playing) && typeof previewLibItem === 'function') {
+                  previewLibItem('MEL', m);
+                }
+                if (typeof render === 'function') render();
+              } finally {
+                window._hypnoBusy = false;
+                renderFullPages();
+              }
+            }, 25);
+          });
+        };
       const mainGen = document.createElement('button');
       mainGen.type = 'button';
       mainGen.textContent = '⚡ GEN HYPNO';
       mainGen.style.cssText = 'padding:5px 8px;border:1px solid #dc2626;background:#2b0b10;color:#fff;font-size:10px;border-radius:3px;font-weight:700;';
-      mainGen.onclick = () => runHypno(null);
+      mainGen.onclick = () => runHypno(null, mainGen);
       hBar.appendChild(mainGen);
       Array.of('PENDULE', 'DESCENTE', 'TRANCE', 'CHUTE', 'JP').forEach((arch) => {
         const b = document.createElement('button');
@@ -897,7 +924,7 @@ function renderFullPages() {
         b.className = 'mini';
         b.style.cssText = 'font-size:9px;padding:4px 6px;';
         b.textContent = arch;
-        b.onclick = () => runHypno(arch);
+        b.onclick = () => runHypno(arch, b);
         hBar.appendChild(b);
       });
       const testM = document.createElement('button');
@@ -910,7 +937,8 @@ function renderFullPages() {
         if (cm && typeof previewLibItem === 'function') previewLibItem('MEL', cm);
       };
       hBar.appendChild(testM);
-      root.appendChild(hBar);
+      hBar.appendChild(hStatus);
+        root.appendChild(hBar);
 
       const curMel = (st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
       if (curMel && curMel.deg) {
