@@ -237,6 +237,111 @@ window.DSEngine = (function () {
       });
     }
 
+    function playPluck(t, freq, dark, vol) {
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      o1.type = 'sawtooth';
+      o2.type = 'triangle';
+      o1.frequency.setValueAtTime(freq, t);
+      o2.frequency.setValueAtTime(freq * 1.003, t);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(dark ? 950 : 2100, t);
+      lp.frequency.exponentialRampToValueAtTime(dark ? 220 : 320, t + 0.19);
+      lp.Q.setValueAtTime(1.8, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.11 * vol, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+      o1.connect(lp); o2.connect(lp); lp.connect(g);
+      g.connect(master); g.connect(revGain);
+      o1.onended = () => { try { o1.disconnect(); o2.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
+      o1.start(t); o2.start(t);
+      o1.stop(t + 0.36); o2.stop(t + 0.36);
+    }
+
+    function playKeys(t, freq, dark, vol) {
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      o1.type = 'sine';
+      o2.type = 'triangle';
+      o1.frequency.setValueAtTime(freq, t);
+      o2.frequency.setValueAtTime(freq * 2.0, t);
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.18, t);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(dark ? 620 : 1200, t);
+      lp.Q.setValueAtTime(0.6, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.12 * vol, t + 0.022);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      o1.connect(lp); o2.connect(g2).connect(lp); lp.connect(g);
+      g.connect(master); g.connect(revGain);
+      o1.onended = () => { try { o1.disconnect(); o2.disconnect(); g2.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
+      o1.start(t); o2.start(t);
+      o1.stop(t + 0.98); o2.stop(t + 0.98);
+    }
+
+    function playDarkBell(t, freq, dark, vol) {
+      const car = ctx.createOscillator();
+      const mod = ctx.createOscillator();
+      const mGain = ctx.createGain();
+      car.type = 'sine';
+      mod.type = 'sine';
+      car.frequency.setValueAtTime(freq, t);
+      mod.frequency.setValueAtTime(freq * 3.01, t);
+      mGain.gain.setValueAtTime(freq * (dark ? 0.45 : 0.9), t);
+      mGain.gain.exponentialRampToValueAtTime(0.5, t + 0.45);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(dark ? 900 : 1850, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.10 * vol, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
+      mod.connect(mGain).connect(car.frequency);
+      car.connect(lp).connect(g);
+      g.connect(master); g.connect(revGain);
+      car.onended = () => { try { car.disconnect(); mod.disconnect(); mGain.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
+      car.start(t); mod.start(t);
+      car.stop(t + 1.08); mod.stop(t + 1.08);
+    }
+
+    function playStrings(t, freq, dark, vol) {
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      o1.type = 'sawtooth';
+      o2.type = 'sawtooth';
+      o1.frequency.setValueAtTime(freq, t);
+      o2.frequency.setValueAtTime(freq, t);
+      o1.detune.setValueAtTime(-6, t);
+      o2.detune.setValueAtTime(6, t);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(dark ? 520 : 1080, t);
+      lp.Q.setValueAtTime(0.8, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.055 * vol, t + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.92);
+      o1.connect(lp); o2.connect(lp); lp.connect(g);
+      g.connect(master); g.connect(revGain);
+      o1.onended = () => { try { o1.disconnect(); o2.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
+      o1.start(t); o2.start(t);
+      o1.stop(t + 0.95); o2.stop(t + 0.95);
+    }
+
+    function playMelInst(inst, t, freq, dark, vol) {
+      if (inst === 'PLUCK') return playPluck(t, freq, dark, vol);
+      if (inst === 'KEYS') return playKeys(t, freq, dark, vol);
+      if (inst === 'BELL') return playDarkBell(t, freq, dark, vol);
+      if (inst === 'STRINGS') return playStrings(t, freq, dark, vol);
+      return playPiano(t, freq, dark, vol);
+    }
+
     // Signature sonore : grande porte metallique qui se referme
     let doorPh = 0;
     const doorParts = Array.of(147, 233, 319, 467, 681, 912);
@@ -292,6 +397,7 @@ window.DSEngine = (function () {
       hat: playHat,
       bass: play808,
       bell: playPiano,
+      melInst: playMelInst,
       pad: playPad,
       door: playDoor
     };

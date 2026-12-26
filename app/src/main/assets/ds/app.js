@@ -303,10 +303,7 @@ function schedule(sIdx, t, bNum) {
       const pv = (freq, g, strum = 0) => {
         const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
         const vg = hVel(st.vol.MEL * g * mVel, 0.14);
-        if (false && eng.glass) eng.glass(tm, freq * 2, dark, vg);
-        else if (inst === 'PIANO') eng.bell(tm, freq, dark, vg);
-        else if (false && eng.glass) eng.glass(tm, freq * 2, dark, vg * 0.85);
-        else eng.bell(tm, freq, dark, vg);
+        if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
       };
       pv(f, 1.0, 0);
       const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
@@ -414,7 +411,7 @@ function render() {
     if (d.id === 'MEL') {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center;';
-      const insts = Array.of('PIANO');
+      const insts = Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS');
       const curInst = 'PIANO';
       const ib = document.createElement('button');
       ib.type = 'button'; ib.className = 'mini'; ib.textContent = 'INST: ' + curInst;
@@ -546,6 +543,50 @@ function render() {
       };
       root.appendChild(testBtn);
       return;
+    }
+    if (st.libTab === 'MEL') {
+      const curMel = (st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+      if (curMel && curMel.deg) {
+        const prWrap = document.createElement('div');
+        prWrap.style.cssText = 'margin:4px 0 6px;padding:6px;border:1px solid #2a1216;border-radius:4px;background:#080405;';
+        const prHead = document.createElement('div');
+        prHead.style.cssText = 'display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;letter-spacing:0.08em;margin-bottom:4px;';
+        const phL = document.createElement('span');
+        phL.textContent = 'PIANO-ROLL · ' + (curMel.name || 'MEL');
+        const phR = document.createElement('span');
+        phR.style.color = '#dc2626';
+        phR.textContent = ((st.melCfg && st.melCfg.inst) || 'PIANO') + ' · TAP = ÉDITER';
+        prHead.append(phL, phR);
+        prWrap.appendChild(prHead);
+        const prGrid = document.createElement('div');
+        prGrid.style.cssText = 'display:grid;grid-template-columns:repeat(16,1fr);gap:2px;';
+        for (let rowDeg = 6; rowDeg >= 0; rowDeg--) {
+          for (let col = 0; col < 16; col++) {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            const on = curMel.deg[col] === rowDeg;
+            const isBeat = col % 4 === 0;
+            cell.style.cssText = 'height:12px;padding:0;border-radius:1px;border:1px solid ' + (on ? '#dc2626' : (isBeat ? '#3b181f' : '#1b0b0e')) + ';background:' + (on ? '#dc2626' : (isBeat ? '#120709' : '#090405')) + ';';
+            cell.onclick = () => {
+              curMel.deg[col] = (curMel.deg[col] === rowDeg) ? -1 : rowDeg;
+              if (curMel.deg[col] >= 0) {
+                if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+                if (ctx.state === 'suspended') ctx.resume();
+                if (!eng && window.DSEngine) eng = window.DSEngine.create(ctx);
+                if (eng) {
+                  const f = semi(st.key.root * 4, st.key.sc.at(rowDeg % st.key.sc.length));
+                  if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', ctx.currentTime + 0.01, f, false, 0.72);
+                  else eng.bell(ctx.currentTime + 0.01, f, false, 0.72);
+                }
+              }
+              renderFullPages();
+            };
+            prGrid.appendChild(cell);
+          }
+        }
+        prWrap.appendChild(prGrid);
+        root.appendChild(prWrap);
+      }
     }
     const list = document.createElement('div');
     list.className = 'vlist';
@@ -734,10 +775,7 @@ window.dsExportAudio = async function (customName) {
               const pv = (freq, g, strum = 0) => {
                 const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
                 const vg = hVel(st.vol.MEL * g * mVelE, 0.14);
-                if (false && oe.glass) oe.glass(tm, freq * 2, dark, vg);
-                else if (inst === 'PIANO') oe.bell(tm, freq, dark, vg);
-                else if (false && oe.glass) oe.glass(tm, freq * 2, dark, vg * 0.85);
-                else oe.bell(tm, freq, dark, vg);
+                if (oe.melInst) oe.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', tm, freq, dark, vg); else oe.bell(tm, freq, dark, vg);
               };
               pv(f, 1.0, 0);
               const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
@@ -837,7 +875,7 @@ function renderFullPages() {
     root.appendChild(chipRow('CAT', Array.of('BEAT', '808', 'MEL', 'WAVE', 'FX'), st.libTab, (t) => { st.libTab = t; }));
     if (st.libTab === 'MEL') {
       root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
-      root.appendChild(chipRow('INST', Array.of('PIANO'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = 'PIANO'; }));
+      root.appendChild(chipRow('INST', Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
       root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
         st.melCfg.play = v;
         st.melChord = v === 'CHORD';
@@ -961,7 +999,7 @@ function previewLibItem(tab, item) {
       const pv = (freq, g) => {
         if (false && eng.glass) eng.glass(t, freq * 2, false, 0.72 * g);
         else if (false && eng.glass) eng.glass(t, freq * 2, false, 0.65 * g);
-        else eng.bell(t, freq, false, 0.72 * g);
+        else if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', t, freq, false, 0.72 * g); else eng.bell(t, freq, false, 0.72 * g);
       };
       pv(f, 1.0);
       const d3 = (d + 2 + inv * 2) % sc.length;
