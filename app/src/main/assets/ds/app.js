@@ -846,30 +846,35 @@ function renderFullPages() {
     list.style.cssText = 'display:grid;grid-template-columns:1fr;gap:4px;margin-top:4px;';
     const pool = (typeof LIB_MAP !== 'undefined' && LIB_MAP[st.libTab]) ? LIB_MAP[st.libTab] : Array.of();
     const bank = st.banks[st.libTab] || Array.of();
+    const bInfo = document.createElement('div');
+    bInfo.style.cssText = 'font-size:10px;color:#94a3b8;letter-spacing:0.08em;padding:2px 2px 4px;';
+    bInfo.textContent = 'BANQUE ' + st.libTab + ' : ' + bank.length + '/4  ·  TAP NOM = LOAD  ·  + = VARIANTES';
+    root.appendChild(bInfo);
+
     pool.forEach((item) => {
       const active = bank.includes(item);
       const wrap = document.createElement('div');
-      wrap.style.cssText = 'display:flex;align-items:stretch;gap:6px;';
+      wrap.style.cssText = 'display:flex;align-items:stretch;gap:5px;';
 
       const playBtn = document.createElement('button');
       playBtn.type = 'button';
       playBtn.textContent = '▶';
-      playBtn.style.cssText = 'min-width:42px;border:1px solid #3f3f46;background:#18181b;color:#dc2626;font-size:13px;border-radius:6px;cursor:pointer;';
+      playBtn.style.cssText = 'min-width:38px;border:1px solid #3f3f46;background:#090506;color:#dc2626;font-size:12px;border-radius:4px;cursor:pointer;';
       playBtn.onclick = (ev) => {
         ev.stopPropagation();
         previewLibItem(st.libTab, item);
         playBtn.style.borderColor = '#dc2626';
-        setTimeout(() => { playBtn.style.borderColor = '#3f3f46'; }, 280);
+        setTimeout(() => { playBtn.style.borderColor = '#3f3f46'; }, 260);
       };
 
       const row = document.createElement('button');
       row.type = 'button';
-      row.style.cssText = 'flex:1;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid ' + (active ? '#dc2626' : '#2a1216') + ';background:' + (active ? '#18181b' : 'transparent') + ';color:#e4e4e7;font-size:12px;border-radius:6px;text-align:left;';
+      row.style.cssText = 'flex:1;display:flex;justify-content:space-between;align-items:center;padding:8px 9px;border:1px solid ' + (active ? '#dc2626' : '#2a1216') + ';background:' + (active ? '#16090b' : 'transparent') + ';color:#e2e8f0;font-size:11px;border-radius:4px;text-align:left;';
       const left = document.createElement('span');
       left.textContent = item.name || 'Pattern';
       const right = document.createElement('span');
-      right.style.cssText = 'font-size:10px;color:#71717a;';
-      right.textContent = (item.mode || (item.rev !== undefined ? 'REV ' + Math.round(item.rev * 100) + '%' : st.melCfg.style)) + (active ? ' · ACTIF' : ' · LOAD');
+      right.style.cssText = 'font-size:9px;color:' + (active ? '#dc2626' : '#71717a') + ';';
+      right.textContent = active ? 'ACTIF' : 'LOAD';
       row.append(left, right);
       row.onclick = () => {
         st.banks[st.libTab] = Array.of(item);
@@ -880,7 +885,18 @@ function renderFullPages() {
         renderFullPages();
       };
 
-      wrap.append(playBtn, row);
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.textContent = active ? '✓' : '+';
+      addBtn.style.cssText = 'min-width:38px;border:1px solid ' + (active ? '#dc2626' : '#3f3f46') + ';background:' + (active ? '#2b0b10' : '#090506') + ';color:' + (active ? '#dc2626' : '#e2e8f0') + ';font-size:14px;border-radius:4px;cursor:pointer;';
+      addBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        if (typeof toggleBankItem === 'function') toggleBankItem(st.libTab, item);
+        if (typeof render === 'function') render();
+        renderFullPages();
+      };
+
+      wrap.append(playBtn, row, addBtn);
       list.appendChild(wrap);
     });
     root.appendChild(list);
