@@ -404,7 +404,18 @@ function schedule(sIdx, t, bNum) {
       if ((sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
     }
   }
-  if (audible('BEAT') && (full || light || (isIntro && st.introHats !== false))) {
+      /* alwaysDryTransHat */
+    const _isTransLive = (typeof bar !== 'undefined' && sec && bar === sec.bars - 1 && secIdx < st.song.length - 1);
+    if (_isTransLive && audible('BEAT') && eng && eng.hat && (sIdx === 14 || sIdx === 15)) {
+      const _s16tr = 60 / (st.bpm || 120) / 4;
+      if (sIdx === 14) {
+        eng.hat(Math.max(0, t), hVel(st.vol.BEAT * 0.68, 0.05));
+      } else {
+        eng.hat(Math.max(0, t), hVel(st.vol.BEAT * 0.86, 0.04));
+        eng.hat(Math.max(0, t + _s16tr * 0.5), hVel(Math.min(1.0, st.vol.BEAT * 1.0), 0.03));
+      }
+    }
+    if (audible('BEAT') && (full || light || (isIntro && st.introHats !== false))) {
     if (sIdx === 8 && !isIntro && !preDropCut) eng.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
       if (!isIntro && !preDropCut && bNum >= 7 && bNum % 8 === 7 && sIdx === 15) {
         eng.clap(Math.max(0, t), hVel(st.vol.BEAT * 0.34, 0.06)); // ghostClapBreak
