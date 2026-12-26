@@ -545,14 +545,51 @@ function render() {
       return;
     }
     if (st.libTab === 'MEL') {
+      const hBar = document.createElement('div');
+      hBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 4px;';
+      const runHypno = (arch) => {
+        const m = generateHypnoticMel(arch);
+        if ((typeof playing === 'undefined' || !playing) && typeof previewLibItem === 'function') {
+          previewLibItem('MEL', m);
+        }
+        if (typeof render === 'function') render();
+        renderFullPages();
+      };
+      const mainGen = document.createElement('button');
+      mainGen.type = 'button';
+      mainGen.textContent = '⚡ GEN HYPNO';
+      mainGen.style.cssText = 'padding:5px 8px;border:1px solid #dc2626;background:#2b0b10;color:#fff;font-size:10px;border-radius:3px;font-weight:700;';
+      mainGen.onclick = () => runHypno(null);
+      hBar.appendChild(mainGen);
+      Array.of('PENDULE', 'DESCENTE', 'TRANCE', 'CHUTE').forEach((arch) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mini';
+        b.style.cssText = 'font-size:9px;padding:4px 6px;';
+        b.textContent = arch;
+        b.onclick = () => runHypno(arch);
+        hBar.appendChild(b);
+      });
+      const testM = document.createElement('button');
+      testM.type = 'button';
+      testM.className = 'mini';
+      testM.style.cssText = 'font-size:9px;padding:4px 7px;border-color:#dc2626;color:#dc2626;';
+      testM.textContent = '▶ TEST';
+      testM.onclick = () => {
+        const cm = (st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+        if (cm && typeof previewLibItem === 'function') previewLibItem('MEL', cm);
+      };
+      hBar.appendChild(testM);
+      root.appendChild(hBar);
+
       const curMel = (st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
       if (curMel && curMel.deg) {
         const prWrap = document.createElement('div');
-        prWrap.style.cssText = 'margin:4px 0 6px;padding:6px;border:1px solid #2a1216;border-radius:4px;background:#080405;';
+        prWrap.style.cssText = 'margin:2px 0 6px;padding:6px;border:1px solid #2a1216;border-radius:4px;background:#080405;';
         const prHead = document.createElement('div');
         prHead.style.cssText = 'display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;letter-spacing:0.08em;margin-bottom:4px;';
         const phL = document.createElement('span');
-        phL.textContent = 'PIANO-ROLL · ' + (curMel.name || 'MEL');
+        phL.textContent = 'LECTEUR · ' + (curMel.name || 'MEL');
         const phR = document.createElement('span');
         phR.style.color = '#dc2626';
         phR.textContent = ((st.melCfg && st.melCfg.inst) || 'PIANO') + ' · TAP = ÉDITER';
@@ -566,7 +603,7 @@ function render() {
             cell.type = 'button';
             const on = curMel.deg[col] === rowDeg;
             const isBeat = col % 4 === 0;
-            cell.style.cssText = 'height:12px;padding:0;border-radius:1px;border:1px solid ' + (on ? '#dc2626' : (isBeat ? '#3b181f' : '#1b0b0e')) + ';background:' + (on ? '#dc2626' : (isBeat ? '#120709' : '#090405')) + ';';
+            cell.style.cssText = 'height:13px;padding:0;border-radius:1px;border:1px solid ' + (on ? '#dc2626' : (isBeat ? '#3b181f' : '#1b0b0e')) + ';background:' + (on ? '#dc2626' : (isBeat ? '#120709' : '#090405')) + ';';
             cell.onclick = () => {
               curMel.deg[col] = (curMel.deg[col] === rowDeg) ? -1 : rowDeg;
               if (curMel.deg[col] >= 0) {
@@ -1124,4 +1161,55 @@ function askExportTitle(defaultName) {
     document.body.appendChild(ov);
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
   });
+}
+
+function generateHypnoticMel(arch) {
+  const mode = (st.key && st.key.mode) ? st.key.mode : 'Phrygien';
+  const tens = mode === 'Harmonique' ? 6 : 1; // demi-ton glacial vers la tonique
+  const deg = Array(16).fill(-1);
+  const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const kinds = Array.of('PENDULE', 'DESCENTE', 'TRANCE', 'CHUTE');
+  const k = arch || pickOne(kinds);
+
+  if (k === 'PENDULE') {
+    const anchor = pickOne(Array.of(0, 4));
+    const upper = anchor === 0 ? pickOne(Array.of(tens, 2, 4)) : pickOne(Array.of(5, tens, 0));
+    const slots = pickOne(Array.of([0, 3, 6, 8, 11, 14], [0, 2, 6, 8, 10, 14], [0, 4, 6, 8, 12, 14]));
+    slots.forEach((s, i) => {
+      deg[s] = (i % 2 === 0) ? anchor : upper;
+    });
+    if (Math.random() > 0.35) deg[14] = tens;
+  } else if (k === 'DESCENTE') {
+    const lines = Array.of(
+      [4, 2, tens, 0],
+      [5, 4, 2, 0],
+      [4, 3, 2, tens],
+      [6, 4, 2, 0]
+    );
+    const line = pickOne(lines);
+    const steps = pickOne(Array.of([0, 4, 8, 12], [0, 3, 8, 12], [0, 4, 7, 12], [0, 6, 10, 14]));
+    steps.forEach((s, i) => { deg[s] = line[i] % 7; });
+    if (Math.random() > 0.4) deg[pickOne(Array.of(14, 15))] = tens;
+  } else if (k === 'TRANCE') {
+    // Polyrythmie 3 contre 4 (effet transe immediate)
+    const motif = pickOne(Array.of([0, 4, tens], [0, 2, 4], [4, tens, 0], [0, 5, 4]));
+    const poly = [0, 3, 6, 9, 12, 14];
+    poly.forEach((s, i) => { deg[s] = motif[i % motif.length]; });
+    if (Math.random() > 0.5) deg[9] = -1; // respiration
+  } else {
+    // CHUTE : grands vides + tension grave en fin de mesure
+    const top = pickOne(Array.of(4, 5, 2));
+    deg[0] = 0;
+    deg[pickOne(Array.of(3, 4, 6))] = top;
+    deg[8] = pickOne(Array.of(0, top));
+    deg[pickOne(Array.of(12, 13))] = tens;
+    if (Math.random() > 0.4) deg[14] = 0;
+  }
+
+  const label = 'HYP · ' + k + ' #' + Math.floor(10 + Math.random() * 89);
+  const mel = { name: label, mode: mode, deg: deg };
+  if (typeof PMEL !== 'undefined') PMEL.unshift(mel);
+  if (!st.banks) st.banks = {};
+  st.banks.MEL = Array.of(mel);
+  return mel;
 }
