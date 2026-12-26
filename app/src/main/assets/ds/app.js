@@ -265,6 +265,7 @@ function schedule(sIdx, t, bNum) {
   const half = sec.mode === 'Half' && fxOn;
   const full = sec.mode === 'Full';
   const light = sec.mode === 'Light';
+  const isIntro = /intro/i.test(sec.name);
   const preDropCut = sIdx >= 14 && bar === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name);
 
   if (audible('808') && (full || light)) {
@@ -278,9 +279,9 @@ function schedule(sIdx, t, bNum) {
       if ((sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
     }
   }
-  if (audible('BEAT') && (full || light)) {
-    if (sIdx === 8 && !preDropCut) eng.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
-    const hats = light ? PBEAT.at(0).hats : curB.hats;
+  if (audible('BEAT') && (full || light || isIntro)) {
+    if (sIdx === 8 && !isIntro && !preDropCut) eng.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
+    const hats = (light || isIntro) ? PBEAT.at(0).hats : curB.hats;
     if (hats.includes(sIdx) && !preDropCut) eng.hat(Math.max(0, t + hSwing(sIdx) + hJitter(4)), hVel(st.vol.BEAT * (sIdx % 4 === 0 ? 1.0 : (sIdx % 2 === 0 ? 0.78 : 0.56)), 0.14));
     if (full && curB.rolls.includes(sIdx)) {
       const sub = (60 / st.bpm / 4) / 3;
@@ -291,7 +292,7 @@ function schedule(sIdx, t, bNum) {
     }
   }
   ensureExtraState();
-  if (sIdx === 0 && audible('WAVE') && eng && eng.pad) eng.pad(t, st.key.root * 2, (60 / st.bpm) * 3.9, st.vol.WAVE, bNum);
+  if (!isIntro && sIdx === 0 && audible('WAVE') && eng && eng.pad) eng.pad(t, st.key.root * 2, (60 / st.bpm) * 3.9, st.vol.WAVE, bNum);
   if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) eng.fxHit(t, st.vol.FX);
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
     const d = curM.deg.at(half ? sIdx / 2 : sIdx);
@@ -685,6 +686,7 @@ window.dsExportAudio = async function (customName) {
       const half = sec.mode === 'Half' && fxOn;
       const full = sec.mode === 'Full';
       const light = sec.mode === 'Light';
+      const isIntroE = /intro/i.test(sec.name);
 
       for (let bi = 0; bi < sec.bars; bi++) {
         for (let sIdx = 0; sIdx < 16; sIdx++) {
@@ -696,7 +698,7 @@ window.dsExportAudio = async function (customName) {
           if (st.doorTag && oe.door && sIdx === 0 && (bNum === 0 || (bi === 0 && /hook|drop/i.test(sec.name)))) {
             oe.door(t, 0.95);
           }
-          if (sIdx === 0 && audible('WAVE') && oe.pad) {
+          if (!isIntroE && sIdx === 0 && audible('WAVE') && oe.pad) {
             oe.pad(t, st.key.root * 2, stepDur * 15.6, st.vol.WAVE, bNum);
           }
           if (fxOn && oe.fxHit && sIdx === 12 && bNum % 4 === 3) oe.fxHit(t, st.vol.FX);
@@ -713,7 +715,7 @@ window.dsExportAudio = async function (customName) {
           }
           if (audible('BEAT') && (full || light)) {
             if (sIdx === 8 && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) oe.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
-            const hats = light ? PBEAT.at(0).hats : cB.hats;
+            const hats = (light || isIntroE) ? PBEAT.at(0).hats : cB.hats;
             if (hats.includes(sIdx) && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) oe.hat(Math.max(0, t + hSwing(sIdx) + hJitter(4)), hVel(st.vol.BEAT * (sIdx % 4 === 0 ? 1.0 : (sIdx % 2 === 0 ? 0.78 : 0.56)), 0.14));
             if (full && cB.rolls.includes(sIdx)) {
               const sub = stepDur / 3;
