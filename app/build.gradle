@@ -9,8 +9,8 @@ android {
     applicationId "com.ds.studio"
     minSdk 24
     targetSdk 34
-    versionCode 36
-    versionName "1.22"
+    versionCode 37
+    versionName "1.23"
   }
   signingConfigs {
     debug {

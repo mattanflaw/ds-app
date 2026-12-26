@@ -65,9 +65,24 @@ class MainActivity : Activity() {
     super.onCreate(savedInstanceState)
     val dir = File(filesDir, "ds")
     dir.mkdirs()
-    assets.list("ds")?.forEach { name ->
-      assets.open("ds/$name").use { inp -> File(dir, name).outputStream().use { inp.copyTo(it) } }
+    fun copyAssetDir(assetPath: String, targetDir: File) {
+      targetDir.mkdirs()
+      val items = assets.list(assetPath) ?: return
+      for (name in items) {
+        val childAsset = "$assetPath/$name"
+        val sub = assets.list(childAsset)
+        if (!sub.isNullOrEmpty()) {
+          copyAssetDir(childAsset, File(targetDir, name))
+        } else {
+          try {
+            assets.open(childAsset).use { inp ->
+              File(targetDir, name).outputStream().use { inp.copyTo(it) }
+            }
+          } catch (_: Exception) {}
+        }
+      }
     }
+    copyAssetDir("ds", dir)
     val web = WebView(this)
     web.webViewClient = WebViewClient()
     web.webChromeClient = WebChromeClient()
