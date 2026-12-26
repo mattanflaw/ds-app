@@ -238,10 +238,6 @@ function genAll() {
     const b = generateHypnoBeat(null);
     if (b) { st.banks.BEAT = [b]; st.curBeat = b; }
   }
-  if (typeof generateHypno808 === 'function') {
-    const b8 = generateHypno808(null);
-    if (b8) { st.banks['808'] = [b8]; st.cur808 = b8; }
-  }
   if (typeof generateHypnoticMel === 'function') {
     const m = generateHypnoticMel(null);
     if (m) { st.banks.MEL = [m]; }
@@ -249,6 +245,13 @@ function genAll() {
   if (typeof generateHypnoWave === 'function') {
     const w = generateHypnoWave(null);
     if (w) { st.banks.WAVE = [w]; }
+  }
+  if (typeof generateHypno808 === 'function') {
+    const b8 = generateHypno808(null);
+    if (b8) { st.banks['808'] = [b8]; st.cur808 = b8; }
+  }
+  if (typeof match808WithAll === 'function') {
+    match808WithAll();
   }
   if (typeof render === 'function') render();
   if (typeof renderFullPages === 'function' && st.page && st.page !== 'HOME') renderFullPages();
@@ -1405,3 +1408,101 @@ function generateHypnoWave() {
   st.banks.WAVE = Array.of(it);
   return it;
 }
+
+
+function match808WithAll() {
+  try {
+    const b808 = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : st.cur808;
+    const bBeat = (st.banks && st.banks.BEAT && st.banks.BEAT[0]) ? st.banks.BEAT[0] : st.curBeat;
+    const bMel = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+    if (!b808) return;
+
+    const scLen = (st.key && Array.isArray(st.key.sc) && st.key.sc.length) ? st.key.sc.length : 7;
+    const kickArr = (bBeat && (Array.isArray(bBeat.k) ? bBeat.k : (Array.isArray(bBeat.kick) ? bBeat.kick : null))) || null;
+    const melDeg = (bMel && Array.isArray(bMel.deg)) ? bMel.deg : null;
+
+    // 1. Alignement rythmique 808 -> kicks du BEAT
+    const stepKey = Array.isArray(b808.steps) ? 'steps'
+      : Array.isArray(b808.p) ? 'p'
+      : Array.isArray(b808.k) ? 'k'
+      : Array.isArray(b808.hits) ? 'hits'
+      : null;
+
+    if (stepKey && kickArr && kickArr.length >= 16) {
+      const len = Math.min(16, b808[stepKey].length, kickArr.length);
+      for (let i = 0; i < len; i++) {
+        // Sur chaque kick fort (ou temps 1), la 808 locke dessus
+        if (i === 0 || kickArr[i] > 0) {
+          if (typeof b808[stepKey][i] === 'number') {
+            b808[stepKey][i] = 1;
+          } else {
+            b808[stepKey][i] = true;
+          }
+        }
+      }
+      // Évite le flou hors-kick sur les doubles croches faibles si pas de glide
+      if (!b808.glide) {
+        for (let i = 0; i < len; i++) {
+          if (i % 4 !== 0 && !kickArr[i] && i !== 6 && i !== 10 && i !== 14) {
+            if (typeof b808[stepKey][i] === 'number') b808[stepKey][i] = 0;
+            else b808[stepKey][i] = false;
+          }
+        }
+      }
+    }
+
+    // 2. Alignement harmonique 808 -> gamme + accents de la MEL
+    const noteKey = Array.isArray(b808.deg) ? 'deg'
+      : Array.isArray(b808.notes) ? 'notes'
+      : Array.isArray(b808.n) ? 'n'
+      : null;
+
+    if (noteKey && b808[noteKey].length >= 16) {
+      const arr = b808[noteKey];
+      for (let i = 0; i < Math.min(16, arr.length); i++) {
+        const hit = stepKey ? !!b808[stepKey][i] : (arr[i] >= 0);
+        if (!hit) continue;
+        if (i === 0) {
+          arr[i] = 0; // Fondamentale garantie sur le temps 1
+        } else if (melDeg && typeof melDeg[i] === 'number' && melDeg[i] >= 0) {
+          // Calque sur le degré de la mélodie (gardé en basse grave dans la gamme)
+          arr[i] = melDeg[i] % scLen;
+        } else if (typeof arr[i] === 'number' && arr[i] >= 0) {
+          arr[i] = arr[i] % scLen;
+        } else {
+          // Fallback propre : fondamentale (0) ou quinte (4) sur la deuxième moitié
+          arr[i] = (i >= 10) ? Math.min(4, scLen - 1) : 0;
+        }
+      }
+    }
+    b808.matched = true;
+    if (st.cur808) st.cur808 = b808;
+  } catch (e) {
+    console.warn('match808WithAll err:', e);
+  }
+}
+
+(function bindDockGenHypno() {
+  const apply = () => {
+    const btns = Array.from(document.querySelectorAll('.dock button, #genBtn, [data-dock="GEN"]'));
+    const g = btns.find((b) =>
+      b.id === 'genBtn' ||
+      b.getAttribute('data-dock') === 'GEN' ||
+      ['GEN', 'GEN HYPNO', '⚡ GEN HYPNO'].includes((b.textContent || '').trim().toUpperCase())
+    );
+    if (g && !g.dataset.hypnoDockBound) {
+      g.dataset.hypnoDockBound = '1';
+      g.textContent = '⚡ GEN HYPNO';
+      g.style.fontSize = '10px';
+      g.style.fontWeight = '700';
+      g.style.borderColor = '#dc2626';
+      g.onclick = (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        runGenAllWithStatus(g);
+      };
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+  setInterval(apply, 600);
+})();
