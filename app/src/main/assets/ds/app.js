@@ -1233,6 +1233,6 @@ function generateHypnoticMel(arch) {
   const mel = { name: label, mode: mode, deg: deg };
   if (typeof PMEL !== 'undefined') PMEL.unshift(mel);
   if (!st.banks) st.banks = {};
-  st.banks.MEL = Array.of(mel);
+  if (typeof generateHypnoticMel === 'function') generateHypnoticMel(null);
   return mel;
 }
