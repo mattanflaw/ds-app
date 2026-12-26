@@ -396,7 +396,7 @@ function schedule(sIdx, t, bNum) {
   if (audible('808') && (full || light)) {
     const pos = cur8.st.indexOf(sIdx);
     if (pos !== -1) {
-      const rootProg = st.key.root < 55 ? [0, 0, 8, 7] : [0, 0, -4, -5];
+      const rootProg = (cur8 && Array.isArray(cur8.prog) && cur8.prog.length === 4) ? cur8.prog : (st.key.root < 55 ? [0, 0, -4, -5] : [0, 0, -4, -5]);
       const emoShift = rootProg[bNum % 4];
       const f = semi(st.key.root, cur8.off.at(pos) + emoShift);
       const sl = sIdx === cur8.sl ? semi(f, 3) : 0;
@@ -1531,7 +1531,39 @@ function generateHypnoWave() {
 function match808WithAll() {
   try {
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-    // 4 poches Memphis/Triple M ultra propres autour du clap sur le pas 8
+    const sc = (st.key && Array.isArray(st.key.sc) && st.key.sc.length) ? st.key.sc : [0, 1, 3, 5, 7, 8, 10];
+    const bMel = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+    const melDeg = (bMel && Array.isArray(bMel.deg)) ? bMel.deg.filter((d) => typeof d === 'number' && d >= 0) : [];
+
+    // Compte les degrés dominants de la mélodie
+    const freqDeg = {};
+    melDeg.forEach((d) => {
+      const n = d % sc.length;
+      freqDeg[n] = (freqDeg[n] || 0) + 1;
+    });
+
+    // Convertit un degré de la gamme en demi-ton STRICTEMENT dans le grave (-7 .. +5)
+    const toBassSemi = (deg) => {
+      const raw = sc[((deg % sc.length) + sc.length) % sc.length];
+      let s = raw > 5 ? raw - 12 : raw;
+      while (s > 3) s -= 12;
+      while (s < -7) s += 12;
+      return s;
+    };
+
+    // Mesure 3 (émotion principale) : préfère bVI (deg 5), iv (deg 3), bIII (deg 2) selon la mélodie
+    const bar3Cand = [5, 3, 2].filter((d) => d < sc.length);
+    bar3Cand.sort((a, b) => (freqDeg[b] || 0) - (freqDeg[a] || 0));
+    const deg3 = (freqDeg[bar3Cand[0]] || 0) > 0 ? bar3Cand[0] : 5;
+
+    // Mesure 4 (tension froide vers la tonique) : préfère v (deg 4), bII (deg 1), ou iv (deg 3)
+    const bar4Cand = ((st.key && st.key.mode === 'Phrygien') ? [1, 4, 3] : [4, 3, 1]).filter((d) => d < sc.length && d !== deg3);
+    bar4Cand.sort((a, b) => (freqDeg[b] || 0) - (freqDeg[a] || 0));
+    const deg4 = bar4Cand.length ? bar4Cand[0] : 4;
+
+    const prog = [0, 0, toBassSemi(deg3), toBassSemi(deg4)];
+
+    // 4 poches Memphis propres autour du clap (pas 8)
     const pockets = [
       { name: 'MEMPHIS · 0-6-10', st: [0, 6, 10] },
       { name: 'PICASSO · 0-10-14', st: [0, 10, 14] },
@@ -1542,9 +1574,10 @@ function match808WithAll() {
     const b808 = {
       name: chosen.name,
       st: chosen.st.slice(),
-      off: chosen.st.map(() => 0), // 100% fondamentale juste
-      sl: -1,                      // zéro slide hors-gamme
-      pedal: false,                 // bloque emoShift hors-registre
+      off: chosen.st.map(() => 0), // 0 relatif à prog[bNum % 4] -> zéro dissonance
+      sl: -1,
+      pedal: false,
+      prog: prog,
       matched: true
     };
     if (!st.banks) st.banks = {};
@@ -2165,7 +2198,7 @@ function tickLiveMonitor() {
     const mon = ensureLiveMonitorDom();
     if (mon) {
       const isIntro = /intro/i.test(sec.name || '');
-      const rootProg = (st.key && st.key.root < 55) ? [0, 0, 8, 7] : [0, 0, -4, -5];
+      const _c8rt = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : null; const rootProg = (_c8rt && Array.isArray(_c8rt.prog) && _c8rt.prog.length === 4) ? _c8rt.prog : [0, 0, -4, -5];
       const emoShift = rootProg[b % 4];
       const bassHz = (st.key && st.key.root) ? st.key.root * Math.pow(2, emoShift / 12) : 0;
       const bassNote = noteNameFromHz(bassHz);
