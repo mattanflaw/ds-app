@@ -234,25 +234,50 @@ function rndHarmonyKey() {
 }
 
 function genAll() {
+  const prevMelSig = (st.banks && st.banks.MEL && st.banks.MEL[0] && Array.isArray(st.banks.MEL[0].deg))
+    ? st.banks.MEL[0].deg.join(',')
+    : '';
+
   if (typeof generateHypnoBeat === 'function') {
     const b = generateHypnoBeat(null);
-    if (b) { st.banks.BEAT = [b]; st.curBeat = b; }
+    if (b) {
+      st.banks.BEAT = Array.of(b);
+      if (typeof PBEAT !== 'undefined' && PBEAT.length) PBEAT[0] = b;
+    }
   }
+
   if (typeof generateHypnoticMel === 'function') {
-    const m = generateHypnoticMel(null);
-    if (m) { st.banks.MEL = [m]; }
+    let m = null;
+    for (let tries = 0; tries < 6; tries++) {
+      m = generateHypnoticMel(null);
+      if (!m || !Array.isArray(m.deg) || m.deg.join(',') !== prevMelSig) break;
+    }
+    if (m) {
+      st.banks.MEL = Array.of(m);
+    }
   }
+
   if (typeof generateHypnoWave === 'function') {
     const w = generateHypnoWave(null);
-    if (w) { st.banks.WAVE = [w]; }
+    if (w) st.banks.WAVE = Array.of(w);
   }
+
   if (typeof generateHypno808 === 'function') {
     const b8 = generateHypno808(null);
-    if (b8) { st.banks['808'] = [b8]; st.cur808 = b8; }
+    if (b8) st.banks['808'] = Array.of(b8);
   }
+
   if (typeof match808WithAll === 'function') {
     match808WithAll();
   }
+
+  // Remet la lecture au début de la boucle pour entendre immédiatement le nouveau beat au Play
+  if (typeof playing !== 'undefined' && !playing) {
+    if (typeof step !== 'undefined') step = 0;
+    if (typeof bar !== 'undefined') bar = 0;
+    if (typeof secIdx !== 'undefined') secIdx = 0;
+  }
+
   if (typeof render === 'function') render();
   if (typeof renderFullPages === 'function' && st.page && st.page !== 'HOME') renderFullPages();
 }
@@ -1417,71 +1442,45 @@ function generateHypnoWave() {
 
 function match808WithAll() {
   try {
-    const b808 = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : st.cur808;
-    const bBeat = (st.banks && st.banks.BEAT && st.banks.BEAT[0]) ? st.banks.BEAT[0] : st.curBeat;
+    const b808 = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : null;
     const bMel = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
-    if (!b808) return;
+    if (!b808 || !Array.isArray(b808.st) || !Array.isArray(b808.off)) return;
 
-    const scLen = (st.key && Array.isArray(st.key.sc) && st.key.sc.length) ? st.key.sc.length : 7;
-    const kickArr = (bBeat && (Array.isArray(bBeat.k) ? bBeat.k : (Array.isArray(bBeat.kick) ? bBeat.kick : null))) || null;
+    const sc = (st.key && Array.isArray(st.key.sc) && st.key.sc.length) ? st.key.sc : [0, 2, 3, 5, 7, 8, 10];
     const melDeg = (bMel && Array.isArray(bMel.deg)) ? bMel.deg : null;
 
-    // 1. Alignement rythmique 808 -> kicks du BEAT
-    const stepKey = Array.isArray(b808.steps) ? 'steps'
-      : Array.isArray(b808.p) ? 'p'
-      : Array.isArray(b808.k) ? 'k'
-      : Array.isArray(b808.hits) ? 'hits'
-      : null;
+    // Assure un kick/808 solide sur le temps 1 + syncopes propres (max 5 coups par mesure)
+    const cleanSteps = Array.from(new Set([0, ...b808.st])).filter((x) => x >= 0 && x < 16).sort((a, b) => a - b).slice(0, 5);
+    b808.st = cleanSteps;
 
-    if (stepKey && kickArr && kickArr.length >= 16) {
-      const len = Math.min(16, b808[stepKey].length, kickArr.length);
-      for (let i = 0; i < len; i++) {
-        // Sur chaque kick fort (ou temps 1), la 808 locke dessus
-        if (i === 0 || kickArr[i] > 0) {
-          if (typeof b808[stepKey][i] === 'number') {
-            b808[stepKey][i] = 1;
-          } else {
-            b808[stepKey][i] = true;
+    // Calque chaque offset en demi-tons sur le degré actif de la mélodie (gardé grave dans la gamme)
+    b808.off = cleanSteps.map((stepIdx) => {
+      if (stepIdx === 0) return 0; // fondamentale garantie sur le temps 1
+      if (melDeg && typeof melDeg[stepIdx] === 'number' && melDeg[stepIdx] >= 0) {
+        const d = melDeg[stepIdx] % sc.length;
+        return sc[d] >= 10 ? sc[d] - 12 : sc[d];
+      }
+      // Cherche la note de mélodie la plus proche avant ce pas
+      if (melDeg) {
+        for (let back = stepIdx - 1; back >= 0; back--) {
+          if (typeof melDeg[back] === 'number' && melDeg[back] >= 0) {
+            const d = melDeg[back] % sc.length;
+            return sc[d] >= 10 ? sc[d] - 12 : sc[d];
           }
         }
       }
-      // Évite le flou hors-kick sur les doubles croches faibles si pas de glide
-      if (!b808.glide) {
-        for (let i = 0; i < len; i++) {
-          if (i % 4 !== 0 && !kickArr[i] && i !== 6 && i !== 10 && i !== 14) {
-            if (typeof b808[stepKey][i] === 'number') b808[stepKey][i] = 0;
-            else b808[stepKey][i] = false;
-          }
-        }
-      }
-    }
+      return stepIdx >= 10 ? sc[Math.min(4, sc.length - 1)] : 0;
+    });
 
-    // 2. Alignement harmonique 808 -> gamme + accents de la MEL
-    const noteKey = Array.isArray(b808.deg) ? 'deg'
-      : Array.isArray(b808.notes) ? 'notes'
-      : Array.isArray(b808.n) ? 'n'
-      : null;
-
-    if (noteKey && b808[noteKey].length >= 16) {
-      const arr = b808[noteKey];
-      for (let i = 0; i < Math.min(16, arr.length); i++) {
-        const hit = stepKey ? !!b808[stepKey][i] : (arr[i] >= 0);
-        if (!hit) continue;
-        if (i === 0) {
-          arr[i] = 0; // Fondamentale garantie sur le temps 1
-        } else if (melDeg && typeof melDeg[i] === 'number' && melDeg[i] >= 0) {
-          // Calque sur le degré de la mélodie (gardé en basse grave dans la gamme)
-          arr[i] = melDeg[i] % scLen;
-        } else if (typeof arr[i] === 'number' && arr[i] >= 0) {
-          arr[i] = arr[i] % scLen;
-        } else {
-          // Fallback propre : fondamentale (0) ou quinte (4) sur la deuxième moitié
-          arr[i] = (i >= 10) ? Math.min(4, scLen - 1) : 0;
-        }
-      }
+    // Slide propre sur un coup tardif si présent
+    if (cleanSteps.length >= 3) {
+      b808.sl = cleanSteps[cleanSteps.length - 1];
     }
     b808.matched = true;
-    if (st.cur808) st.cur808 = b808;
+    st.banks['808'] = Array.of(b808);
+    if (typeof P808 !== 'undefined' && P808.length) {
+      P808[0] = b808;
+    }
   } catch (e) {
     console.warn('match808WithAll err:', e);
   }
