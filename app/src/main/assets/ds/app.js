@@ -392,7 +392,7 @@ function schedule(sIdx, t, bNum) {
     const pos = cur8.st.indexOf(sIdx);
     if (pos !== -1) {
       const rootProg = st.key.root < 55 ? [0, 0, 8, 7] : [0, 0, -4, -5];
-      const emoShift = rootProg[bNum % 4];
+      const emoShift = (cur8 && cur8.pedal) ? 0 : rootProg[bNum % 4];
       const f = semi(st.key.root, cur8.off.at(pos) + emoShift);
       const sl = sIdx === cur8.sl ? semi(f, 3) : 0;
       eng.bass(t, f, sl, 0.72, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.35, st.vol['808']);
@@ -1511,45 +1511,23 @@ function generateHypnoWave() {
 
 function match808WithAll() {
   try {
-    const b808 = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : { name: 'HYP 808', st: [0, 6, 10], off: [0, 0, 0], sl: -1 };
-    const bMel = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
-    const melDeg = (bMel && Array.isArray(bMel.deg)) ? bMel.deg : null;
-
-    // 1. Rythme chirurgical (3 à 5 hits/mesure) verrouillé sur les notes actives de MEL
-    const hits = [0];
-    if (melDeg) {
-      // Cherche des accents propres dans les poches trap/Memphis : [3..4], [6..7], [10..11], [13..14]
-      const pockets = [[3, 4], [6, 7], [10, 11], [13, 14]];
-      pockets.forEach((pk, idx) => {
-        const matchStep = pk.find((s) => melDeg[s] >= 0);
-        if (matchStep !== undefined) {
-          hits.push(matchStep);
-        } else if (idx === 1 || (idx === 2 && Math.random() > 0.35)) {
-          hits.push(pk[0]); // poche Memphis classique (6 / 10)
-        }
-      });
-    } else {
-      hits.push(6, 10);
-      if (Math.random() > 0.4) hits.push(14);
-    }
-
-    const cleanSteps = Array.from(new Set(hits)).filter((x) => x >= 0 && x < 16).sort((a, b) => a - b).slice(0, 5);
-    b808.st = cleanSteps;
-
-    // 2. Pitch 100% en gamme avec emoShift ([0, 0, +8/+7] ou [0, 0, -4/-5])
-    // Zéro dissonance : fondamentale (0) sur tous les temps forts, option +12 (octave) rare en fin de mesure
-    b808.off = cleanSteps.map((stepIdx, i) => {
-      if (i === 0 || stepIdx === 0) return 0;
-      if (i === cleanSteps.length - 1 && stepIdx >= 13 && Math.random() > 0.72) return 12;
-      return 0;
-    });
-
-    // Slide sec en fin de mesure uniquement si dernier hit >= 10
-    const last = cleanSteps[cleanSteps.length - 1];
-    b808.sl = (cleanSteps.length >= 3 && last >= 10) ? last : -1;
-    b808.matched = true;
-    b808.name = (b808.name && String(b808.name).startsWith('LOCK')) ? b808.name : 'LOCK · ' + cleanSteps.join('-');
-
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    // 4 poches Memphis/Triple M ultra propres autour du clap sur le pas 8
+    const pockets = [
+      { name: 'MEMPHIS · 0-6-10', st: [0, 6, 10] },
+      { name: 'PICASSO · 0-10-14', st: [0, 10, 14] },
+      { name: 'GLACIAL · 0-6-10-14', st: [0, 6, 10, 14] },
+      { name: 'SUB · 0-6', st: [0, 6] }
+    ];
+    const chosen = pick(pockets);
+    const b808 = {
+      name: chosen.name,
+      st: chosen.st.slice(),
+      off: chosen.st.map(() => 0), // 100% fondamentale juste
+      sl: -1,                      // zéro slide hors-gamme
+      pedal: true,                 // bloque emoShift hors-registre
+      matched: true
+    };
     if (!st.banks) st.banks = {};
     st.banks['808'] = Array.of(b808);
     if (typeof P808 !== 'undefined' && Array.isArray(P808) && P808.length) {
@@ -1895,6 +1873,66 @@ function renderStrPage(root) {
 
   const wrap = document.createElement('div');
   wrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:4px 0 14px;';
+
+  const STR_PRESETS = [
+    { label: 'OMEGA', song: [
+      { name: 'Intro', bars: 4, mode: 'Light' },
+      { name: 'Couplet', bars: 8, mode: 'Full' },
+      { name: 'Refrain', bars: 8, mode: 'Full' },
+      { name: 'Couplet', bars: 8, mode: 'Full' },
+      { name: 'Refrain', bars: 8, mode: 'Full' },
+      { name: 'Outro', bars: 4, mode: 'LPF' }
+    ]},
+    { label: 'COURT', song: [
+      { name: 'Intro', bars: 2, mode: 'Light' },
+      { name: 'Refrain', bars: 8, mode: 'Full' },
+      { name: 'Couplet', bars: 4, mode: 'Full' },
+      { name: 'Outro', bars: 2, mode: 'LPF' }
+    ]},
+    { label: 'MEMPHIS', song: [
+      { name: 'Intro', bars: 4, mode: 'Light' },
+      { name: 'Couplet', bars: 8, mode: 'LPF' },
+      { name: 'Bridge', bars: 4, mode: 'Half' },
+      { name: 'Hook', bars: 8, mode: 'Full' },
+      { name: 'Outro', bars: 4, mode: 'LPF' }
+    ]},
+    { label: 'DRILL', song: [
+      { name: 'Intro', bars: 4, mode: 'Light' },
+      { name: 'Drop', bars: 8, mode: 'Full' },
+      { name: 'Couplet', bars: 8, mode: 'Full' },
+      { name: 'Drop', bars: 8, mode: 'Full' },
+      { name: 'Outro', bars: 4, mode: 'LPF' }
+    ]},
+    { label: 'FREESTYLE', song: [
+      { name: 'Intro', bars: 4, mode: 'Light' },
+      { name: 'Couplet', bars: 16, mode: 'Full' },
+      { name: 'Outro', bars: 4, mode: 'LPF' }
+    ]}
+  ];
+
+  const pHdr = document.createElement('div');
+  pHdr.style.cssText = 'font-size:9px;color:#94a3b8;letter-spacing:0.08em;';
+  pHdr.textContent = 'PRESETS (1 CLIC) :';
+  wrap.appendChild(pHdr);
+
+  const pRow = document.createElement('div');
+  pRow.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin-bottom:2px;';
+  STR_PRESETS.forEach((pr) => {
+    const pb = document.createElement('button');
+    pb.type = 'button';
+    pb.textContent = pr.label;
+    pb.style.cssText = 'padding:5px 8px;border-radius:3px;border:1px solid #dc2626;background:#1a070a;color:#fca5a5;font-size:9px;font-weight:700;font-family:monospace;';
+    pb.onclick = () => {
+      st.song = pr.song.map((x) => ({ name: x.name, bars: x.bars, mode: x.mode }));
+      if (typeof secIdx !== 'undefined') secIdx = 0;
+      if (typeof bar !== 'undefined') bar = 0;
+      if (typeof step !== 'undefined') step = 0;
+      renderFullPages();
+      if (typeof renderNowPlayingHome === 'function') renderNowPlayingHome();
+    };
+    pRow.appendChild(pb);
+  });
+  wrap.appendChild(pRow);
 
   const hdr = document.createElement('div');
   hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#fca5a5;letter-spacing:0.08em;padding:2px 2px 6px;border-bottom:1px solid #2a1216;';
