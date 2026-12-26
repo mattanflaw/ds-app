@@ -964,6 +964,10 @@ function renderFullPages() {
     return r;
   };
 
+  if (st.page === 'STR') {
+    if (typeof renderStrPage === 'function') renderStrPage(root);
+    return;
+  }
   if (st.page === 'MIXER') {
     if (typeof renderMixerPage === 'function') renderMixerPage(root);
     return;
@@ -1507,43 +1511,48 @@ function generateHypnoWave() {
 
 function match808WithAll() {
   try {
-    const b808 = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : null;
+    const b808 = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : { name: 'HYP 808', st: [0, 6, 10], off: [0, 0, 0], sl: -1 };
     const bMel = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
-    if (!b808 || !Array.isArray(b808.st) || !Array.isArray(b808.off)) return;
-
-    const sc = (st.key && Array.isArray(st.key.sc) && st.key.sc.length) ? st.key.sc : [0, 2, 3, 5, 7, 8, 10];
     const melDeg = (bMel && Array.isArray(bMel.deg)) ? bMel.deg : null;
 
-    // Assure un kick/808 solide sur le temps 1 + syncopes propres (max 5 coups par mesure)
-    const cleanSteps = Array.from(new Set([0, ...b808.st])).filter((x) => x >= 0 && x < 16).sort((a, b) => a - b).slice(0, 5);
+    // 1. Rythme chirurgical (3 à 5 hits/mesure) verrouillé sur les notes actives de MEL
+    const hits = [0];
+    if (melDeg) {
+      // Cherche des accents propres dans les poches trap/Memphis : [3..4], [6..7], [10..11], [13..14]
+      const pockets = [[3, 4], [6, 7], [10, 11], [13, 14]];
+      pockets.forEach((pk, idx) => {
+        const matchStep = pk.find((s) => melDeg[s] >= 0);
+        if (matchStep !== undefined) {
+          hits.push(matchStep);
+        } else if (idx === 1 || (idx === 2 && Math.random() > 0.35)) {
+          hits.push(pk[0]); // poche Memphis classique (6 / 10)
+        }
+      });
+    } else {
+      hits.push(6, 10);
+      if (Math.random() > 0.4) hits.push(14);
+    }
+
+    const cleanSteps = Array.from(new Set(hits)).filter((x) => x >= 0 && x < 16).sort((a, b) => a - b).slice(0, 5);
     b808.st = cleanSteps;
 
-    // Calque chaque offset en demi-tons sur le degré actif de la mélodie (gardé grave dans la gamme)
-    b808.off = cleanSteps.map((stepIdx) => {
-      if (stepIdx === 0) return 0; // fondamentale garantie sur le temps 1
-      if (melDeg && typeof melDeg[stepIdx] === 'number' && melDeg[stepIdx] >= 0) {
-        const d = melDeg[stepIdx] % sc.length;
-        return sc[d] >= 10 ? sc[d] - 12 : sc[d];
-      }
-      // Cherche la note de mélodie la plus proche avant ce pas
-      if (melDeg) {
-        for (let back = stepIdx - 1; back >= 0; back--) {
-          if (typeof melDeg[back] === 'number' && melDeg[back] >= 0) {
-            const d = melDeg[back] % sc.length;
-            return sc[d] >= 10 ? sc[d] - 12 : sc[d];
-          }
-        }
-      }
-      return stepIdx >= 10 ? sc[Math.min(4, sc.length - 1)] : 0;
+    // 2. Pitch 100% en gamme avec emoShift ([0, 0, +8/+7] ou [0, 0, -4/-5])
+    // Zéro dissonance : fondamentale (0) sur tous les temps forts, option +12 (octave) rare en fin de mesure
+    b808.off = cleanSteps.map((stepIdx, i) => {
+      if (i === 0 || stepIdx === 0) return 0;
+      if (i === cleanSteps.length - 1 && stepIdx >= 13 && Math.random() > 0.72) return 12;
+      return 0;
     });
 
-    // Slide propre sur un coup tardif si présent
-    if (cleanSteps.length >= 3) {
-      b808.sl = cleanSteps[cleanSteps.length - 1];
-    }
+    // Slide sec en fin de mesure uniquement si dernier hit >= 10
+    const last = cleanSteps[cleanSteps.length - 1];
+    b808.sl = (cleanSteps.length >= 3 && last >= 10) ? last : -1;
     b808.matched = true;
+    b808.name = (b808.name && String(b808.name).startsWith('LOCK')) ? b808.name : 'LOCK · ' + cleanSteps.join('-');
+
+    if (!st.banks) st.banks = {};
     st.banks['808'] = Array.of(b808);
-    if (typeof P808 !== 'undefined' && P808.length) {
+    if (typeof P808 !== 'undefined' && Array.isArray(P808) && P808.length) {
       P808[0] = b808;
     }
   } catch (e) {
@@ -1872,3 +1881,117 @@ function renderMixerPage(root) {
 })();
 
 setTimeout(() => { if (typeof renderNowPlayingHome === 'function') renderNowPlayingHome(); }, 220);
+
+
+function renderStrPage(root) {
+  if (!Array.isArray(st.song) || !st.song.length) {
+    st.song = [
+      { name: 'Intro', bars: 4, mode: 'Light' },
+      { name: 'Couplet', bars: 8, mode: 'Full' },
+      { name: 'Refrain', bars: 8, mode: 'Full' },
+      { name: 'Outro', bars: 4, mode: 'LPF' }
+    ];
+  }
+
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:4px 0 14px;';
+
+  const hdr = document.createElement('div');
+  hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#fca5a5;letter-spacing:0.08em;padding:2px 2px 6px;border-bottom:1px solid #2a1216;';
+  const totalBars = st.song.reduce((sum, s) => sum + (s.bars || 4), 0);
+  hdr.innerHTML = '<span>🧱 STRUCTURE (' + st.song.length + ' BLOCS)</span><span style="color:#dc2626;font-weight:700;">' + totalBars + ' MES.</span>';
+  wrap.appendChild(hdr);
+
+  const modes = ['Full', 'Light', 'LPF', 'Half'];
+  st.song.forEach((sec, idx) => {
+    const isNow = (typeof secIdx !== 'undefined' && secIdx === idx);
+    const card = document.createElement('div');
+    card.style.cssText = 'padding:8px;border:1px solid ' + (isNow ? '#dc2626' : '#2a1216') + ';border-radius:4px;background:' + (isNow ? '#190609' : '#0d0608') + ';display:flex;flex-direction:column;gap:6px;';
+
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;';
+    const nm = document.createElement('span');
+    nm.style.cssText = 'color:#fff;font-weight:700;font-size:11px;letter-spacing:0.04em;';
+    nm.textContent = (idx + 1) + '. ' + (sec.name || 'BLOC') + (/intro/i.test(sec.name || '') ? ' (MEL+HATS)' : '');
+
+    const ctrl = document.createElement('div');
+    ctrl.style.cssText = 'display:flex;gap:4px;align-items:center;';
+
+    const mkBtn = (txt, fn, red) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = txt;
+      b.style.cssText = 'padding:3px 7px;border-radius:3px;font-size:9px;font-weight:700;font-family:monospace;border:1px solid ' + (red ? '#dc2626' : '#3b181f') + ';background:' + (red ? '#2b0b10' : '#090506') + ';color:' + (red ? '#fca5a5' : '#e2e8f0') + ';';
+      b.onclick = fn;
+      return b;
+    };
+
+    const minus = mkBtn('−', () => { sec.bars = Math.max(2, (sec.bars || 4) - 2); renderFullPages(); });
+    const barLbl = document.createElement('span');
+    barLbl.style.cssText = 'font-size:10px;color:#fca5a5;min-width:26px;text-align:center;';
+    barLbl.textContent = (sec.bars || 4) + 'm';
+    const plus = mkBtn('+', () => { sec.bars = Math.min(16, (sec.bars || 4) + 2); renderFullPages(); });
+    const del = mkBtn('✕', () => {
+      if (st.song.length > 1) {
+        st.song.splice(idx, 1);
+        if (typeof secIdx !== 'undefined' && secIdx >= st.song.length) secIdx = 0;
+        renderFullPages();
+      }
+    }, true);
+
+    ctrl.append(minus, barLbl, plus, del);
+    top.append(nm, ctrl);
+
+    const modeRow = document.createElement('div');
+    modeRow.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;';
+    modes.forEach((m) => {
+      const active = sec.mode === m;
+      const mb = document.createElement('button');
+      mb.type = 'button';
+      mb.textContent = m.toUpperCase();
+      mb.style.cssText = 'flex:1;padding:4px 6px;border-radius:3px;font-size:9px;font-weight:700;font-family:monospace;border:1px solid ' + (active ? '#dc2626' : '#2a1216') + ';background:' + (active ? '#7f1d1d' : '#080405') + ';color:' + (active ? '#fff' : '#94a3b8') + ';';
+      mb.onclick = () => { sec.mode = m; renderFullPages(); };
+      modeRow.appendChild(mb);
+    });
+
+    card.append(top, modeRow);
+    wrap.appendChild(card);
+  });
+
+  // Boutons d'ajout rapide
+  const addRow = document.createElement('div');
+  addRow.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;';
+  [['+ INTRO', 'Intro', 4, 'Light'], ['+ COUPLET', 'Couplet', 8, 'Full'], ['+ REFRAIN', 'Refrain', 8, 'Full'], ['+ PONT', 'Bridge', 4, 'LPF'], ['+ OUTRO', 'Outro', 4, 'LPF']].forEach(([lbl, n, br, md]) => {
+    const ab = document.createElement('button');
+    ab.type = 'button';
+    ab.textContent = lbl;
+    ab.style.cssText = 'flex:1;min-width:68px;padding:6px 4px;border-radius:3px;border:1px solid #3b181f;background:#120608;color:#fca5a5;font-size:9px;font-weight:700;font-family:monospace;';
+    ab.onclick = () => {
+      st.song.push({ name: n, bars: br, mode: md });
+      renderFullPages();
+    };
+    addRow.appendChild(ab);
+  });
+  wrap.appendChild(addRow);
+
+  root.appendChild(wrap);
+}
+
+(function bindAllStrButtons() {
+  const hook = () => {
+    const btns = Array.from(document.querySelectorAll('.term-top button, .dock button, #strBtn'));
+    btns.forEach((b) => {
+      const txt = (b.textContent || '').trim().toUpperCase();
+      if ((b.id === 'strBtn' || txt === 'STR') && !b.dataset.strPageBound) {
+        b.dataset.strPageBound = '1';
+        b.onclick = (e) => {
+          if (e && e.preventDefault) e.preventDefault();
+          openPage(st.page === 'STR' ? 'MAIN' : 'STR');
+        };
+      }
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook);
+  else hook();
+  setInterval(hook, 700);
+})();
