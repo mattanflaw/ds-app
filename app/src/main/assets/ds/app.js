@@ -411,7 +411,7 @@ function render() {
     if (d.id === 'MEL') {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center;';
-      const insts = Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS');
+      const insts = Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO');
       const curInst = 'PIANO';
       const ib = document.createElement('button');
       ib.type = 'button'; ib.className = 'mini'; ib.textContent = 'INST: ' + curInst;
@@ -830,19 +830,8 @@ function renderFullPages() {
   if (st.page === 'LIB') {
     root.appendChild(chipRow('CAT', Array.of('BEAT', '808', 'MEL', 'WAVE', 'FX'), st.libTab, (t) => { st.libTab = t; }));
     if (st.libTab === 'MEL') {
-      root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
-      root.appendChild(chipRow('INST', Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
-      root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
-        st.melCfg.play = v;
-        st.melChord = v === 'CHORD';
-      }));
-      root.appendChild(chipRow('VOIC', Array.of('R', '1ST', '2ND'), Array.of('R', '1ST', '2ND').at(st.melCfg.inv), (v) => {
-        st.melCfg.inv = Array.of('R', '1ST', '2ND').indexOf(v);
-      }));
-    }
-    if (st.libTab === 'MEL') {
       const hBar = document.createElement('div');
-      hBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 4px;';
+      hBar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 6px;flex-shrink:0;';
       const runHypno = (arch) => {
         const m = generateHypnoticMel(arch);
         if ((typeof playing === 'undefined' || !playing) && typeof previewLibItem === 'function') {
@@ -881,7 +870,7 @@ function renderFullPages() {
       const curMel = (st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
       if (curMel && curMel.deg) {
         const prWrap = document.createElement('div');
-        prWrap.style.cssText = 'margin:2px 0 6px;padding:6px;border:1px solid #2a1216;border-radius:4px;background:#080405;';
+        prWrap.style.cssText = 'margin:2px 0 6px;padding:6px;border:1px solid #2a1216;border-radius:4px;background:#080405;flex-shrink:0;';
         const prHead = document.createElement('div');
         prHead.style.cssText = 'display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;letter-spacing:0.08em;margin-bottom:4px;';
         const phL = document.createElement('span');
@@ -920,6 +909,17 @@ function renderFullPages() {
         prWrap.appendChild(prGrid);
         root.appendChild(prWrap);
       }
+    }
+    if (st.libTab === 'MEL') {
+      root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
+      root.appendChild(chipRow('INST', Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
+        st.melCfg.play = v;
+        st.melChord = v === 'CHORD';
+      }));
+      root.appendChild(chipRow('VOIC', Array.of('R', '1ST', '2ND'), Array.of('R', '1ST', '2ND').at(st.melCfg.inv), (v) => {
+        st.melCfg.inv = Array.of('R', '1ST', '2ND').indexOf(v);
+      }));
     }
     const list = document.createElement('div');
     list.style.cssText = 'display:grid;grid-template-columns:1fr;gap:4px;margin-top:4px;';
