@@ -360,6 +360,64 @@ window.DSEngine = (function () {
       o1.stop(t + 0.95); o2.stop(t + 0.95);
     }
 
+    const fluteBreathBuf = makeBuf(0.45, (t) => (Math.random() * 2 - 1) * Math.min(1, t / 0.025) * Math.exp(-t * 5.2));
+
+    function playFlute(t, freq, dark, vol) {
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      const vib = ctx.createOscillator();
+      const vibG = ctx.createGain();
+      o1.type = 'sine';
+      o2.type = 'triangle';
+      o1.frequency.setValueAtTime(freq, t);
+      o2.frequency.setValueAtTime(freq * 2.0, t);
+      vib.type = 'sine';
+      vib.frequency.setValueAtTime(5.2, t);
+      vibG.gain.setValueAtTime(0, t);
+      vibG.gain.linearRampToValueAtTime(freq * 0.006, t + 0.22);
+      vib.connect(vibG);
+      vibG.connect(o1.frequency);
+      vibG.connect(o2.frequency);
+
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.11, t);
+
+      const br = ctx.createBufferSource();
+      br.buffer = fluteBreathBuf;
+      const brF = ctx.createBiquadFilter();
+      brF.type = 'bandpass';
+      brF.frequency.setValueAtTime(Math.min(2800, freq * 2.5), t);
+      brF.Q.setValueAtTime(2.6, t);
+      const brG = ctx.createGain();
+      brG.gain.setValueAtTime(0.16 * vol, t);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(dark ? 820 : 1950, t);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.13 * vol, t + 0.055);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.92);
+
+      o1.connect(lp);
+      o2.connect(g2).connect(lp);
+      br.connect(brF).connect(brG).connect(lp);
+      lp.connect(g);
+      g.connect(melBus);
+      g.connect(revGain);
+
+      o1.onended = () => {
+        try {
+          o1.disconnect(); o2.disconnect(); vib.disconnect(); vibG.disconnect();
+          g2.disconnect(); br.disconnect(); brF.disconnect(); brG.disconnect();
+          lp.disconnect(); g.disconnect();
+        } catch (_) {}
+      };
+      o1.start(t); o2.start(t); vib.start(t); br.start(t);
+      o1.stop(t + 0.95); o2.stop(t + 0.95); vib.stop(t + 0.95);
+    }
+
     function playMelInst(inst, t, freq, dark, vol) {
       if (inst === 'PLUCK') return playPluck(t, freq, dark, vol);
       if (inst === 'KEYS') return playKeys(t, freq, dark, vol);

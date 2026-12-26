@@ -411,7 +411,7 @@ function render() {
     if (d.id === 'MEL') {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center;';
-      const insts = Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO');
+      const insts = Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO', 'FLUTE');
       const curInst = 'PIANO';
       const ib = document.createElement('button');
       ib.type = 'button'; ib.className = 'mini'; ib.textContent = 'INST: ' + curInst;
@@ -852,7 +852,7 @@ function renderFullPages() {
       mainGen.style.cssText = 'padding:5px 8px;border:1px solid #dc2626;background:#2b0b10;color:#fff;font-size:10px;border-radius:3px;font-weight:700;';
       mainGen.onclick = () => runHypno(null);
       hBar.appendChild(mainGen);
-      Array.of('PENDULE', 'DESCENTE', 'TRANCE', 'CHUTE').forEach((arch) => {
+      Array.of('PENDULE', 'DESCENTE', 'TRANCE', 'CHUTE', 'JP').forEach((arch) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'mini';
@@ -918,7 +918,7 @@ function renderFullPages() {
     }
     if (st.libTab === 'MEL') {
       root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
-      root.appendChild(chipRow('INST', Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('INST', Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO', 'FLUTE'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
       root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
         st.melCfg.play = v;
         st.melChord = v === 'CHORD';
@@ -1174,10 +1174,27 @@ function generateHypnoticMel(arch) {
   const tens = mode === 'Harmonique' ? 6 : 1; // demi-ton glacial vers la tonique
   const deg = Array(16).fill(-1);
   const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  const kinds = Array.of('PENDULE', 'DESCENTE', 'TRANCE', 'CHUTE');
+  const kinds = Array.of('PENDULE', 'DESCENTE', 'TRANCE', 'CHUTE', 'JP');
   const k = arch || pickOne(kinds);
 
-  if (k === 'PENDULE') {
+  if (k === 'JP') {
+    // Style hypnotique japonais (In-Sen / Hirajoshi : 0 <-> 1 + quarte/quinte 3/4 + vides)
+    const jpLines = Array.of(
+      [0, 1, 4, 3, 1, 0],
+      [4, 3, 1, 0, 1, 4],
+      [0, 4, 1, 0, 3, 1],
+      [1, 0, 3, 4, 3, 0]
+    );
+    const jpSlots = pickOne(Array.of(
+      [0, 3, 6, 10, 12, 14],
+      [0, 2, 6, 9, 12, 14],
+      [0, 4, 6, 10, 12, 15],
+      [0, 3, 7, 10, 12, 14]
+    ));
+    const line = pickOne(jpLines);
+    jpSlots.forEach((s, i) => { deg[s] = line[i % line.length]; });
+    if (Math.random() > 0.45) deg[10] = -1; // respiration zen
+  } else if (k === 'PENDULE') {
     const anchor = pickOne(Array.of(0, 4));
     const upper = anchor === 0 ? pickOne(Array.of(tens, 2, 4)) : pickOne(Array.of(5, tens, 0));
     const slots = pickOne(Array.of([0, 3, 6, 8, 11, 14], [0, 2, 6, 8, 10, 14], [0, 4, 6, 8, 12, 14]));
