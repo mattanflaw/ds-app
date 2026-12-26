@@ -847,23 +847,41 @@ window.dsExportAudio = async function (customName) {
           if (audible('808') && (full || light)) {
             const pos = c8.st.indexOf(sIdx);
             if (pos !== -1) {
-              const rootProg = st.key.root < 55 ? [0, 0, 8, 7] : [0, 0, -4, -5];
-              const f = semi(st.key.root, c8.off.at(pos) + rootProg[bNum % 4]);
-              const sl = sIdx === c8.sl ? semi(f, 3) : 0;
+              const rootProg = (c8 && Array.isArray(c8.prog) && c8.prog.length === 4) ? c8.prog : [0, 0, -4, -5];
+              const emoShiftE = rootProg[bNum % 4];
+              const f = semi(st.key.root, c8.off.at(pos) + emoShiftE);
+              const sl = (sIdx === c8.sl && emoShiftE === 0) ? semi(f, 12) : 0;
               oe.bass(t, f, sl, 0.72, fxOn ? cFx.drive : 0.30, st.vol['808']);
               if ((sIdx === 0 || full) && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) oe.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
             }
           }
-          if (audible('BEAT') && (full || light)) {
-            if (sIdx === 8 && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) oe.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
-            const hats = (light || isIntroE) ? PBEAT.at(0).hats : cB.hats;
-            if (hats.includes(sIdx) && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) if (typeof isPreTransitionBar === 'function' && isPreTransitionBar(bNum) && step === 15) {
-            playDryDoubleHatTransition(oe, time, 60 / (st.bpm || 120) / 4);
-          } else if (typeof isPreTransitionBar === 'function' && isPreTransitionBar(bNum) && step === 14) {
-            if (oe && oe.hat) oe.hat(time, 0.58, false);
+          const _isTransExp = (bi === sec.bars - 1 && si < st.song.length - 1);
+          const _isBreakExp = (bNum >= 4 && bNum % 4 === 3);
+          const _preCutExp = (sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name));
+          if (_isTransExp && audible('BEAT') && oe.hat && (sIdx === 14 || sIdx === 15)) {
+            if (sIdx === 14) oe.hat(Math.max(0, t), hVel(st.vol.BEAT * 0.68, 0.05));
+            else {
+              oe.hat(Math.max(0, t), hVel(st.vol.BEAT * 0.86, 0.04));
+              oe.hat(Math.max(0, t + stepDur * 0.5), hVel(Math.min(1.0, st.vol.BEAT * 1.0), 0.03));
+            }
           }
-          oe.hat(Math.max(0, t + hSwing(sIdx) + hJitter(4)), hVel(st.vol.BEAT * (sIdx % 4 === 0 ? 1.0 : (sIdx % 2 === 0 ? 0.78 : 0.56)), 0.14));
-            if (full && cB.rolls.includes(sIdx)) {
+          if (audible('BEAT') && (full || light || (isIntroE && st.introHats !== false))) {
+            if (sIdx === 8 && !isIntroE && !_preCutExp) oe.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
+            if (!isIntroE && !_preCutExp && bNum >= 7 && bNum % 8 === 7 && sIdx === 15) {
+              oe.clap(Math.max(0, t), hVel(st.vol.BEAT * 0.34, 0.06));
+            }
+            const hats = (light || isIntroE) ? PBEAT.at(0).hats : cB.hats;
+            if (_isBreakExp && (sIdx === 4 || sIdx === 12)) {
+              /* respiration anti-routine */
+            } else if (_isBreakExp && sIdx === 10 && !_preCutExp) {
+              const _subE = stepDur / 3;
+              oe.hat(Math.max(0, t), hVel(st.vol.BEAT * 0.82, 0.08));
+              oe.hat(Math.max(0, t + _subE), hVel(st.vol.BEAT * 0.64, 0.08));
+              oe.hat(Math.max(0, t + _subE * 2), hVel(st.vol.BEAT * 0.90, 0.06));
+            } else if (hats.includes(sIdx) && !_preCutExp && !(_isTransExp && sIdx >= 14)) {
+              oe.hat(Math.max(0, t + hSwing(sIdx) + hJitter(4)), hVel(st.vol.BEAT * (sIdx % 4 === 0 ? 1.0 : (sIdx % 2 === 0 ? 0.78 : 0.56)), 0.14));
+            }
+            if (full && cB.rolls.includes(sIdx) && !_preCutExp) {
               const sub = stepDur / 3;
               oe.hat(Math.max(0, t + sub + hSwing(sIdx) + hJitter(2)), hVel(st.vol.BEAT * 0.70, 0.12));
               oe.hat(Math.max(0, t + sub * 2 + hSwing(sIdx) + hJitter(2)), hVel(st.vol.BEAT * 0.48, 0.14));
@@ -877,7 +895,7 @@ window.dsExportAudio = async function (customName) {
               const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
               const mVelE = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
               const pv = (freq, g, strum = 0) => {
-                const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
+                const tm = Math.max(0, t + hJitter(8) + strum * hAmt());
                 const vg = hVel(st.vol.MEL * g * mVelE, 0.14);
                 if (oe.melInst) oe.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', tm, freq, dark, vg); else oe.bell(tm, freq, dark, vg);
               };
