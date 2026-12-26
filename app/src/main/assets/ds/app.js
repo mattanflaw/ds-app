@@ -321,7 +321,8 @@ function genAll() {
 
   // 8. Rafraîchit l'écran + affiche brièvement la nouvelle config
   if (typeof render === 'function') render();
-  if (typeof renderFullPages === 'function' && st.page && st.page !== 'HOME') renderFullPages();
+  if (typeof updateMixLiveBar === 'function') updateMixLiveBar();
+  if (typeof renderFullPages === 'function' && st.page && st.page !== 'MAIN') renderFullPages();
   try {
     const tag = `${st.key && st.key.name ? st.key.name : ''} · ${st.bpm} BPM · ${st.melCfg.inst}`;
     let toast = document.getElementById('dsGenToast');
@@ -466,6 +467,7 @@ function pump() {
   }
 }
 function render() {
+  setTimeout(() => { if (typeof updateMixLiveBar === 'function') updateMixLiveBar(); }, 0);
   ensureExtraState();
   document.getElementById('bpmBtn').textContent = st.bpm + ' BPM';
   const kBtn = document.getElementById('keyBtn');
@@ -1593,3 +1595,55 @@ function playDryDoubleHatTransition(engRef, t, s16) {
   engRef.hat(t, 0.72, false);
   engRef.hat(t + s16 * 0.5, 0.96, false);
 }
+
+
+function updateMixLiveBar() {
+  try {
+    if (st.page && st.page !== 'MAIN') {
+      const old = document.getElementById('dsMixLiveBar');
+      if (old) old.style.display = 'none';
+      return;
+    }
+    let barEl = document.getElementById('dsMixLiveBar');
+    if (!barEl) {
+      barEl = document.createElement('div');
+      barEl.id = 'dsMixLiveBar';
+      barEl.style.cssText = 'margin:6px 8px 4px;padding:6px 8px;border:1px solid #3b181f;border-radius:4px;background:#090506;font-family:monospace;font-size:9px;color:#e2e8f0;letter-spacing:0.04em;line-height:1.45;';
+      const host = document.querySelector('#mixList, #tracks, main, .wrap') || document.body;
+      if (host === document.body) {
+        const top = document.querySelector('.term-top');
+        if (top && top.parentNode) top.parentNode.insertBefore(barEl, top.nextSibling);
+        else document.body.insertBefore(barEl, document.body.firstChild);
+      } else {
+        host.insertBefore(barEl, host.firstChild);
+      }
+    }
+    barEl.style.display = 'block';
+    const nameOf = (k) => {
+      const arr = st.banks && st.banks[k];
+      return (arr && arr[0] && arr[0].name) ? arr[0].name : '—';
+    };
+    const keyName = (st.key && st.key.name) ? st.key.name : '—';
+    const bpmVal = st.bpm || 120;
+    const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
+    const playM = (st.melCfg && st.melCfg.play) || 'SEUL';
+    barEl.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">' +
+        '<span style="color:#dc2626;font-weight:700;">' + keyName + ' · ' + bpmVal + ' BPM</span>' +
+        '<span style="color:#fca5a5;font-weight:700;">' + inst + ' · ' + playM + '</span>' +
+      '</div>' +
+      '<div style="color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+        'MEL: <span style="color:#fff;">' + nameOf('MEL') + '</span> · ' +
+        '808: <span style="color:#fff;">' + nameOf('808') + '</span> · ' +
+        'BEAT: <span style="color:#fff;">' + nameOf('BEAT') + '</span>' +
+      '</div>' +
+      '<div style="color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+        'WAVE: <span style="color:#fff;">' + nameOf('WAVE') + '</span> · ' +
+        'FX: <span style="color:#fff;">' + nameOf('FX') + '</span>' +
+      '</div>';
+  } catch (e) {
+    console.warn('updateMixLiveBar:', e);
+  }
+}
+
+setTimeout(() => { if (typeof updateMixLiveBar === 'function') updateMixLiveBar(); }, 180);
