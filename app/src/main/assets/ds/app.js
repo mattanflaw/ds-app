@@ -1,4 +1,12 @@
 
+window._dsLocks = window._dsLocks || { KEY: false, MEL: false, '808': false, BEAT: false, WAVE: false, FX: false };
+function toggleDsLock(k) {
+  if (!window._dsLocks) window._dsLocks = {};
+  window._dsLocks[k] = !window._dsLocks[k];
+  if (typeof renderNowPlayingHome === 'function') renderNowPlayingHome();
+}
+
+
 function flushOldNotesAndReset() {
   // 1. Coupe proprement toute 808 encore en train de résonner
   if (window._active808Gain && window._active808Src) {
@@ -268,118 +276,135 @@ function rndHarmonyKey() {
 }
 
 function genAll() {
-  window._last808Sig = (st.banks && st.banks['808'] && st.banks['808'][0] && Array.isArray(st.banks['808'][0].st)) ? st.banks['808'].map((x) => (x.st || []).join('-')).join('|') : '';
-  flushOldNotesAndReset();
+  const L = window._dsLocks || {};
+  const keepMel = !!L.MEL && st.banks && st.banks.MEL && st.banks.MEL[0];
+  const keep808 = !!L['808'] && st.banks && st.banks['808'] && st.banks['808'].length;
+  const keepBeat = !!L.BEAT && st.banks && st.banks.BEAT && st.banks.BEAT[0];
+  const keepWave = !!L.WAVE && st.banks && st.banks.WAVE && st.banks.WAVE[0];
+  const keepFx = !!L.FX && st.banks && st.banks.FX && st.banks.FX[0];
+  const keepKey = !!L.KEY && st.key;
+
+  const savedKey = keepKey ? st.key : null;
+  const savedBpm = keepKey ? st.bpm : null;
+  const savedMelCfg = keepMel && st.melCfg ? JSON.parse(JSON.stringify(st.melCfg)) : null;
+  const savedMel = keepMel ? st.banks.MEL : null;
+  const saved808 = keep808 ? st.banks['808'] : null;
+  const savedBeat = keepBeat ? st.banks.BEAT : null;
+  const savedWave = keepWave ? st.banks.WAVE : null;
+  const savedFx = keepFx ? st.banks.FX : null;
+  const savedFxCfg = keepFx && st.fxCfg ? JSON.parse(JSON.stringify(st.fxCfg)) : null;
+
+  window._last808Sig = (st.banks && st.banks['808'] && st.banks['808'][0] && Array.isArray(st.banks['808'][0].st))
+    ? st.banks['808'].map((x) => (x.st || []).join('-')).join('|')
+    : '';
+  if (typeof flushOldNotesAndReset === 'function') flushOldNotesAndReset();
+
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const prevMelSig = (st.banks && st.banks.MEL && st.banks.MEL[0] && Array.isArray(st.banks.MEL[0].deg))
     ? st.banks.MEL[0].deg.join(',')
     : '';
 
-  // 1. KEY (depuis la bibliothèque KEYS) + BPM (inclut 120 BPM)
-  if (typeof KEYS !== 'undefined' && Array.isArray(KEYS) && KEYS.length) {
-    const otherKeys = KEYS.length > 1 ? KEYS.filter((k) => !st.key || k.name !== st.key.name) : KEYS;
-    st.key = pick(otherKeys.length ? otherKeys : KEYS);
-  }
-  const bpms = [120, 126, 130, 136, 140, 149];
-  const otherBpms = bpms.filter((b) => b !== st.bpm);
-  st.bpm = pick(otherBpms.length ? otherBpms : bpms);
-
-  // 2. MEL : instrument solo + mode de jeu + motif hypnotique garanti différent
-  if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
-  const soloInsts = ['PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO', 'FLUTE'];
-  const otherInsts = soloInsts.filter((x) => x !== st.melCfg.inst);
-  st.melCfg.inst = pick(otherInsts.length ? otherInsts : soloInsts);
-  st.melInst = st.melCfg.inst;
-  st.melCfg.play = pick(['SEUL', 'ARP', 'HOLD', 'CHORD']);
-  st.melChord = st.melCfg.play === 'CHORD';
-  st.melCfg.inv = pick([0, 1, 2]);
-  st.melCfg.style = pick(['NOIR', 'DRILL', 'TRAP', 'CLOUD']);
-
-  if (typeof generateHypnoticMel === 'function') {
-    let m = null;
-    for (let tries = 0; tries < 6; tries++) {
-      m = generateHypnoticMel(null);
-      if (!m || !Array.isArray(m.deg) || m.deg.join(',') !== prevMelSig) break;
+  // 1. KEY + BPM (si non verrouillés)
+  if (!keepKey) {
+    if (typeof KEYS !== 'undefined' && Array.isArray(KEYS) && KEYS.length) {
+      const otherKeys = KEYS.length > 1 ? KEYS.filter((k) => !st.key || k.name !== st.key.name) : KEYS;
+      st.key = pick(otherKeys.length ? otherKeys : KEYS);
     }
-    if (m) st.banks.MEL = Array.of(m);
-  } else if (typeof PMEL !== 'undefined' && PMEL.length) {
-    st.banks.MEL = Array.of(pick(PMEL));
+    const bpms = [120, 126, 130, 136, 140, 149];
+    const otherBpms = bpms.filter((b) => b !== st.bpm);
+    st.bpm = pick(otherBpms.length ? otherBpms : bpms);
+  } else {
+    st.key = savedKey;
+    st.bpm = savedBpm;
   }
 
-  // 3. BEAT (depuis generateHypnoBeat ou PBEAT) + synchro PBEAT[0] pour les hats d'intro
-  if (typeof generateHypnoBeat === 'function') {
-    const b = generateHypnoBeat(null);
-    if (b) {
-      st.banks.BEAT = Array.of(b);
-      if (typeof PBEAT !== 'undefined' && PBEAT.length) PBEAT[0] = b;
+  // 2. MEL (si non verrouillée)
+  if (!keepMel) {
+    if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
+    const soloInsts = ['PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO', 'FLUTE'];
+    const otherInsts = soloInsts.filter((x) => x !== st.melCfg.inst);
+    st.melCfg.inst = pick(otherInsts.length ? otherInsts : soloInsts);
+    st.melInst = st.melCfg.inst;
+    st.melCfg.play = pick(['SEUL', 'ARP', 'HOLD', 'CHORD']);
+    st.melChord = st.melCfg.play === 'CHORD';
+    st.melCfg.inv = pick([0, 1, 2]);
+    st.melCfg.style = pick(['NOIR', 'DRILL', 'TRAP', 'CLOUD']);
+    if (typeof generateHypnoticMel === 'function') {
+      let m = null;
+      for (let tries = 0; tries < 6; tries++) {
+        m = generateHypnoticMel(null);
+        if (!m || !Array.isArray(m.deg) || m.deg.join(',') !== prevMelSig) break;
+      }
+      if (m) st.banks.MEL = Array.of(m);
     }
-  } else if (typeof PBEAT !== 'undefined' && PBEAT.length) {
-    const b = pick(PBEAT);
-    st.banks.BEAT = Array.of(b);
-    PBEAT[0] = b;
+  } else {
+    st.banks.MEL = savedMel;
+    if (savedMelCfg) { st.melCfg = savedMelCfg; st.melInst = savedMelCfg.inst; st.melChord = savedMelCfg.play === 'CHORD'; }
   }
 
-  // 4. WAVE (depuis generateHypnoWave ou PWAVE)
-  if (typeof generateHypnoWave === 'function') {
-    const w = generateHypnoWave(null);
-    if (w) st.banks.WAVE = Array.of(w);
-  } else if (typeof PWAVE !== 'undefined' && PWAVE.length) {
-    st.banks.WAVE = Array.of(pick(PWAVE));
-  }
-
-  // 5. FX (depuis PFX ; clap/hat/808 restent 100% dry dans engine.js)
-  if (typeof PFX !== 'undefined' && Array.isArray(PFX) && PFX.length) {
-    const fx = pick(PFX);
-    st.banks.FX = Array.of(fx);
-    if (st.fxCfg && fx) {
-      if (typeof fx.rev === 'number') st.fxCfg.rev = fx.rev;
-      if (typeof fx.drive === 'number') st.fxCfg.drive = fx.drive;
+  // 3. BEAT (si non verrouillé)
+  if (!keepBeat) {
+    if (typeof generateHypnoBeat === 'function') {
+      const b = generateHypnoBeat(null);
+      if (b) st.banks.BEAT = Array.of(b);
+    } else if (typeof PBEAT !== 'undefined' && PBEAT.length) {
+      st.banks.BEAT = Array.of(pick(PBEAT));
     }
+  } else {
+    st.banks.BEAT = savedBeat;
   }
 
-  // 6. 808 (depuis generateHypno808 ou P808) + MATCHING auto sur MEL & KEY
-  if (typeof generateHypno808 === 'function') {
-    const b8 = generateHypno808(null);
-    if (b8) st.banks['808'] = Array.of(b8);
-  } else if (typeof P808 !== 'undefined' && P808.length) {
-    st.banks['808'] = Array.of(pick(P808));
-  }
-  if (typeof match808WithAll === 'function') {
-    match808WithAll();
-  }
-
-  // 7. Reset lecture au début si en pause pour entendre tout de suite la nouvelle prod
-  if (typeof playing !== 'undefined' && !playing) {
-    if (typeof step !== 'undefined') step = 0;
-    if (typeof bar !== 'undefined') bar = 0;
-    if (typeof secIdx !== 'undefined') secIdx = 0;
+  // 4. WAVE (si non verrouillé)
+  if (!keepWave) {
+    if (typeof generateHypnoWave === 'function') {
+      const w = generateHypnoWave(null);
+      if (w) st.banks.WAVE = Array.of(w);
+    } else if (typeof PWAVE !== 'undefined' && PWAVE.length) {
+      st.banks.WAVE = Array.of(pick(PWAVE));
+    }
+  } else {
+    st.banks.WAVE = savedWave;
   }
 
-  // 8. Rafraîchit l'écran + affiche brièvement la nouvelle config
-    if (st.banks) {
+  // 5. FX (si non verrouillé)
+  if (!keepFx) {
+    if (typeof PFX !== 'undefined' && Array.isArray(PFX) && PFX.length) {
+      const fx = pick(PFX);
+      st.banks.FX = Array.of(fx);
+      if (st.fxCfg && fx) {
+        if (typeof fx.rev === 'number') st.fxCfg.rev = fx.rev;
+        if (typeof fx.drive === 'number') st.fxCfg.drive = fx.drive;
+      }
+    }
+  } else {
+    st.banks.FX = savedFx;
+    if (savedFxCfg) st.fxCfg = savedFxCfg;
+  }
+
+  // 6. 808 (si non verrouillée) : timbre + structure 4 mesures harmonisée à MEL
+  if (!keep808) {
+    window._ds808Kind = pick(['LONG', 'DIST', 'LONG', 'SUB', 'PUNCH']);
+    if (typeof match808WithAll === 'function') match808WithAll();
+  } else {
+    st.banks['808'] = saved808;
+  }
+
+  // 7. Synchro des têtes P*[0]
+  if (st.banks) {
     if (st.banks.MEL && st.banks.MEL[0] && typeof PMEL !== 'undefined' && PMEL.length) PMEL[0] = st.banks.MEL[0];
     if (st.banks['808'] && st.banks['808'][0] && typeof P808 !== 'undefined' && P808.length) P808[0] = st.banks['808'][0];
     if (st.banks.BEAT && st.banks.BEAT[0] && typeof PBEAT !== 'undefined' && PBEAT.length) PBEAT[0] = st.banks.BEAT[0];
     if (st.banks.WAVE && st.banks.WAVE[0] && typeof PWAVE !== 'undefined' && PWAVE.length) PWAVE[0] = st.banks.WAVE[0];
     if (st.banks.FX && st.banks.FX[0] && typeof PFX !== 'undefined' && PFX.length) PFX[0] = st.banks.FX[0];
   }
+
   if (typeof render === 'function') render();
-  if (typeof updateMixLiveBar === 'function') updateMixLiveBar();
   if (typeof renderFullPages === 'function' && st.page && st.page !== 'MAIN') renderFullPages();
-  try {
-    const tag = `${st.key && st.key.name ? st.key.name : ''} · ${st.bpm} BPM · ${st.melCfg.inst}`;
-    let toast = document.getElementById('dsGenToast');
-    if (!toast) {
-      toast = document.createElement('div');
-      toast.id = 'dsGenToast';
-      toast.style.cssText = 'position:fixed;left:50%;bottom:66px;transform:translateX(-50%);z-index:10050;padding:5px 10px;border-radius:4px;background:#1a070a;border:1px solid #dc2626;color:#fca5a5;font-size:10px;font-weight:700;letter-spacing:0.06em;white-space:nowrap;pointer-events:none;transition:opacity 0.25s;';
-      document.body.appendChild(toast);
-    }
-    toast.textContent = '⚡ ' + tag;
-    toast.style.opacity = '1';
-    clearTimeout(window._dsGenToastTimer);
-    window._dsGenToastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 2200);
-  } catch (_) {}
+  if (typeof showDsToast === 'function') {
+    const lockedCount = Object.values(L).filter(Boolean).length;
+    const tag = (st.key && st.key.name ? st.key.name : '') + ' · ' + st.bpm + ' BPM · ' + st.melCfg.inst + (lockedCount ? ' · 🔒' + lockedCount : '');
+    showDsToast('⚡ ' + tag);
+  }
 }
 
 window._genAllBusy = false;
@@ -473,7 +498,7 @@ function schedule(sIdx, t, bNum) {
     }
   }
   ensureExtraState();
-  if (!isIntro && sIdx === 0 && audible('WAVE') && eng && eng.pad) eng.pad(t, st.key.root * 2, (60 / st.bpm) * 3.9, st.vol.WAVE, bNum);
+  if (!isIntro && sIdx === 0 && audible('WAVE') && eng && eng.pad) eng.pad(t, st.key.root * 2 * Math.pow(2, (typeof get808EmoShift === 'function' ? get808EmoShift(cur8, bNum) : 0) / 12), (60 / st.bpm) * 3.9, st.vol.WAVE, bNum);
   if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) eng.fxHit(t, st.vol.FX);
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
     const d = curM.deg.at(half ? sIdx / 2 : sIdx);
@@ -882,7 +907,7 @@ window.dsExportAudio = async function (customName) {
             oe.door(t, 0.95);
           }
           if (!isIntroE && sIdx === 0 && audible('WAVE') && oe.pad) {
-            oe.pad(t, st.key.root * 2, stepDur * 15.6, st.vol.WAVE, bNum);
+            oe.pad(t, st.key.root * 2 * Math.pow(2, (typeof get808EmoShift === 'function' ? get808EmoShift(c8, bNum) : 0) / 12), stepDur * 15.6, st.vol.WAVE, bNum);
           }
           if (fxOn && oe.fxHit && sIdx === 12 && bNum % 4 === 3) oe.fxHit(t, st.vol.FX);
 
@@ -1840,18 +1865,24 @@ function renderNowPlayingHome() {
   const fxItem = getItem('FX');
 
   const isAud = (k) => (typeof audible === 'function' ? audible(k) : true);
-  const rowHtml = (code, title, badge, active) =>
-    '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 9px;' +
-      'border:1px solid ' + (active ? '#3b181f' : '#180c0f') + ';border-radius:4px;' +
-      'background:' + (active ? '#0d0608' : '#070405') + ';opacity:' + (active ? '1' : '0.45') + ';">' +
-      '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+  const LKS = window._dsLocks || {};
+  const rowHtml = (code, title, badge, active) => {
+    const lk = !!LKS[code];
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;' +
+      'border:1px solid ' + (lk ? '#dc2626' : (active ? '#3b181f' : '#180c0f')) + ';border-radius:4px;' +
+      'background:' + (lk ? '#1a070a' : (active ? '#0d0608' : '#070405')) + ';opacity:' + (active ? '1' : '0.5') + ';">' +
+      '<div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">' +
         '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;' +
           'background:' + (active ? '#dc2626' : '#334155') + ';box-shadow:' + (active ? '0 0 6px #dc2626' : 'none') + ';"></span>' +
-        '<span style="color:#dc2626;font-weight:700;font-size:10px;width:36px;flex-shrink:0;">' + code + '</span>' +
+        '<span style="color:#dc2626;font-weight:700;font-size:10px;width:34px;flex-shrink:0;">' + code + '</span>' +
         '<span style="color:#fff;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + title + '</span>' +
       '</div>' +
-      '<span style="color:#fca5a5;font-size:8px;letter-spacing:0.06em;margin-left:6px;flex-shrink:0;">' + badge + '</span>' +
+      '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:4px;">' +
+        '<span style="color:#fca5a5;font-size:8px;letter-spacing:0.05em;">' + badge + '</span>' +
+        '<button type="button" data-lock="' + code + '" style="padding:2px 5px;border-radius:3px;font-size:9px;border:1px solid ' + (lk ? '#dc2626' : '#2a1216') + ';background:' + (lk ? '#7f1d1d' : '#090506') + ';color:' + (lk ? '#fff' : '#64748b') + ';">' + (lk ? '🔒' : '🔓') + '</button>' +
+      '</div>' +
     '</div>';
+  };
 
   // Mini visualiseur 16 pas de la mélodie active
   const curStep = (typeof step !== 'undefined' ? step : -1);
@@ -1931,6 +1962,9 @@ function renderNowPlayingHome() {
     if (typeof match808WithAll === 'function') match808WithAll();
     renderNowPlayingHome();
   };
+  home.querySelectorAll('[data-lock]').forEach((el) => {
+    el.onclick = () => { if (typeof toggleDsLock === 'function') toggleDsLock(el.dataset.lock); };
+  });
   const mixB = document.getElementById('dsOpenMixerBtn');
   if (mixB) mixB.onclick = () => openPage('MIXER');
   const libB = document.getElementById('dsOpenLibBtn');
