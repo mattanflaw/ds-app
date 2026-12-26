@@ -316,7 +316,7 @@ function schedule(sIdx, t, bNum) {
       } else if (playMode === 'ARP') {
         const arpPick = (sIdx % 3 === 1) ? d3 : (sIdx % 3 === 2 ? d5 : d % sc.length);
         pv(semi(st.key.root * mul * 2, sc.at(arpPick)), 0.55);
-      } else if (playMode === 'HOLD' && eng && eng.pad) {
+      } else if (playMode === 'HOLD' && (sIdx === 0 || sIdx === 8) && eng && eng.pad) {
         eng.pad(t, f * 0.5, (60 / st.bpm) * 2.0, st.vol.MEL * 0.65, bNum);
       }
     }
@@ -325,13 +325,13 @@ function schedule(sIdx, t, bNum) {
   const delay = Math.max(0, (t - ctx.currentTime) * 1000);
   const tag = sec.name.toUpperCase();
   setTimeout(() => {
-    Array.from(ledsEl.children).forEach((el, i) => el.classList.toggle('on', i === sIdx));
+    const lc = ledsEl.children; for (let li = 0; li < lc.length; li++) lc[li].classList.toggle('on', li === sIdx);
     document.getElementById('secTag').textContent = tag;
   }, delay);
 }
 
 function pump() {
-  while (nextT < ctx.currentTime + 0.24) {
+  while (nextT < ctx.currentTime + 0.45) {
     schedule(step, nextT, totalBars);
     nextT += 60 / st.bpm / 4;
     step = (step + 1) % 16;
@@ -696,9 +696,9 @@ document.getElementById('play').onclick = (e) => {
   e.target.textContent = playing ? 'STOP' : 'PLAY';
   e.target.classList.toggle('on', playing);
   if (playing) {
-    secIdx = 0; bar = 0; totalBars = 0; step = 0; nextT = ctx.currentTime + 0.10;
+    secIdx = 0; bar = 0; totalBars = 0; step = 0; nextT = ctx.currentTime + 0.18;
     pump();
-    timer = setInterval(pump, 25);
+    timer = setInterval(pump, 60);
   } else {
     clearInterval(timer);
     Array.from(ledsEl.children).forEach((el) => el.classList.remove('on'));

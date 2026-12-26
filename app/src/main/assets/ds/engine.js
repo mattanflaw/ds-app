@@ -59,7 +59,11 @@ window.DSEngine = (function () {
     dlyHp.type = 'highpass';
     dlyHp.frequency.value = 280;
     dlyLp.connect(dlyHp).connect(comp);
-    master.connect(masterHp).connect(comp).connect(lim).connect(ctx.destination);
+    comp.threshold.value = -8;
+    comp.ratio.value = 8;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.14;
+    master.connect(masterHp).connect(comp).connect(ctx.destination);
 
     function makeBuf(sec, fn) {
       const len = Math.floor(sr * sec);
@@ -124,7 +128,7 @@ window.DSEngine = (function () {
         const env = Math.min(1, sec / 0.0022) * Math.exp(-sec * (1.35 / dur));
         return Math.tanh(1.18 * (sub * 0.78 + grit * 0.46)) * env;
       });
-      if (cache808.size > 32) cache808.clear();
+      if (cache808.size > 96) cache808.clear();
       cache808.set(key, b);
       return b;
     }
@@ -173,7 +177,12 @@ window.DSEngine = (function () {
         } catch (e) {}
       }
       const s = ctx.createBufferSource();
-      s.buffer = get808Buf(freq, slideFreq, dur, drive);
+      if (!slideFreq) {
+        s.buffer = get808Buf(55.0, 0, dur, Math.round(drive * 5) / 5);
+        s.playbackRate.setValueAtTime(Math.max(0.5, Math.min(2.5, freq / 55.0)), t);
+      } else {
+        s.buffer = get808Buf(Math.round(freq), Math.round(slideFreq), dur, Math.round(drive * 5) / 5);
+      }
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.68 * vol, t);
       s.connect(g).connect(bassBus);
