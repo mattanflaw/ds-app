@@ -268,6 +268,7 @@ function rndHarmonyKey() {
 }
 
 function genAll() {
+  window._last808Sig = (st.banks && st.banks['808'] && st.banks['808'][0] && Array.isArray(st.banks['808'][0].st)) ? st.banks['808'].map((x) => (x.st || []).join('-')).join('|') : '';
   flushOldNotesAndReset();
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const prevMelSig = (st.banks && st.banks.MEL && st.banks.MEL[0] && Array.isArray(st.banks.MEL[0].deg))
@@ -1601,12 +1602,7 @@ function match808WithAll() {
     const rawDeg = (bMel && Array.isArray(bMel.deg)) ? bMel.deg : [];
     const melDeg = rawDeg.filter((d) => typeof d === 'number' && d >= 0);
 
-    // Mémorise la signature précédente pour ne jamais répéter la même 808
-    const prevSig = (st.banks && st.banks['808'] && st.banks['808'][0] && Array.isArray(st.banks['808'][0].st))
-      ? st.banks['808'][0].st.join('-')
-      : '';
-
-    // 1. Progression 4 mesures harmonisée aux degrés dominants de la mélodie (strictement grave)
+    // 1. Progression harmonique 4 mesures strictement grave (36-70 Hz)
     const freqDeg = {};
     melDeg.forEach((d) => {
       const n = d % sc.length;
@@ -1627,58 +1623,61 @@ function match808WithAll() {
     const deg4 = bar4Cand.length ? bar4Cand[0] : 4;
     const prog = [0, 0, toBassSemi(deg3), toBassSemi(deg4)];
 
-    // 2. Extraction dynamique des poches rythmiques directement depuis la mélodie (évite le clap sur le pas 8)
+    // 2. Construit un motif 1-mesure extrait de la mélodie (clap sur pas 8 évité)
     const melHits = [];
     for (let i = 1; i < 16; i++) {
-      if (i === 8) continue; // respire avec le clap
+      if (i === 8) continue;
       if (typeof rawDeg[i] === 'number' && rawDeg[i] >= 0) melHits.push(i);
     }
-    const musicalPool = [3, 6, 10, 12, 13, 14, 15, 2, 5];
-
-    let chosenSteps = [0, 6, 10];
-    for (let tries = 0; tries < 8; tries++) {
-      const targetCount = pick([3, 4, 4, 5]); // varie entre sobre (3) et rebondie (5)
+    const buildBar = (targetCount, extraStep, forbid) => {
       const set = new Set([0]);
-      // Priorité aux vrais pas où la mélodie frappe
-      const shuffledMel = melHits.slice().sort(() => Math.random() - 0.5);
-      for (const s of shuffledMel) {
+      if (extraStep !== null && extraStep !== 8) set.add(extraStep);
+      const pool = melHits.slice().sort(() => Math.random() - 0.5)
+        .concat([3, 6, 10, 12, 13, 14, 15, 2, 5].sort(() => Math.random() - 0.5));
+      for (const s of pool) {
         if (set.size >= targetCount) break;
-        // Évite deux 808 collées à 1 pas d'écart sauf en fin de mesure
+        if (forbid && forbid.includes(s)) continue;
         const tooClose = Array.from(set).some((ex) => Math.abs(ex - s) < 2 && s < 14);
         if (!tooClose) set.add(s);
       }
-      // Complète avec des poches Memphis naturelles si la mélodie est très épurée
-      const shuffledPool = musicalPool.slice().sort(() => Math.random() - 0.5);
-      for (const s of shuffledPool) {
-        if (set.size >= targetCount) break;
-        const tooClose = Array.from(set).some((ex) => Math.abs(ex - s) < 2 && s < 14);
-        if (!tooClose) set.add(s);
-      }
-      chosenSteps = Array.from(set).sort((a, b) => a - b);
-      if (chosenSteps.join('-') !== prevSig) break;
-    }
+      return Array.from(set).sort((a, b) => a - b);
+    };
 
-    // 3. Rebond octave (+12) discret en fin de mesure + slide propre en gamme
-    const last = chosenSteps[chosenSteps.length - 1];
-    const allowOct = chosenSteps.length >= 4 && last >= 13 && Math.random() > 0.55;
-    const off = chosenSteps.map((s, idx) => (allowOct && idx === chosenSteps.length - 1 ? 12 : 0));
-    const sl = (!allowOct && last >= 11 && Math.random() > 0.5) ? last : -1;
+    const prevFullSig = window._last808Sig || '';
+    let barsSteps = [];
+    for (let tries = 0; tries < 8; tries++) {
+      const b1 = buildBar(pick([3, 4]), pick([6, 10]), null);
+      const b2 = buildBar(pick([2, 3]), pick([10, 14, null]), b1.filter((x) => x !== 0 && x !== 10).slice(0, 1));
+      const b3 = buildBar(pick([3, 4]), pick([6, 10, 12]), null);
+      const b4 = buildBar(pick([3, 4, 5]), pick([14, 15]), null);
+      barsSteps = [b1, b2, b3, b4];
+      const sig = barsSteps.map((x) => x.join('-')).join('|');
+      if (sig !== prevFullSig) break;
+    }
 
     const kind = window._ds808Kind || 'LONG';
-    const b808 = {
-      name: kind + ' · ' + chosenSteps.join('-'),
-      st: chosenSteps,
-      off: off,
-      sl: sl,
-      pedal: false,
-      prog: prog,
-      matched: true
-    };
+    const bank4 = barsSteps.map((stepsArr, barIdx) => {
+      const last = stepsArr[stepsArr.length - 1];
+      const allowOct = barIdx === 3 && last >= 13 && Math.random() > 0.45;
+      const off = stepsArr.map((s, i) => (allowOct && i === stepsArr.length - 1 ? 12 : 0));
+      const sl = (!allowOct && (barIdx === 1 || barIdx === 3) && last >= 11 && Math.random() > 0.45) ? last : -1;
+      return {
+        name: kind + ' · M' + (barIdx + 1) + ' (' + stepsArr.join('-') + ')',
+        st: stepsArr,
+        off: off,
+        sl: sl,
+        pedal: false,
+        prog: prog,
+        matched: true
+      };
+    });
+
     if (!st.banks) st.banks = {};
-    st.banks['808'] = Array.of(b808);
+    st.banks['808'] = bank4; // Vraie banque de 4 mesures évolutives
     if (typeof P808 !== 'undefined' && Array.isArray(P808) && P808.length) {
-      P808[0] = b808;
+      P808[0] = bank4[0];
     }
+    window._last808Sig = barsSteps.map((x) => x.join('-')).join('|');
   } catch (e) {
     console.warn('match808WithAll err:', e);
   }
@@ -1887,7 +1886,7 @@ function renderNowPlayingHome() {
     '</div>' +
     '<div style="display:flex;flex-direction:column;gap:5px;">' +
       rowHtml('MEL', mItem ? (mItem.name || 'MEL') : '—', inst, isAud('MEL')) +
-      rowHtml('808', b8Item ? (b8Item.name || '808') : '—', (b8Item && b8Item.matched ? 'MATCHÉ' : 'DRY'), isAud('808') && !isIntro) +
+      rowHtml('808', (st.banks && st.banks['808'] && st.banks['808'].length >= 4) ? ('4M: ' + st.banks['808'][0].st.join('-') + ' / ' + st.banks['808'][3].st.join('-')) : (b8Item ? (b8Item.name || '808') : '—'), (b8Item && b8Item.matched ? 'MATCHÉ' : 'DRY'), isAud('808') && !isIntro) +
       rowHtml('BEAT', beatItem ? (beatItem.name || 'BEAT') : '—', isIntro ? (st.introHats !== false ? 'HATS SEULS' : 'OFF INTRO') : 'DRY', isAud('BEAT') && (!isIntro || st.introHats !== false)) +
       rowHtml('WAVE', wItem ? (wItem.name || 'WAVE') : '—', isIntro ? 'OFF INTRO' : 'PAD', isAud('WAVE') && !isIntro) +
       rowHtml('FX', fxItem ? (fxItem.name || 'FX') : '—', 'ÉCHO MEL/WAVE', isAud('FX')) +
