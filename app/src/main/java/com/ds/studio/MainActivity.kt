@@ -45,7 +45,9 @@ class MainActivity : Activity() {
         } else {
           val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
           dl.mkdirs()
-          File(dl, fileName).writeBytes(bytes)
+          val outF = File(dl, fileName)
+          outF.writeBytes(bytes)
+          android.media.MediaScannerConnection.scanFile(this@MainActivity, arrayOf(outF.absolutePath), arrayOf(mime), null)
         }
         runOnUiThread {
           Toast.makeText(this@MainActivity, "Exporte: Download/$fileName", Toast.LENGTH_LONG).show()

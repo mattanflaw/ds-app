@@ -428,7 +428,7 @@ window.DSEngine = (function () {
       KEYS: { base: 261.63, files: Array.of('keys.mp3', 'keys.ogg', 'keys.wav') },
       STRINGS: { base: 261.63, files: Array.of('strings.mp3', 'strings.ogg', 'strings.wav') }
     };
-    const sampleBufs = {};
+    const sampleBufs = (window._dsLoadedSampleBufs = window._dsLoadedSampleBufs || {});
     let samplesLoaded = false;
 
     function b64ToBuf(b64) {

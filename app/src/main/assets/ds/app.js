@@ -874,6 +874,10 @@ render();
 
 window.dsExportAudio = async function (customName) {
     ensureExtraState();
+    // Empêche tout mélange entre ancienne et nouvelle mélodie pendant l'export
+    if (st.banks && Array.isArray(st.banks.MEL) && st.banks.MEL.length > 1) {
+      st.banks.MEL = [st.banks.MEL[0]];
+    }
     const sr = 44100, stepDur = 60 / st.bpm / 4;
     const totalBarsExp = st.song.reduce((sum, sec) => sum + (sec.bars || 0), 0) || 8;
     const totalSteps = totalBarsExp * 16;
@@ -1006,9 +1010,11 @@ window.dsExportAudio = async function (customName) {
       if (window.lamejs && window.lamejs.Mp3Encoder && typeof ren !== 'undefined') {
         const mp3Name = String(fname).replace(/\.wav$/i, '') + '.mp3';
         const mp3B64 = encodeAudioBufferToMp3B64(ren, 192);
-        window.AndroidExport.saveFile(mp3Name, 'audio/mpeg', mp3B64);
+        const _okMp3 = window.AndroidExport.saveFile(mp3Name, 'audio/mpeg', mp3B64);
+        if (typeof showDsToast === 'function') showDsToast(_okMp3 ? ('✓ Download/' + mp3Name) : 'Erreur écriture MP3');
       } else {
-        window.AndroidExport.saveFile(fname, 'audio/wav', btoa(bin));
+        if (typeof showDsToast === 'function') showDsToast('Erreur: lamejs indisponible (MP3 annulé)');
+        throw new Error('lamejs non chargé');
       }
   }
 };
@@ -2558,6 +2564,11 @@ async function triggerDsExport(btn) {
   if (typeof window.dsExportAudio !== 'function') {
     if (typeof showDsToast === 'function') showDsToast('Export indisponible');
     return;
+  }
+  /* pauseBeforeExport */
+  if (typeof playing !== 'undefined' && playing) {
+    const playBtn = document.getElementById('play') || document.getElementById('playBtn');
+    if (playBtn) playBtn.click();
   }
   window._dsExportBusy = true;
   const orig = btn ? btn.textContent : '';
