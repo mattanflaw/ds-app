@@ -18,6 +18,18 @@ import java.io.File
 class MainActivity : Activity() {
   inner class ExportBridge {
     @JavascriptInterface
+    fun readSampleB64(fileName: String): String {
+      return try {
+        val safe = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "")
+        val f = File(File(filesDir, "ds/samples"), safe)
+        if (!f.exists() || !f.isFile) return ""
+        Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
+      } catch (_: Exception) {
+        ""
+      }
+    }
+
+    @JavascriptInterface
     fun saveFile(fileName: String, mime: String, b64Data: String): Boolean {
       return try {
         val bytes = Base64.decode(b64Data, Base64.DEFAULT)

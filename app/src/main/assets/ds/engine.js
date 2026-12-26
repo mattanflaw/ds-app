@@ -418,7 +418,72 @@ window.DSEngine = (function () {
       o1.stop(t + 0.95); o2.stop(t + 0.95); vib.stop(t + 0.95);
     }
 
+    // Moteur sampler : charge de vrais one-shots depuis assets/ds/samples/
+    const SAMPLE_DEFS = {
+      PIANO: { base: 261.63, files: Array.of('piano.ogg', 'piano.wav') },
+      FLUTE: { base: 261.63, files: Array.of('flute.ogg', 'flute.wav') },
+      CELLO: { base: 130.81, files: Array.of('cello.ogg', 'cello.wav') },
+      PLUCK: { base: 261.63, files: Array.of('pluck.ogg', 'pluck.wav') },
+      BELL: { base: 261.63, files: Array.of('bell.ogg', 'bell.wav') },
+      KEYS: { base: 261.63, files: Array.of('keys.ogg', 'keys.wav') },
+      STRINGS: { base: 261.63, files: Array.of('strings.ogg', 'strings.wav') }
+    };
+    const sampleBufs = {};
+    let samplesLoaded = false;
+
+    function b64ToBuf(b64) {
+      const bin = atob(b64);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    function loadSamples() {
+      if (samplesLoaded) return;
+      samplesLoaded = true;
+      if (!window.AndroidExport || !window.AndroidExport.readSampleB64) return;
+      Object.keys(SAMPLE_DEFS).forEach((inst) => {
+        const def = SAMPLE_DEFS[inst];
+        for (let i = 0; i < def.files.length; i++) {
+          const b64 = window.AndroidExport.readSampleB64(def.files[i]);
+          if (b64 && b64.length > 64) {
+            ctx.decodeAudioData(b64ToBuf(b64))
+              .then((ab) => { sampleBufs[inst] = ab; })
+              .catch(() => {});
+            break;
+          }
+        }
+      });
+    }
+    loadSamples();
+
+    function playSampleInst(inst, t, freq, dark, vol) {
+      const buf = sampleBufs[inst];
+      const def = SAMPLE_DEFS[inst];
+      if (!buf || !def) return false;
+      const s = ctx.createBufferSource();
+      s.buffer = buf;
+      s.playbackRate.setValueAtTime(Math.max(0.25, Math.min(3.5, freq / def.base)), t);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(dark ? 880 : 2800, t);
+      const g = ctx.createGain();
+      const maxDur = Math.min(buf.duration / Math.max(0.5, freq / def.base), 1.45);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.42 * vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.25, maxDur));
+      s.connect(lp).connect(g);
+      g.connect(typeof melBus !== 'undefined' ? melBus : master);
+      g.connect(revGain);
+      s.onended = () => { try { s.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
+      s.start(t);
+      s.stop(t + Math.max(0.28, maxDur + 0.03));
+      return true;
+    }
+
     function playMelInst(inst, t, freq, dark, vol) {
+      if (playSampleInst(inst, t, freq, dark, vol)) return;
       if (inst === 'PLUCK') return playPluck(t, freq, dark, vol);
       if (inst === 'KEYS') return playKeys(t, freq, dark, vol);
       if (inst === 'BELL') return playDarkBell(t, freq, dark, vol);
