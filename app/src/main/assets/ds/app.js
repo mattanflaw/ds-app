@@ -386,6 +386,10 @@ function schedule(sIdx, t, bNum) {
   const full = sec.mode === 'Full';
   const light = sec.mode === 'Light';
   const isIntro = /intro/i.test(sec.name);
+  if (!window._rtQueue) window._rtQueue = [];
+  window._rtQueue.push({ t, sIdx, bar: (typeof bar !== 'undefined' ? bar : 0), secIdx: (typeof secIdx !== 'undefined' ? secIdx : 0), bNum });
+  if (window._rtQueue.length > 96) window._rtQueue.splice(0, window._rtQueue.length - 96);
+  const isBreakBar = (bNum >= 4 && bNum % 4 === 3);
   const preDropCut = sIdx >= 14 && bar === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name);
 
   if (audible('808') && (full || light)) {
@@ -401,6 +405,9 @@ function schedule(sIdx, t, bNum) {
   }
   if (audible('BEAT') && (full || light || isIntro)) {
     if (sIdx === 8 && !isIntro && !preDropCut) eng.clap(t + hSnarePocket(), hVel(st.vol.BEAT, 0.07));
+      if (!isIntro && !preDropCut && bNum >= 7 && bNum % 8 === 7 && sIdx === 15) {
+        eng.clap(Math.max(0, t), hVel(st.vol.BEAT * 0.34, 0.06)); // ghostClapBreak
+      }
     const hats = (light || isIntro) ? PBEAT.at(0).hats : curB.hats;
     if (hats.includes(sIdx) && !preDropCut) eng.hat(Math.max(0, t + hSwing(sIdx) + hJitter(4)), hVel(st.vol.BEAT * (sIdx % 4 === 0 ? 1.0 : (sIdx % 2 === 0 ? 0.78 : 0.56)), 0.14));
     if (full && curB.rolls.includes(sIdx)) {
@@ -1749,12 +1756,15 @@ function renderNowPlayingHome() {
     '<div style="display:flex;gap:6px;margin-top:auto;">' +
       '<button type="button" id="dsOpenMixerBtn" style="flex:1;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#1a070a;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">🎛 OUVRIR MIXER</button>' +
       '<button type="button" id="dsOpenLibBtn" style="flex:1;padding:9px;border:1px solid #3b181f;border-radius:4px;background:#0d0608;color:#fca5a5;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">📚 BIBLIOTHÈQUE</button>' +
+      '<button type="button" id="dsFavBtn" style="padding:9px 11px;border:1px solid #dc2626;border-radius:4px;background:#2b0b10;color:#fca5a5;font-family:monospace;font-size:10px;font-weight:700;">★ ' + (typeof getFavs === 'function' ? getFavs().length : 0) + '</button>' +
     '</div>';
 
   const mixB = document.getElementById('dsOpenMixerBtn');
   if (mixB) mixB.onclick = () => openPage('MIXER');
   const libB = document.getElementById('dsOpenLibBtn');
   if (libB) libB.onclick = () => openPage('LIB');
+  const favB = document.getElementById('dsFavBtn');
+  if (favB) favB.onclick = () => { if (typeof renderFavsModal === 'function') renderFavsModal(); };
 }
 
 function renderMixerPage(root) {
@@ -2076,9 +2086,18 @@ function tickLiveMonitor() {
     const mon = ensureLiveMonitorDom();
     if (mon) {
       const isPlay = (typeof playing !== 'undefined' && playing);
-      const s = (typeof step !== 'undefined' ? ((step % 16) + 16) % 16 : 0);
-      const b = (typeof bar !== 'undefined' ? bar : 0);
-      const si = (typeof secIdx !== 'undefined' ? secIdx : 0);
+      let s = (typeof step !== 'undefined' ? ((step % 16) + 16) % 16 : 0);
+      let b = (typeof bar !== 'undefined' ? bar : 0);
+      let si = (typeof secIdx !== 'undefined' ? secIdx : 0);
+      /* rtSynced */
+      if (isPlay && typeof ctx !== 'undefined' && ctx && Array.isArray(window._rtQueue) && window._rtQueue.length) {
+        const nowT = ctx.currentTime;
+        let hit = null;
+        for (let qi = window._rtQueue.length - 1; qi >= 0; qi--) {
+          if (window._rtQueue[qi].t <= nowT + 0.015) { hit = window._rtQueue[qi]; break; }
+        }
+        if (hit) { s = hit.sIdx; b = hit.bar; si = hit.secIdx; }
+      }
       const sec = (st.song && st.song[si]) ? st.song[si] : { name: '—', bars: 4, mode: 'Full' };
       const isIntro = /intro/i.test(sec.name || '');
 
@@ -2130,3 +2149,134 @@ if (!window._rtMonitorStarted) {
   window._rtMonitorStarted = true;
   requestAnimationFrame(tickLiveMonitor);
 }
+
+
+const DS_FAV_KEY = 'ds_favorites_v1';
+function getFavs() {
+  try {
+    const raw = localStorage.getItem(DS_FAV_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) { return []; }
+}
+function saveFavs(arr) {
+  try { localStorage.setItem(DS_FAV_KEY, JSON.stringify(arr)); } catch (_) {}
+}
+function addCurrentToFavs() {
+  const favs = getFavs();
+  const m0 = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+  const label = ((st.key && st.key.name) ? st.key.name.split(' ')[0] : 'KEY') + ' · ' + (st.bpm || 120) + ' · ' + ((st.melCfg && st.melCfg.inst) || 'PIANO');
+  const snap = {
+    id: Date.now(),
+    label,
+    key: st.key ? JSON.parse(JSON.stringify(st.key)) : null,
+    bpm: st.bpm || 120,
+    melCfg: st.melCfg ? JSON.parse(JSON.stringify(st.melCfg)) : null,
+    banks: st.banks ? JSON.parse(JSON.stringify(st.banks)) : null,
+    song: Array.isArray(st.song) ? JSON.parse(JSON.stringify(st.song)) : null,
+    fxCfg: st.fxCfg ? JSON.parse(JSON.stringify(st.fxCfg)) : null,
+    melName: m0 ? (m0.name || 'MEL') : 'MEL'
+  };
+  favs.unshift(snap);
+  saveFavs(favs.slice(0, 30));
+  if (typeof render === 'function') render();
+  showDsToast('★ AJOUTÉ AUX FAVORIS (' + favs.length + ')');
+}
+function loadFav(fav) {
+  if (!fav) return;
+  if (fav.key) st.key = JSON.parse(JSON.stringify(fav.key));
+  if (fav.bpm) st.bpm = fav.bpm;
+  if (fav.melCfg) {
+    st.melCfg = JSON.parse(JSON.stringify(fav.melCfg));
+    st.melInst = st.melCfg.inst;
+    st.melChord = st.melCfg.play === 'CHORD';
+  }
+  if (fav.banks) {
+    st.banks = JSON.parse(JSON.stringify(fav.banks));
+    if (st.banks.BEAT && st.banks.BEAT[0] && typeof PBEAT !== 'undefined' && PBEAT.length) PBEAT[0] = st.banks.BEAT[0];
+    if (st.banks['808'] && st.banks['808'][0] && typeof P808 !== 'undefined' && P808.length) P808[0] = st.banks['808'][0];
+  }
+  if (Array.isArray(fav.song)) st.song = JSON.parse(JSON.stringify(fav.song));
+  if (fav.fxCfg) st.fxCfg = JSON.parse(JSON.stringify(fav.fxCfg));
+  if (typeof playing !== 'undefined' && !playing) {
+    if (typeof step !== 'undefined') step = 0;
+    if (typeof bar !== 'undefined') bar = 0;
+    if (typeof secIdx !== 'undefined') secIdx = 0;
+  }
+  if (typeof render === 'function') render();
+  if (typeof openPage === 'function') openPage('MAIN');
+  showDsToast('★ CHARGÉ : ' + fav.label);
+}
+function showDsToast(txt) {
+  try {
+    let toast = document.getElementById('dsGenToast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'dsGenToast';
+      toast.style.cssText = 'position:fixed;left:50%;bottom:66px;transform:translateX(-50%);z-index:10050;padding:5px 10px;border-radius:4px;background:#1a070a;border:1px solid #dc2626;color:#fca5a5;font-size:10px;font-weight:700;letter-spacing:0.06em;white-space:nowrap;pointer-events:none;transition:opacity 0.25s;';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = txt;
+    toast.style.opacity = '1';
+    clearTimeout(window._dsGenToastTimer);
+    window._dsGenToastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 2000);
+  } catch (_) {}
+}
+function renderFavsModal() {
+  let ov = document.getElementById('dsFavOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'dsFavOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:10020;background:rgba(5,3,4,0.92);display:flex;align-items:center;justify-content:center;padding:14px;';
+    document.body.appendChild(ov);
+  }
+  const favs = getFavs();
+  const listHtml = favs.length ? favs.map((f, i) =>
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border:1px solid #3b181f;border-radius:4px;background:#0d0608;gap:6px;">' +
+      '<div data-load="' + i + '" style="flex:1;min-width:0;cursor:pointer;">' +
+        '<div style="color:#fff;font-size:10px;font-weight:700;">' + f.label + '</div>' +
+        '<div style="color:#94a3b8;font-size:8px;">' + (f.melName || 'MEL') + '</div>' +
+      '</div>' +
+      '<button type="button" data-del="' + i + '" style="padding:4px 7px;border:1px solid #dc2626;background:#2b0b10;color:#fca5a5;border-radius:3px;font-size:9px;font-weight:700;">✕</button>' +
+    '</div>'
+  ).join('') : '<div style="color:#94a3b8;font-size:10px;text-align:center;padding:18px 0;">Aucun favori enregistré.<br>Appuie sur ★ AJOUTER pour garder un beat.</div>';
+
+  ov.innerHTML =
+    '<div style="width:100%;max-width:360px;max-height:78vh;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #dc2626;border-radius:6px;background:#090506;font-family:monospace;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+        '<span style="color:#fca5a5;font-weight:700;font-size:11px;letter-spacing:0.08em;">★ MES FAVORIS (' + favs.length + ')</span>' +
+        '<button type="button" id="dsFavClose" style="padding:3px 8px;border:1px solid #3b181f;background:#120608;color:#e2e8f0;border-radius:3px;font-size:10px;">✕</button>' +
+      '</div>' +
+      '<button type="button" id="dsFavAddNow" style="padding:7px;border:1px solid #dc2626;background:#7f1d1d;color:#fff;border-radius:4px;font-size:10px;font-weight:700;font-family:monospace;">★ SAUVEGARDER LE BEAT ACTUEL</button>' +
+      '<div style="overflow-y:auto;display:flex;flex-direction:column;gap:5px;">' + listHtml + '</div>' +
+    '</div>';
+  ov.style.display = 'flex';
+  ov.querySelector('#dsFavClose').onclick = () => { ov.style.display = 'none'; };
+  ov.querySelector('#dsFavAddNow').onclick = () => { addCurrentToFavs(); renderFavsModal(); };
+  ov.querySelectorAll('[data-load]').forEach((el) => {
+    el.onclick = () => {
+      const idx = parseInt(el.dataset.load, 10);
+      loadFav(getFavs()[idx]);
+      ov.style.display = 'none';
+    };
+  });
+  ov.querySelectorAll('[data-del]').forEach((el) => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      const idx = parseInt(el.dataset.del, 10);
+      const arr = getFavs();
+      arr.splice(idx, 1);
+      saveFavs(arr);
+      renderFavsModal();
+    };
+  });
+}
+
+// Au démarrage : ne garde QUE les favoris (efface tout état non-favori résiduel)
+(function purgeNonFavStateOnBoot() {
+  try {
+    Object.keys(localStorage).forEach((k) => {
+      if (k !== DS_FAV_KEY && /^ds[_-]/i.test(k)) localStorage.removeItem(k);
+    });
+  } catch (_) {}
+})();
