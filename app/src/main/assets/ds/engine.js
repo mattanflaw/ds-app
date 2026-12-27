@@ -428,7 +428,7 @@ window.DSEngine = (function () {
       FLUTE: { base: 261.63, files: Array.of('flute.mp3', 'flute.ogg', 'flute.wav') },
       CELLO: { base: 130.81, files: Array.of('cello.mp3', 'cello.ogg', 'cello.wav') },
       PLUCK: { base: 261.63, files: Array.of('pluck.mp3', 'pluck.ogg', 'pluck.wav') },
-      BELL: { base: 261.63, files: Array.of('bell.mp3', 'bell.ogg', 'bell.wav') },
+      OPERA: { base: 261.63, files: Array.of('opera.mp3', 'opera.ogg', 'opera.wav') },
       KEYS: { base: 261.63, files: Array.of('keys.mp3', 'keys.ogg', 'keys.wav') },
       STRINGS: { base: 261.63, files: Array.of('strings.mp3', 'strings.ogg', 'strings.wav') }
     };
@@ -490,7 +490,7 @@ window.DSEngine = (function () {
       if (playSampleInst(inst, t, freq, dark, vol)) return;
       if (inst === 'PLUCK') return playPluck(t, freq, dark, vol);
       if (inst === 'KEYS') return playKeys(t, freq, dark, vol);
-      if (inst === 'BELL') return playDarkBell(t, freq, dark, vol);
+      if (inst === 'OPERA') return playStrings(t, freq, dark, vol);
       if (inst === 'STRINGS') return playStrings(t, freq, dark, vol);
       return playPiano(t, freq, dark, vol);
     }

@@ -321,7 +321,7 @@ function genAll() {
   // 2. MEL (si non verrouillée)
   if (!keepMel) {
     if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
-    const soloInsts = ['PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO', 'FLUTE'];
+    const soloInsts = ['PIANO', 'PLUCK', 'KEYS', 'OPERA', 'STRINGS', 'CELLO', 'FLUTE'];
     const otherInsts = soloInsts.filter((x) => x !== st.melCfg.inst);
     st.melCfg.inst = pick(otherInsts.length ? otherInsts : soloInsts);
     st.melInst = st.melCfg.inst;
@@ -621,7 +621,7 @@ function render() {
     if (d.id === 'MEL') {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center;';
-      const insts = Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO', 'FLUTE');
+      const insts = Array.of('PIANO', 'PLUCK', 'KEYS', 'OPERA', 'STRINGS', 'CELLO', 'FLUTE');
       const curInst = 'PIANO';
       const ib = document.createElement('button');
       ib.type = 'button'; ib.className = 'mini'; ib.textContent = 'INST: ' + curInst;
@@ -1237,7 +1237,7 @@ function renderFullPages() {
     }
     if (st.libTab === 'MEL') {
       root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
-      root.appendChild(chipRow('INST', Array.of('PIANO', 'PLUCK', 'KEYS', 'BELL', 'STRINGS', 'CELLO', 'FLUTE'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('INST', Array.of('PIANO', 'PLUCK', 'KEYS', 'OPERA', 'STRINGS', 'CELLO', 'FLUTE'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
       root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
         st.melCfg.play = v;
         st.melChord = v === 'CHORD';
