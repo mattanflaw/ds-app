@@ -1181,10 +1181,10 @@ function renderFullPages() {
       testM.type = 'button';
       testM.className = 'mini';
       testM.style.cssText = 'font-size:9px;padding:4px 7px;border-color:#dc2626;color:#dc2626;';
-      testM.textContent = '▶ TEST';
+      const _melSelN = (st.banks.MEL && st.banks.MEL.length) ? st.banks.MEL.length : 0;
+      testM.textContent = _melSelN > 1 ? ('▶ TEST (' + _melSelN + ')') : '▶ TEST';
       testM.onclick = () => {
-        const cm = (st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
-        if (cm && typeof previewLibItem === 'function') previewLibItem('MEL', cm);
+        if (typeof previewAllSelectedMels === 'function') previewAllSelectedMels();
       };
       hBar.appendChild(testM);
       hBar.appendChild(hStatus);
@@ -1331,6 +1331,45 @@ function renderFullPages() {
     });
     root.appendChild(grid);
   }
+}
+
+function previewAllSelectedMels() {
+  const list = (st.banks && Array.isArray(st.banks.MEL)) ? st.banks.MEL.filter(Boolean) : [];
+  if (!list.length) return;
+  if (typeof ensureExtraState === 'function') ensureExtraState();
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+  if (ctx.state === 'suspended') ctx.resume();
+  if (!eng && window.DSEngine) eng = window.DSEngine.create(ctx);
+  if (!eng) return;
+
+  const stepDur = 60 / (st.bpm || 130) / 4;
+  const barDur = stepDur * 16;
+  const tStart = ctx.currentTime + 0.03;
+  const sc = st.key.sc;
+  const root = st.key.root;
+  const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
+  const playMode = (st.melCfg && st.melCfg.play) || 'SEUL';
+  const inv = (st.melCfg && st.melCfg.inv) || 0;
+
+  list.forEach((item, barIdx) => {
+    const t0 = tStart + barIdx * barDur;
+    const degs = Array.isArray(item.deg) ? item.deg : [];
+    for (let i = 0; i < degs.length; i++) {
+      const d = degs[i];
+      if (d < 0) continue;
+      const t = t0 + i * stepDur;
+      const notes = [0];
+      if (playMode === 'CHORD') { notes.push(2, 4); }
+      notes.forEach((off, ni) => {
+        const degIdx = (d + off) % sc.length;
+        const octShift = Math.floor((d + off) / sc.length) + (inv && ni < inv ? 1 : 0);
+        const f = semi(root * 4, sc.at(degIdx) + octShift * 12);
+        const g = (playMode === 'CHORD' ? 0.58 : 0.72);
+        if (eng.melInst) eng.melInst(inst, t, f, false, g);
+        else eng.bell(t, f, false, g);
+      });
+    }
+  });
 }
 
 function previewLibItem(tab, item) {
@@ -1558,7 +1597,7 @@ function generateHypnoticMel(arch) {
     PMEL.unshift(mel);
   }
   if (!st.banks) st.banks = {};
-  if (typeof generateHypnoticMel === 'function') generateHypnoticMel(null);
+  st.banks.MEL = Array.of(mel);
   return mel;
 }
 
