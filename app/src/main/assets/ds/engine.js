@@ -428,7 +428,6 @@ window.DSEngine = (function () {
       FLUTE: { base: 261.63, files: Array.of('flute.mp3', 'flute.ogg', 'flute.wav') },
       CELLO: { base: 130.81, files: Array.of('cello.mp3', 'cello.ogg', 'cello.wav') },
       PLUCK: { base: 261.63, files: Array.of('pluck.mp3', 'pluck.ogg', 'pluck.wav') },
-      OPERA: { base: 261.63, files: Array.of('opera.mp3', 'opera.ogg', 'opera.wav') },
       KEYS: { base: 261.63, files: Array.of('keys.mp3', 'keys.ogg', 'keys.wav') },
       STRINGS: { base: 261.63, files: Array.of('strings.mp3', 'strings.ogg', 'strings.wav') }
     };
@@ -486,11 +485,97 @@ window.DSEngine = (function () {
       return true;
     }
 
+        function playOperaOrch(t, freq, dark, vol) {
+      const dur = 2.15;
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.linearRampToValueAtTime(0.46 * vol, t + 0.095);
+      out.gain.exponentialRampToValueAtTime(0.26 * vol, t + 0.55);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      // LFO vibrato léger typique d'une voix d'opéra
+      const lfo = ctx.createOscillator();
+      const lfoG = ctx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(5.2, t);
+      lfoG.gain.setValueAtTime(0.0001, t);
+      lfoG.gain.linearRampToValueAtTime(freq * 0.008, t + 0.35);
+      lfo.connect(lfoG);
+
+      // Filtre de chaleur global (mode sombre vs orchestral ouvert)
+      const masterLP = ctx.createBiquadFilter();
+      masterLP.type = 'lowpass';
+      masterLP.frequency.setValueAtTime(dark ? 1150 : 2300, t);
+      masterLP.Q.setValueAtTime(0.7, t);
+
+      // 3 formants vocaux fixes (voyelle sombre "O / A" de chœur classique)
+      const formants = [
+        { f: 420, q: 4.5, g: 0.55 },
+        { f: 920, q: 5.5, g: 0.42 },
+        { f: 2450, q: 6.5, g: 0.16 }
+      ];
+      const vMix = ctx.createGain();
+      vMix.gain.value = 0.55;
+      formants.forEach((fm) => {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(fm.f, t);
+        bp.Q.setValueAtTime(fm.q, t);
+        const bg = ctx.createGain();
+        bg.gain.value = fm.g;
+        vMix.connect(bp).connect(bg).connect(masterLP);
+      });
+
+      // 3 voix de chœur légèrement désaccordées (-7, 0, +7 cents)
+      const oscs = [];
+      [-7, 0, 7].forEach((det) => {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(freq, t);
+        o.detune.setValueAtTime(det, t);
+        lfoG.connect(o.frequency);
+        const og = ctx.createGain();
+        og.gain.value = det === 0 ? 0.42 : 0.29;
+        o.connect(og).connect(vMix);
+        o.start(t);
+        o.stop(t + dur + 0.05);
+        oscs.push(o);
+      });
+
+      // Lit orchestral grave (octave inférieure façon violoncelle/cor sombre)
+      const sub = ctx.createOscillator();
+      sub.type = 'triangle';
+      sub.frequency.setValueAtTime(Math.max(55, freq * 0.5), t);
+      const subLP = ctx.createBiquadFilter();
+      subLP.type = 'lowpass';
+      subLP.frequency.setValueAtTime(dark ? 480 : 820, t);
+      const subG = ctx.createGain();
+      subG.gain.value = 0.34;
+      sub.connect(subLP).connect(subG).connect(masterLP);
+      sub.start(t);
+      sub.stop(t + dur + 0.05);
+
+      masterLP.connect(out);
+      out.connect(typeof melBus !== 'undefined' ? melBus : master);
+      out.connect(revGain);
+
+      lfo.start(t);
+      lfo.stop(t + dur + 0.05);
+      sub.onended = () => {
+        try {
+          lfo.disconnect(); lfoG.disconnect(); vMix.disconnect();
+          masterLP.disconnect(); out.disconnect();
+        } catch (_) {}
+      };
+      return true;
+    }
+
     function playMelInst(inst, t, freq, dark, vol) {
+      if (inst === 'OPERA') return playOperaOrch(t, freq, dark, vol);
       if (playSampleInst(inst, t, freq, dark, vol)) return;
       if (inst === 'PLUCK') return playPluck(t, freq, dark, vol);
       if (inst === 'KEYS') return playKeys(t, freq, dark, vol);
-      if (inst === 'OPERA') return playStrings(t, freq, dark, vol);
+      if (inst === 'OPERA') return playOperaOrch(t, freq, dark, vol);
       if (inst === 'STRINGS') return playStrings(t, freq, dark, vol);
       return playPiano(t, freq, dark, vol);
     }
