@@ -467,11 +467,11 @@ window.DSEngine = (function () {
       s.playbackRate.setValueAtTime(Math.max(0.25, Math.min(3.5, freq / def.base)), t);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(dark ? 1350 : 2800, t);
+      lp.frequency.setValueAtTime(dark ? 1800 : 4800, t);
       const g = ctx.createGain();
       const maxDur = Math.min(buf.duration / Math.max(0.5, freq / def.base), 1.45);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.42 * vol, t + 0.008);
+      g.gain.linearRampToValueAtTime(0.95 * vol, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.25, maxDur));
       s.connect(lp).connect(g);
       g.connect(typeof melBus !== 'undefined' ? melBus : master);

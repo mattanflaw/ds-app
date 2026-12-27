@@ -509,7 +509,8 @@ function schedule(sIdx, t, bNum) {
       const mVel = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
       const pv = (freq, g, strum = 0) => {
         const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
-        const vg = hVel(st.vol.MEL * g * mVel, 0.14);
+        const _melSecBoost = (isIntro || light || /outro/i.test(sec.name)) ? 1.45 : 1.0;
+        const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVel * _melSecBoost), 0.14);
         if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
       };
       pv(f, 1.0, 0);
@@ -964,7 +965,8 @@ window.dsExportAudio = async function (customName) {
               const mVelE = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
               const pv = (freq, g, strum = 0) => {
                 const tm = Math.max(0, t + hJitter(8) + strum * hAmt());
-                const vg = hVel(st.vol.MEL * g * mVelE, 0.14);
+                const _melSecBoostE = (isIntro || light || /outro/i.test(sec.name)) ? 1.45 : 1.0;
+              const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVelE * _melSecBoostE), 0.14);
                 if (oe.melInst) oe.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', tm, freq, dark, vg); else oe.bell(tm, freq, dark, vg);
               };
               pv(f, 1.0, 0);
