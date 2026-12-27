@@ -10,8 +10,10 @@ window.DSEngine = (function () {
 
     const melBus = ctx.createBiquadFilter();
     melBus.type = 'highpass';
-    melBus.frequency.value = 170;
-    melBus.connect(master);
+    melBus.frequency.value = 145;
+    const melGain = ctx.createGain();
+    melGain.gain.value = 2.6;
+    melBus.connect(melGain).connect(master);
 
     const padBus = ctx.createBiquadFilter();
     padBus.type = 'highpass';
@@ -40,7 +42,9 @@ window.DSEngine = (function () {
     bassShelf.gain.value = 2.5;
     const bassDuck = ctx.createGain();
     bassDuck.gain.value = 1.0;
-    bassBus.connect(bassShelf).connect(bassDuck).connect(master);
+    const bassTrim = ctx.createGain();
+    bassTrim.gain.value = 0.56;
+    bassBus.connect(bassShelf).connect(bassDuck).connect(bassTrim).connect(master);
 
     const revGain = ctx.createGain();
     revGain.gain.value = 0.14;
