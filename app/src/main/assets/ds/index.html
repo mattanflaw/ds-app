@@ -99,6 +99,28 @@ button:active{transform:scale(.97);background:#1a0b0e}
 #play{border-color:var(--ice);color:var(--ice)}
 #play.on{background:rgba(220,38,38,.16);color:#fff}
 </style>
+<style id="dsDockFixCSS">
+.dock {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr 1.8fr !important;
+  gap: 8px !important;
+  padding: 8px 10px !important;
+  align-items: stretch !important;
+}
+.dock button {
+  width: 100% !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.1em !important;
+}
+.dock #play {
+  background: #2b0b10 !important;
+  border-color: #dc2626 !important;
+  color: #fff !important;
+  font-size: 13px !important;
+}
+</style>
 </head>
 <body>
 <div class="term-top">

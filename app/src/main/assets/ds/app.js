@@ -516,11 +516,15 @@ function schedule(sIdx, t, bNum) {
       pv(f, 1.0, 0);
       const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
       const inv = st.melCfg ? st.melCfg.inv : 0;
-      const d3 = (d + 2 + inv * 2) % sc.length;
-      const d5 = (d + 4 + inv * 2) % sc.length;
-      if (playMode === 'CHORD' || st.melChord) {
-        pv(semi(st.key.root * mul, sc.at(d3)), 0.42, 0.016);
-        pv(semi(st.key.root * mul, sc.at(d5)), 0.36, 0.031);
+      const _raw3 = d + 2 + inv;
+      const _raw5 = d + 4 + inv;
+      const d3 = _raw3 % sc.length;
+      const d5 = _raw5 % sc.length;
+      const _oct3 = Math.floor(_raw3 / sc.length) * 12;
+      const _oct5 = Math.floor(_raw5 / sc.length) * 12;
+      if ((playMode === 'CHORD' || st.melChord) && (sIdx % 4 === 0)) {
+        pv(semi(st.key.root * mul, sc.at(d3) + _oct3), 0.30, 0.018);
+        pv(semi(st.key.root * mul, sc.at(d5) + _oct5), 0.24, 0.034);
       } else if (playMode === 'ARP') {
         const arpPick = (sIdx % 3 === 1) ? d3 : (sIdx % 3 === 2 ? d5 : d % sc.length);
         pv(semi(st.key.root * mul * 2, sc.at(arpPick)), 0.55);
@@ -972,11 +976,15 @@ window.dsExportAudio = async function (customName) {
               pv(f, 1.0, 0);
               const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
               const inv = st.melCfg ? st.melCfg.inv : 0;
-              const d3 = (d + 2 + inv * 2) % sc.length;
-              const d5 = (d + 4 + inv * 2) % sc.length;
-              if (playMode === 'CHORD' || st.melChord) {
-                pv(semi(st.key.root * mul, sc.at(d3)), 0.42);
-                pv(semi(st.key.root * mul, sc.at(d5)), 0.36);
+              const _raw3e = d + 2 + inv;
+              const _raw5e = d + 4 + inv;
+              const d3 = _raw3e % sc.length;
+              const d5 = _raw5e % sc.length;
+              const _oct3e = Math.floor(_raw3e / sc.length) * 12;
+              const _oct5e = Math.floor(_raw5e / sc.length) * 12;
+              if ((playMode === 'CHORD' || st.melChord) && (sIdx % 4 === 0)) {
+                pv(semi(st.key.root * mul, sc.at(d3) + _oct3e), 0.30);
+                pv(semi(st.key.root * mul, sc.at(d5) + _oct5e), 0.24);
               } else if (playMode === 'ARP') {
                 const arpPick = (sIdx % 3 === 1) ? d3 : (sIdx % 3 === 2 ? d5 : d % sc.length);
                 pv(semi(st.key.root * mul * 2, sc.at(arpPick)), 0.55);
@@ -2821,11 +2829,11 @@ setInterval(() => {
 })();
 
 window.DS_HIT_PROFILES = [
-  { id: 'PYRAMIDE', bpm: 125, insts: ['PIANO', 'KEYS'], plays: ['SEUL', 'CHORD'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
-  { id: 'OMEGA', bpm: 120, insts: ['STRINGS', 'OPERA'], plays: ['HOLD', 'CHORD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
-  { id: 'SUPERHERO', bpm: 117, insts: ['OPERA', 'STRINGS'], plays: ['CHORD', 'HOLD'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
-  { id: 'VOID', bpm: 130, insts: ['PLUCK', 'CELLO'], plays: ['SEUL', 'ARP'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
-  { id: 'MEMPHIS 130', bpm: 130, insts: ['FLUTE', 'PLUCK'], plays: ['SEUL', 'ARP'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
+  { id: 'PYRAMIDE', bpm: 125, insts: ['PIANO', 'KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
+  { id: 'OMEGA', bpm: 120, insts: ['STRINGS', 'OPERA'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'SUPERHERO', bpm: 117, insts: ['OPERA', 'STRINGS'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
+  { id: 'VOID', bpm: 130, insts: ['PLUCK', 'CELLO'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'MEMPHIS 130', bpm: 130, insts: ['FLUTE', 'PLUCK'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
 ];
 
 function applyHitProfileOnGenAll() {
