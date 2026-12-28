@@ -31,6 +31,44 @@ function flushOldNotesAndReset() {
 
 
 window._ds808Logic = window._ds808Logic || 'EMOT'; // 'PEDAL' | 'EMOT' | 'FOLLOW'
+// === SOURCE DE VÉRITÉ HARMONIQUE UNIQUE (MEMPHIS COLD CINEMATIC TRAP) ===
+window.getBarHarmony = function (c8, bNum) {
+  const sc = (st && st.key && Array.isArray(st.key.sc) && st.key.sc.length >= 5)
+    ? st.key.sc
+    : [0, 2, 3, 5, 7, 8, 10];
+  const len = sc.length;
+  const progDegs = (c8 && Array.isArray(c8.degProg) && c8.degProg.length === 4)
+    ? c8.degProg
+    : ((bNum >= 8 && Math.floor(bNum / 8) % 2 === 1) ? [0, 5, 3, 4] : [0, 0, 5, 4]);
+  const barIn4 = ((bNum % 4) + 4) % 4;
+  const degIdx = ((progDegs[barIn4] % len) + len) % len;
+  const rawSemi = sc[degIdx];
+  // Descente naturelle d'octave pour ♭VI / v / VII afin que la 808 reste lourde et sombre
+  const semiShift = rawSemi > 6 ? rawSemi - 12 : rawSemi;
+  const chordDegs = [degIdx, (degIdx + 2) % len, (degIdx + 4) % len];
+  return {
+    degIdx,
+    semiShift,
+    rawSemi,
+    chordDegs,
+    isBreakBar: (bNum >= 4 && barIn4 === 3),
+    isTensionBar: (barIn4 === 2 || barIn4 === 3)
+  };
+};
+window.snapDegToChord = function (d, chordDegs, scLen) {
+  if (!chordDegs || !chordDegs.length || d < 0) return d;
+  const oct = Math.floor(d / scLen);
+  const pc = ((d % scLen) + scLen) % scLen;
+  if (chordDegs.includes(pc)) return d;
+  let best = chordDegs[0], bestDist = 99;
+  for (let i = 0; i < chordDegs.length; i++) {
+    const c = chordDegs[i];
+    const dist = Math.min(Math.abs(pc - c), scLen - Math.abs(pc - c));
+    if (dist < bestDist) { bestDist = dist; best = c; }
+  }
+  return oct * scLen + best;
+};
+
 function get808EmoShift(c8, bNum) {
   const mode = window._ds808Logic || 'EMOT';
   if (mode === 'PEDAL') return 0;
@@ -463,10 +501,11 @@ function schedule(sIdx, t, bNum) {
   if (audible('808') && (full || light)) {
     const pos = cur8.st.indexOf(sIdx);
     if (pos !== -1) {
-      const rootProg = (cur8 && Array.isArray(cur8.prog) && cur8.prog.length === 4) ? cur8.prog : (st.key.root < 55 ? [0, 0, -4, -5] : [0, 0, -4, -5]);
-      const emoShift = get808EmoShift(cur8, bNum);
-      const f = semi(st.key.root, cur8.off.at(pos) + emoShift);
-      const sl = (sIdx === cur8.sl && emoShift === 0) ? semi(f, 12) : 0;
+      const _H8 = window.getBarHarmony(cur8, bNum);
+      const _rawOff = cur8.off.at(pos) || 0;
+      const _octJump = (_rawOff >= 10) ? 12 : (_rawOff <= -10 ? -12 : 0);
+      const f = semi(st.key.root, _H8.semiShift + _octJump);
+      const sl = (sIdx === cur8.sl && _H8.isTensionBar) ? semi(f, 12) : 0;
       eng.bass(t, f, sl, 0.72, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.35, st.vol['808']);
       if ((sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
     }
@@ -499,14 +538,8 @@ function schedule(sIdx, t, bNum) {
   }
   ensureExtraState();
   if (!isIntro && sIdx === 0 && audible('WAVE') && eng && eng.pad) {
-      const _rawW = typeof get808EmoShift === 'function' ? get808EmoShift(cur8, bNum) : 0;
-      const _scW = (st.key && Array.isArray(st.key.sc) && st.key.sc.length) ? st.key.sc : [0, 2, 3, 5, 7, 8, 10];
-      // Snap strict à la gamme (zéro fausse note / zéro décalage)
-      const _modW = ((_rawW % 12) + 12) % 12;
-      let _bestW = 0, _bestD = 99;
-      _scW.forEach((sv) => { const d = Math.min(Math.abs(_modW - sv), 12 - Math.abs(_modW - sv)); if (d < _bestD) { _bestD = d; _bestW = sv; } });
-      const _octW = _rawW < -6 ? -12 : 0;
-      const _wFreq = st.key.root * 2 * Math.pow(2, (_bestW + _octW) / 12);
+      const _HW = window.getBarHarmony(cur8, bNum);
+      const _wFreq = semi(st.key.root * 2, _HW.semiShift);
       // Break/rebuild : sur la 4e mesure (isBreakBar), la wave coupe plus court et respire
       const _wDur = isBreakBar ? (60 / st.bpm) * 1.8 : (60 / st.bpm) * 3.6;
       const _wVol = isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE;
@@ -514,9 +547,11 @@ function schedule(sIdx, t, bNum) {
     }
   if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) eng.fxHit(t, st.vol.FX);
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
-    const d = curM.deg.at(half ? sIdx / 2 : sIdx);
-    if (d >= 0) {
+    const _dRaw = curM.deg.at(half ? sIdx / 2 : sIdx);
+    if (_dRaw >= 0) {
       const mul = half ? 2 : 4, sc = st.key.sc;
+      const _HM = window.getBarHarmony(cur8, bNum);
+      const d = (sIdx === 0 || sIdx === 8) ? window.snapDegToChord(_dRaw, _HM.chordDegs, sc.length) : _dRaw;
       const f = semi(st.key.root * mul, sc.at(d % sc.length));
       const inst = 'PIANO';
       const mVel = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
@@ -710,7 +745,7 @@ function render() {
         if (styleName.includes('MAJESTY')) pset = { '808': 0.76, BEAT: 0.88, MEL: 1.00, WAVE: 0.56, FX: 0.45 };
         else if (styleName.includes('GLACIAL')) pset = { '808': 0.68, BEAT: 0.78, MEL: 0.96, WAVE: 0.62, FX: 0.55 };
         else if (styleName.includes('DRILL')) pset = { '808': 0.80, BEAT: 0.92, MEL: 0.86, WAVE: 0.36, FX: 0.30 };
-        else pset = { '808': 0.72, BEAT: 0.86, MEL: 0.92, WAVE: 0.42, FX: 0.35 };
+        else pset = { '808': 0.72, BEAT: 0.86, MEL: 0.94, WAVE: 0.44, FX: 0.34 };
       }
       // Headroom anti-clip
       const sum = pset['808'] + pset.BEAT + pset.MEL + pset.WAVE;
@@ -983,7 +1018,7 @@ window.dsExportAudio = async function (customName) {
             oe.door(t, 0.95);
           }
           if (!isIntroE && sIdx === 0 && audible('WAVE') && oe.pad) {
-            oe.pad(t, st.key.root * 2 * Math.pow(2, (typeof get808EmoShift === 'function' ? get808EmoShift(c8, bNum) : 0) / 12), stepDur * 15.6, st.vol.WAVE, bNum);
+            oe.pad(t, semi(st.key.root * 2, window.getBarHarmony(c8, bNum).semiShift), stepDur * (window.getBarHarmony(c8, bNum).isBreakBar ? 7.6 : 15.6), window.getBarHarmony(c8, bNum).isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE, bNum);
           }
           if (fxOn && oe.fxHit && sIdx === 12 && bNum % 4 === 3) oe.fxHit(t, st.vol.FX);
 
