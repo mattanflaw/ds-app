@@ -32,8 +32,6 @@ function flushOldNotesAndReset() {
 
 window._ds808Logic = window._ds808Logic || 'EMOT'; // 'PEDAL' | 'EMOT' | 'FOLLOW'
 // === SOURCE DE VÉRITÉ HARMONIQUE UNIQUE (MEMPHIS COLD CINEMATIC TRAP) ===
-const _ELITE_INSTS = ['FLUTE', 'PIANO', 'TAPE_KEYS'];
-if (typeof st !== 'undefined' && st.melCfg && !_ELITE_INSTS.includes(st.melCfg.inst)) st.melCfg.inst = 'FLUTE';
 window.getBarHarmony = function (c8, bNum) {
   const sc = (st && st.key && Array.isArray(st.key.sc) && st.key.sc.length >= 5)
     ? st.key.sc
