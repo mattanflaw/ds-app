@@ -1051,7 +1051,7 @@ function renderFullPages() {
   back.onclick = () => openPage('MAIN');
   const ttl = document.createElement('span');
   ttl.style.cssText = 'font-size:11px;letter-spacing:0.14em;color:#a1a1aa;';
-  ttl.textContent = st.page === 'LIB' ? 'BIBLIOTHEQUE' : 'PAD / WAVE';
+  ttl.textContent = st.page === 'LIB' ? ('LIB · ' + st.libTab) : (st.page === 'KEY' ? 'KEY / BPM' : (st.page === 'STR' ? 'STRUCTURE' : (st.page === 'MIXER' ? 'MIXER' : 'PAD / WAVE')));
   const toOther = document.createElement('button');
   toOther.type = 'button';
   toOther.className = 'mini';
@@ -1079,6 +1079,10 @@ function renderFullPages() {
     return r;
   };
 
+  if (st.page === 'KEY') {
+    if (typeof renderKeyPage === 'function') renderKeyPage(root);
+    return;
+  }
   if (st.page === 'STR') {
     if (typeof renderStrPage === 'function') renderStrPage(root);
     return;
@@ -2686,3 +2690,92 @@ function encodeAudioBufferToMp3B64(audioBuf, kbps) {
   }
   return btoa(bin);
 }
+
+
+function renderKeyPage(root) {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:4px 0 12px;';
+
+  // BPM contrôles
+  const bpmBox = document.createElement('div');
+  bpmBox.style.cssText = 'padding:8px;border:1px solid #2a1216;background:#0d0608;border-radius:4px;display:flex;flex-direction:column;gap:6px;';
+  const bpmTop = document.createElement('div');
+  bpmTop.style.cssText = 'display:flex;justify-content:space-between;align-items:center;';
+  const bpmLbl = document.createElement('span');
+  bpmLbl.style.cssText = 'font-size:11px;letter-spacing:0.12em;color:#e5e7eb;font-weight:700;';
+  bpmLbl.textContent = 'BPM · ' + (st.bpm || 120);
+  const bpmCtrl = document.createElement('div');
+  bpmCtrl.style.cssText = 'display:flex;gap:6px;';
+  const mkB = (txt, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mini';
+    b.textContent = txt;
+    b.onclick = fn;
+    return b;
+  };
+  bpmCtrl.append(
+    mkB('−1', () => { st.bpm = Math.max(80, (st.bpm || 120) - 1); render(); renderFullPages(); }),
+    mkB('+1', () => { st.bpm = Math.min(180, (st.bpm || 120) + 1); render(); renderFullPages(); }),
+    mkB('↻ HARMONIE', () => { if (typeof rndHarmonyKey === 'function') rndHarmonyKey(); renderFullPages(); })
+  );
+  bpmTop.append(bpmLbl, bpmCtrl);
+  bpmBox.appendChild(bpmTop);
+
+  const presets = document.createElement('div');
+  presets.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;';
+  [120, 126, 130, 136, 140, 149].forEach((v) => {
+    const pb = document.createElement('button');
+    pb.type = 'button';
+    const on = st.bpm === v;
+    pb.style.cssText = 'padding:4px 8px;border-radius:3px;font-size:10px;border:1px solid ' + (on ? '#dc2626' : '#2a1216') + ';background:' + (on ? '#2b0b10' : '#080405') + ';color:' + (on ? '#fff' : '#94a3b8') + ';';
+    pb.textContent = String(v);
+    pb.onclick = () => { st.bpm = v; render(); renderFullPages(); };
+    presets.appendChild(pb);
+  });
+  bpmBox.appendChild(presets);
+  wrap.appendChild(bpmBox);
+
+  // Grille des tonalités (KEYS)
+  const kTitle = document.createElement('div');
+  kTitle.style.cssText = 'font-size:10px;letter-spacing:0.12em;color:#94a3b8;margin-top:2px;';
+  kTitle.textContent = 'TONALITÉ / GAMME';
+  wrap.appendChild(kTitle);
+
+  const grid = document.createElement('div');
+  grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;';
+  (typeof KEYS !== 'undefined' ? KEYS : []).forEach((k) => {
+    const on = st.key && st.key.name === k.name;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.style.cssText = 'text-align:left;padding:8px;border-radius:4px;border:1px solid ' + (on ? '#dc2626' : '#2a1216') + ';background:' + (on ? '#23080d' : '#090506') + ';color:#fff;font-family:monospace;';
+    card.innerHTML = '<div style="font-size:11px;font-weight:700;color:' + (on ? '#fca5a5' : '#e5e7eb') + ';">' + k.name + '</div>'
+      + '<div style="font-size:9px;color:#94a3b8;margin-top:2px;">' + (k.mode || '') + ' · ' + (k.bpm || st.bpm) + ' BPM</div>';
+    card.onclick = () => {
+      st.key = k;
+      if (k.bpm) st.bpm = k.bpm;
+      if (typeof rndTrack === 'function') rndTrack('MEL');
+      if (typeof render === 'function') render();
+      renderFullPages();
+    };
+    grid.appendChild(card);
+  });
+  wrap.appendChild(grid);
+  root.appendChild(wrap);
+}
+
+
+setInterval(() => {
+  try {
+    const rack = document.getElementById('termRack');
+    if (!rack || typeof st === 'undefined') return;
+    const cur = (st.page === 'MAIN' || !st.page) ? 'MAIN'
+      : (st.page === 'LIB' ? st.libTab
+      : (st.page === 'STR' ? 'SONG'
+      : st.page));
+    rack.querySelectorAll('.rbtn').forEach((b) => {
+      const dt = b.getAttribute('data-t');
+      b.classList.toggle('on', dt === cur);
+    });
+  } catch (_) {}
+}, 250);

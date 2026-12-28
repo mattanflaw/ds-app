@@ -112,7 +112,7 @@ button:active{transform:scale(.97);background:#1a0b0e}
     </div>
   </div>
   <div class="rack" id="termRack">
-    <button type="button" class="rbtn on" data-t="MIX">MIX</button>
+    <button type="button" class="rbtn on" data-t="MAIN">MAIN</button>
     <button type="button" class="rbtn" data-t="808">808</button>
     <button type="button" class="rbtn" data-t="BEAT">BEAT</button>
     <button type="button" class="rbtn" data-t="MEL">MEL</button>
@@ -155,15 +155,14 @@ button:active{transform:scale(.97);background:#1a0b0e}
     btn.addEventListener('click', () => {
       const t = btn.getAttribute('data-t');
       setActive(t);
-      if (t === 'MIX') {
+      if (t === 'MAIN' || t === 'MIX') {
         if (typeof st !== 'undefined') {
           st.page = 'MAIN'; st.libOpen = false; st.keyOpen = false; st.songOpen = false;
           if (typeof render === 'function') render();
           if (typeof renderFullPages === 'function') renderFullPages();
         }
       } else if (t === 'KEY') {
-        if (typeof st !== 'undefined') { st.page = 'MAIN'; if (typeof renderFullPages === 'function') renderFullPages(); }
-        document.getElementById('keyBtn').click();
+        if (typeof openPage === 'function') openPage('KEY');
       } else if (t === 'SONG') {
         if (typeof st !== 'undefined') { st.page = 'MAIN'; if (typeof renderFullPages === 'function') renderFullPages(); }
         document.getElementById('songBtn').click();
