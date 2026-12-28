@@ -684,6 +684,63 @@ function render() {
   lb.classList.toggle('open', st.libOpen);
   lb.innerHTML = '';
   if (st.libOpen) {
+    const autoMixBar = document.createElement('div');
+    autoMixBar.style.cssText = 'background:#050505;border:1px solid #1f0a0a;padding:6px;margin-bottom:6px;display:flex;flex-direction:column;gap:5px;font-family:monospace;';
+
+    const amHead = document.createElement('div');
+    amHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;';
+    const amTitle = document.createElement('span');
+    amTitle.style.cssText = 'font-size:9px;color:#b91c1c;letter-spacing:0.1em;font-weight:700;';
+    amTitle.textContent = 'AUTO-MIX';
+
+    const amBtns = document.createElement('div');
+    amBtns.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;';
+
+    const applyMixPreset = (mode) => {
+      if (!st.vol) st.vol = {};
+      const styleName = String(st.style || st.activeStyle || 'MEMPHIS').toUpperCase();
+      let pset;
+      if (mode === '808+') {
+        pset = { '808': 0.84, BEAT: 0.90, MEL: 0.82, WAVE: 0.34, FX: 0.28 };
+      } else if (mode === 'MEL+') {
+        pset = { '808': 0.66, BEAT: 0.78, MEL: 1.04, WAVE: 0.54, FX: 0.40 };
+      } else if (mode === 'SEC') {
+        pset = { '808': 0.74, BEAT: 0.88, MEL: 0.90, WAVE: 0.30, FX: 0.14 };
+      } else {
+        if (styleName.includes('MAJESTY')) pset = { '808': 0.76, BEAT: 0.88, MEL: 1.00, WAVE: 0.56, FX: 0.45 };
+        else if (styleName.includes('GLACIAL')) pset = { '808': 0.68, BEAT: 0.78, MEL: 0.96, WAVE: 0.62, FX: 0.55 };
+        else if (styleName.includes('DRILL')) pset = { '808': 0.80, BEAT: 0.92, MEL: 0.86, WAVE: 0.36, FX: 0.30 };
+        else pset = { '808': 0.72, BEAT: 0.86, MEL: 0.92, WAVE: 0.42, FX: 0.35 };
+      }
+      // Headroom anti-clip
+      const sum = pset['808'] + pset.BEAT + pset.MEL + pset.WAVE;
+      const scale = sum > 3.15 ? (3.15 / sum) : 1.0;
+      Object.keys(pset).forEach((k) => {
+        st.vol[k] = Math.round(pset[k] * (k === 'FX' ? 1.0 : scale) * 100) / 100;
+      });
+      if (typeof applyFxCfg === 'function') applyFxCfg();
+      if (typeof render === 'function') render();
+    };
+
+    [['AUTO-MIX', 'AUTO'], ['808+', '808+'], ['MEL+', 'MEL+'], ['SEC', 'SEC']].forEach(([lbl, m]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = lbl;
+      b.style.cssText = 'background:' + (m === 'AUTO' ? '#991b1b' : '#0a0a0a') + ';color:#f4f4f5;border:1px solid #3f0e0e;border-radius:0;padding:3px 7px;font-size:9px;font-family:monospace;font-weight:700;letter-spacing:0.06em;';
+      b.onclick = () => applyMixPreset(m);
+      amBtns.appendChild(b);
+    });
+
+    amHead.append(amTitle, amBtns);
+
+    const amRead = document.createElement('div');
+    amRead.style.cssText = 'font-size:9px;color:#a1a1aa;letter-spacing:0.04em;display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;';
+    const vOf = (k, d) => Math.round(((st.vol && typeof st.vol[k] === 'number') ? st.vol[k] : d) * 100) + '%';
+    amRead.textContent = '808 ' + vOf('808', 0.72) + ' · BEAT ' + vOf('BEAT', 0.86) + ' · MEL ' + vOf('MEL', 0.92) + ' · WAVE ' + vOf('WAVE', 0.42) + ' · FX ' + vOf('FX', 0.35);
+
+    autoMixBar.append(amHead, amRead);
+    lb.appendChild(autoMixBar);
+
     const tabs = document.createElement('div');
     tabs.className = 'dtabs';
     Array.of('808', 'BEAT', 'MEL', 'FX').forEach((t) => {
@@ -2084,19 +2141,23 @@ function renderMixerPage(root) {
       return b;
     };
 
-    const isMuted = !!(st.mute && st.mute[ch]);
-    const isSolo = !!(st.solo && st.solo[ch]);
+    if (!(st.mute instanceof Set)) st.mute = new Set();
+    if (!(st.solo instanceof Set)) st.solo = new Set();
+    const isMuted = st.mute.has(ch);
+    const isSolo = st.solo.has(ch);
     const mBtn = mkFlag('M', isMuted, () => {
-      if (!st.mute) st.mute = {};
-      st.mute[ch] = !st.mute[ch];
-      renderFullPages();
-      renderNowPlayingHome();
+      if (!(st.mute instanceof Set)) st.mute = new Set();
+      if (st.mute.has(ch)) st.mute.delete(ch);
+      else st.mute.add(ch);
+      if (typeof render === 'function') render();
+      else { renderFullPages(); renderNowPlayingHome(); }
     });
     const sBtn = mkFlag('S', isSolo, () => {
-      if (!st.solo) st.solo = {};
-      st.solo[ch] = !st.solo[ch];
-      renderFullPages();
-      renderNowPlayingHome();
+      if (!(st.solo instanceof Set)) st.solo = new Set();
+      if (st.solo.has(ch)) st.solo.delete(ch);
+      else st.solo.add(ch);
+      if (typeof render === 'function') render();
+      else { renderFullPages(); renderNowPlayingHome(); }
     });
 
     btnGrp.append(valEl, mBtn, sBtn);
