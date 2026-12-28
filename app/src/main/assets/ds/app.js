@@ -2779,3 +2779,88 @@ setInterval(() => {
     });
   } catch (_) {}
 }, 250);
+
+
+// === PACK HIT PROFILES & NOUVELLES VARIANTES (sans modifier generateHypnoticMel) ===
+(function initHitProfiles() {
+  if (window._dsHitPackLoaded) return;
+  window._dsHitPackLoaded = true;
+
+  if (typeof PMEL !== 'undefined' && Array.isArray(PMEL)) {
+    [
+      { name: 'Pyramide Loop', mode: 'Mineur', deg: [0, -1, 4, -1, 3, -1, 1, -1, 0, -1, 2, -1, 1, -1, -1, -1] },
+      { name: 'Superhero Motif', mode: 'Phrygien', deg: [0, -1, -1, 4, -1, -1, 3, -1, 0, -1, 1, -1, 0, -1, -1, -1] },
+      { name: 'Void Drone', mode: 'Phrygien', deg: [0, -1, -1, -1, -1, -1, 1, -1, 0, -1, -1, -1, 4, -1, 1, -1] },
+      { name: 'Midnight 11A', mode: 'Harmonique', deg: [4, -1, 3, -1, 2, -1, 0, -1, 4, -1, 6, -1, 4, -1, 0, -1] }
+    ].forEach((m) => {
+      if (!PMEL.some((x) => x && x.name === m.name)) PMEL.push(m);
+    });
+  }
+
+  if (typeof P808 !== 'undefined' && Array.isArray(P808)) {
+    [
+      { name: 'Pyramide Pulse', st: [0, 6, 10, 14], off: [0, 0, 1, -4], sl: 14, prog: [0, 0, -4, -5] },
+      { name: 'Superhero Drop', st: [0, 3, 10, 13], off: [0, 0, -4, 1], sl: 13, prog: [0, -2, -4, -5] },
+      { name: 'Void Crush', st: [0, 10], off: [0, -4], sl: 10, prog: [0, 0, 1, -4] },
+      { name: 'Nocturne Bounce', st: [0, 4, 9, 12, 14], off: [0, 0, 3, -4, 1], sl: 14, prog: [0, -4, -5, -2] }
+    ].forEach((b) => {
+      if (!P808.some((x) => x && x.name === b.name)) P808.push(b);
+    });
+  }
+
+  if (typeof PBEAT !== 'undefined' && Array.isArray(PBEAT)) {
+    [
+      { name: 'Pyramide Tight', hats: [0, 2, 4, 6, 8, 10, 12, 14], rolls: [6, 14] },
+      { name: 'Superhero Pocket', hats: [0, 2, 4, 6, 7, 8, 10, 12, 14, 15], rolls: [10, 15] },
+      { name: 'Void Dry', hats: [0, 4, 8, 12, 14], rolls: [14] },
+      { name: 'Glacial Roll', hats: [0, 1, 2, 4, 6, 8, 9, 10, 12, 14], rolls: [2, 10, 14] }
+    ].forEach((bt) => {
+      if (!PBEAT.some((x) => x && x.name === bt.name)) PBEAT.push(bt);
+    });
+  }
+})();
+
+window.DS_HIT_PROFILES = [
+  { id: 'PYRAMIDE', bpm: 125, insts: ['PIANO', 'KEYS'], plays: ['SEUL', 'CHORD'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
+  { id: 'OMEGA', bpm: 120, insts: ['STRINGS', 'OPERA'], plays: ['HOLD', 'CHORD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'SUPERHERO', bpm: 117, insts: ['OPERA', 'STRINGS'], plays: ['CHORD', 'HOLD'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
+  { id: 'VOID', bpm: 130, insts: ['PLUCK', 'CELLO'], plays: ['SEUL', 'ARP'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'MEMPHIS 130', bpm: 130, insts: ['FLUTE', 'PLUCK'], plays: ['SEUL', 'ARP'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
+];
+
+function applyHitProfileOnGenAll() {
+  try {
+    const L = window._dsLocks || {};
+    const list = window.DS_HIT_PROFILES || [];
+    if (!list.length) return;
+    const prev = window._lastHitProfile || '';
+    const choices = list.length > 1 ? list.filter((p) => p.id !== prev) : list;
+    const prof = choices[Math.floor(Math.random() * choices.length)];
+    window._lastHitProfile = prof.id;
+
+    if (!L.KEY) {
+      st.bpm = prof.bpm;
+      if (typeof KEYS !== 'undefined' && Array.isArray(KEYS) && KEYS.length) {
+        const km = KEYS.filter((k) => k && k.mode === prof.mode);
+        if (km.length) st.key = km[Math.floor(Math.random() * km.length)];
+      }
+    }
+    if (!L.MEL && st.melCfg) {
+      const inst = prof.insts[Math.floor(Math.random() * prof.insts.length)];
+      const play = prof.plays[Math.floor(Math.random() * prof.plays.length)];
+      st.melCfg.inst = inst;
+      st.melInst = inst;
+      st.melCfg.play = play;
+      st.melChord = (play === 'CHORD');
+    }
+    if (!L.BEAT && typeof PBEAT !== 'undefined' && Array.isArray(PBEAT)) {
+      const bt = PBEAT.find((x) => x && x.name === prof.beatName);
+      if (bt) st.banks.BEAT = Array.of(bt);
+    }
+    if (!L['808'] && typeof P808 !== 'undefined' && Array.isArray(P808)) {
+      const b8 = P808.find((x) => x && x.name === prof.b808Name);
+      if (b8) st.banks['808'] = Array.of(b8);
+    }
+    if (typeof showDsToast === 'function') showDsToast('⚡ ' + prof.id + ' · ' + st.bpm + ' BPM · ' + (st.key ? st.key.name.split(' ')[0] : ''));
+  } catch (_) {}
+}

@@ -2,7 +2,7 @@ window.DSEngine = (function () {
   function create(ctx) {
     const sr = ctx.sampleRate;
     const master = ctx.createGain();
-    master.gain.value = 0.38;
+    master.gain.value = 0.26;
 
     const masterHp = ctx.createBiquadFilter();
     masterHp.type = 'highpass';
@@ -12,7 +12,7 @@ window.DSEngine = (function () {
     melBus.type = 'highpass';
     melBus.frequency.value = 145;
     const melGain = ctx.createGain();
-    melGain.gain.value = 2.6;
+    melGain.gain.value = 1.35;
     melBus.connect(melGain).connect(master);
 
     const padBus = ctx.createBiquadFilter();
@@ -21,9 +21,9 @@ window.DSEngine = (function () {
     padBus.connect(master);
 
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.knee.value = 14;
-    comp.ratio.value = 3.0;
+    comp.threshold.value = -8;
+    comp.knee.value = 6;
+    comp.ratio.value = 18;
 
     const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = -3.0;
@@ -43,7 +43,7 @@ window.DSEngine = (function () {
     const bassDuck = ctx.createGain();
     bassDuck.gain.value = 1.0;
     const bassTrim = ctx.createGain();
-    bassTrim.gain.value = 0.56;
+    bassTrim.gain.value = 0.48;
     bassBus.connect(bassShelf).connect(bassDuck).connect(bassTrim).connect(master);
 
     const revGain = ctx.createGain();
@@ -65,8 +65,8 @@ window.DSEngine = (function () {
     dlyLp.connect(dlyHp).connect(comp);
     comp.threshold.value = -8;
     comp.ratio.value = 8;
-    comp.attack.value = 0.003;
-    comp.release.value = 0.14;
+    comp.attack.value = 0.002;
+    comp.release.value = 0.09;
     master.connect(masterHp).connect(comp).connect(ctx.destination);
 
     function makeBuf(sec, fn) {
