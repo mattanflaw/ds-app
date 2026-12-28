@@ -653,7 +653,86 @@ window.DSEngine = (function () {
       return true;
     }
 
+    function playCowbell(t, freq, dark, vol) {
+      // TR-808 Memphis cowbell accordé sur la note (ratio iconique 540:800 = 1:1.481)
+      const dur = 0.24;
+      const baseF = Math.max(260, Math.min(920, freq * 2));
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.linearRampToValueAtTime(0.22 * vol, t + 0.004);
+      out.gain.exponentialRampToValueAtTime(0.07 * vol, t + 0.055);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(dark ? baseF * 1.15 : baseF * 1.45, t);
+      bp.Q.setValueAtTime(2.2, t);
+
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      o1.type = 'square'; o2.type = 'square';
+      o1.frequency.setValueAtTime(baseF, t);
+      o2.frequency.setValueAtTime(baseF * 1.481, t);
+      const g1 = ctx.createGain(); g1.gain.value = 0.45;
+      const g2 = ctx.createGain(); g2.gain.value = 0.42;
+
+      o1.connect(g1).connect(bp);
+      o2.connect(g2).connect(bp);
+      bp.connect(out);
+      out.connect(typeof melBus !== 'undefined' ? melBus : master);
+
+      o1.start(t); o2.start(t);
+      o1.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
+      o1.onended = () => {
+        try { o1.disconnect(); o2.disconnect(); g1.disconnect(); g2.disconnect(); bp.disconnect(); out.disconnect(); } catch (_) {}
+      };
+      return true;
+    }
+
+    function playTapeKeys(t, freq, dark, vol) {
+      // Keys cassette Memphis sombres (léger detune + drift bande lo-fi)
+      const dur = 0.68;
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.linearRampToValueAtTime(0.30 * vol, t + 0.016);
+      out.gain.exponentialRampToValueAtTime(0.11 * vol, t + 0.22);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(dark ? 950 : 1700, t);
+      lp.Q.setValueAtTime(0.9, t);
+
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      o1.type = 'triangle'; o2.type = 'triangle';
+      o1.frequency.setValueAtTime(freq * 1.006, t);
+      o1.frequency.exponentialRampToValueAtTime(freq, t + 0.065);
+      o2.frequency.setValueAtTime(freq * 0.996, t);
+      o2.frequency.exponentialRampToValueAtTime(freq, t + 0.075);
+      o1.detune.setValueAtTime(-9, t);
+      o2.detune.setValueAtTime(9, t);
+
+      const g1 = ctx.createGain(); g1.gain.value = 0.45;
+      const g2 = ctx.createGain(); g2.gain.value = 0.45;
+
+      o1.connect(g1).connect(lp);
+      o2.connect(g2).connect(lp);
+      lp.connect(out);
+      out.connect(typeof melBus !== 'undefined' ? melBus : master);
+      out.connect(revGain);
+
+      o1.start(t); o2.start(t);
+      o1.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
+      o1.onended = () => {
+        try { o1.disconnect(); o2.disconnect(); g1.disconnect(); g2.disconnect(); lp.disconnect(); out.disconnect(); } catch (_) {}
+      };
+      return true;
+    }
+
     function playMelInst(inst, t, freq, dark, vol) {
+      if (inst === 'COWBELL') return playCowbell(t, freq, dark, vol);
+      if (inst === 'TAPE_KEYS') return playTapeKeys(t, freq, dark, vol);
       if (inst === 'OPERA') return playOperaOrch(t, freq, dark, vol);
       if (inst === 'ORGAN') return playOrgan(t, freq, dark, vol);
       if (inst === 'STACC') return playStacc(t, freq, dark, vol);

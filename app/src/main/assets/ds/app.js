@@ -321,7 +321,7 @@ function genAll() {
   // 2. MEL (si non verrouillée)
   if (!keepMel) {
     if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
-    const soloInsts = ['PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE'];
+    const soloInsts = ['COWBELL', 'TAPE_KEYS', 'PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE'];
     const otherInsts = soloInsts.filter((x) => x !== st.melCfg.inst);
     st.melCfg.inst = pick(otherInsts.length ? otherInsts : soloInsts);
     st.melInst = st.melCfg.inst;
@@ -638,7 +638,7 @@ function render() {
     if (d.id === 'MEL') {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center;';
-      const insts = Array.of('PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE');
+      const insts = Array.of('COWBELL', 'TAPE_KEYS', 'PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE');
       const curInst = 'PIANO';
       const ib = document.createElement('button');
       ib.type = 'button'; ib.className = 'mini'; ib.textContent = 'INST: ' + curInst;
@@ -1262,7 +1262,7 @@ function renderFullPages() {
     }
     if (st.libTab === 'MEL') {
       root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
-      root.appendChild(chipRow('INST', Array.of('PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('INST', Array.of('COWBELL', 'TAPE_KEYS', 'PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
       root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
         st.melCfg.play = v;
         st.melChord = v === 'CHORD';
@@ -3858,7 +3858,7 @@ window.generateMemphis100 = function generateMemphis100() {
       else PMEL.unshift(melBank[0]);
     }
 
-    const inst = pick(['PIANO', 'KEYS', 'PLUCK', 'FLUTE']);
+    const inst = pick(['COWBELL', 'TAPE_KEYS', 'COWBELL', 'PLUCK']);
     if (!st.melCfg) st.melCfg = {};
     st.melCfg.inst = inst;
     st.melInst = inst;
@@ -3976,4 +3976,37 @@ window.generateMemphis100 = function generateMemphis100() {
       return _origGenAll();
     };
   }
+})();
+
+
+// === ROUTAGE CENTRAL #termRack (capture : répare tous les boutons de la barre supérieure) ===
+(function installTermRackRouter() {
+  if (window._dsRackRouterInstalled) return;
+  window._dsRackRouterInstalled = true;
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('#termRack .rbtn') : null;
+    if (!btn) return;
+    const t = btn.getAttribute('data-t');
+    if (!t) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const rack = document.getElementById('termRack');
+    if (rack) {
+      rack.querySelectorAll('.rbtn').forEach((b) => b.classList.toggle('on', b === btn));
+    }
+
+    if (t === 'MAIN' || t === 'MIX') {
+      if (typeof openPage === 'function') openPage('MAIN');
+    } else if (t === '808' || t === 'BEAT' || t === 'MEL' || t === 'WAVE' || t === 'FX') {
+      if (typeof openPage === 'function') openPage('LIB', t);
+    } else if (t === 'PAD') {
+      if (typeof openPage === 'function') openPage('PAD');
+    } else if (t === 'KEY') {
+      if (typeof openPage === 'function') openPage('KEY');
+    } else if (t === 'SONG' || t === 'STR') {
+      if (typeof openPage === 'function') openPage('STR');
+    }
+    if (window._dsLogEvent) window._dsLogEvent('NAV', '> open ' + t, 't-ok');
+  }, true);
 })();
