@@ -757,12 +757,12 @@ function render() {
       if (typeof render === 'function') render();
     };
 
-    [['AUTO-MIX', 'AUTO'], ['808+', '808+'], ['MEL+', 'MEL+'], ['SEC', 'SEC']].forEach(([lbl, m]) => {
+    [['MF GEN', 'MF'], ['AUTO-MIX', 'AUTO'], ['808+', '808+'], ['MEL+', 'MEL+'], ['SEC', 'SEC']].forEach(([lbl, m]) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = lbl;
       b.style.cssText = 'background:' + (m === 'AUTO' ? '#991b1b' : '#0a0a0a') + ';color:#f4f4f5;border:1px solid #3f0e0e;border-radius:0;padding:3px 7px;font-size:9px;font-family:monospace;font-weight:700;letter-spacing:0.06em;';
-      b.onclick = () => applyMixPreset(m);
+      b.onclick = () => { if (m === 'MF' && window.applyMafiosoBank) window.applyMafiosoBank(); else applyMixPreset(m); };
       amBtns.appendChild(b);
     });
 
@@ -3336,7 +3336,7 @@ window._dsMajestyProfiles = [
   window._dsMajestyHooked = true;
   const _origProf = applyHitProfileOnGenAll;
   applyHitProfileOnGenAll = function () {
-    if (window._dsGenStyle === 'MAJESTY') {
+    if (window._dsGenStyle === 'MAJESTY') { if (window.applyMafiosoBank) { window.applyMafiosoBank(); return; }
       const L = window._dsLocks || {};
       const list = window._dsMajestyProfiles;
       const prof = list[Math.floor(Math.random() * list.length)];
@@ -3383,7 +3383,7 @@ setInterval(() => {
         const b = document.createElement('button');
         b.type = 'button';
         b.dataset.sv = sv;
-        b.textContent = sv === 'MAJESTY' ? 'MAJESTY (144/160)' : 'MEMPHIS (120/130)';
+        b.textContent = sv === 'MAJESTY' ? 'LUXE MAFIEUX (118-128)' : 'MEMPHIS COLD (120/130)';
         b.style.cssText = 'padding:5px 4px;font-family:monospace;font-size:9px;font-weight:700;letter-spacing:0.06em;border-radius:0;border:1px solid #1f0a0a;background:#050505;color:#71717a;';
         b.onclick = () => {
           window._dsGenStyle = sv;
@@ -4106,3 +4106,51 @@ window.generateMemphis100 = function generateMemphis100() {
     if (window._dsLogEvent) window._dsLogEvent('NAV', '> open ' + t, 't-ok');
   }, true);
 })();
+
+
+// === COMPOSITEUR MEMPHIS COLD CINEMATIC — "LUXE MAFIEUX" (PILIERS 1, 2, 3) ===
+window.generateMafiosoMel = function (variantIdx) {
+  // Cellules courtes éprouvées (4 à 6 notes max sur 16 pas = silences lourds & tension froide)
+  // Degrés mineurs naturels/harmoniques: 0=i, 1=♭2/2, 2=♭3, 3=iv, 4=v, 5=♭6, 6=VII/7
+  const archetypes = [
+    // 1. Chute mélancolique ♭6 -> v avec grand silence
+    { name: 'MF · Ombre ♭6', deg: [0, -1, -1, -1, 5, -1, 4, -1, 0, -1, -1, -1, 5, -1, 4, -1] },
+    // 2. Tension glaciale i -> v -> ♭6 -> v (retenue mafieuse)
+    { name: 'MF · Marbre', deg: [0, -1, -1, 4, -1, -1, 5, -1, 4, -1, -1, -1, 2, -1, 0, -1] },
+    // 3. Phrase hypnotique lente question/réponse
+    { name: 'MF · Sentence', deg: [0, -1, 2, -1, -1, -1, 4, -1, 0, -1, 2, -1, 5, -1, 4, -1] },
+    // 4. Gravité minimale 4 notes (tension demi-ton 1 -> 0)
+    { name: 'MF · Silence', deg: [0, -1, -1, -1, -1, -1, 1, -1, 0, -1, -1, -1, 5, -1, 4, -1] },
+    // 5. Escalade froide puis chute
+    { name: 'MF · Froid IV', deg: [0, -1, 3, -1, -1, -1, 5, -1, 4, -1, -1, -1, 3, -1, 2, -1] },
+    // 6. Répétition obsessionnelle sombre
+    { name: 'MF · Veille', deg: [4, -1, 5, -1, 4, -1, -1, -1, 0, -1, 2, -1, 1, -1, 0, -1] }
+  ];
+  const pick = archetypes[(typeof variantIdx === 'number' ? variantIdx : Math.floor(Math.random() * archetypes.length)) % archetypes.length];
+  const deg = pick.deg.slice();
+  // Micro-variation probabiliste (jamais plus d'1 note modifiée -> garde le motif intact)
+  if (Math.random() < 0.65) {
+    const tail = [12, 13, 14].filter((i) => deg[i] >= 0);
+    if (tail.length) {
+      const idx = tail[tail.length - 1];
+      const opts = [0, 2, 4, 5].filter((d) => d !== deg[idx]);
+      deg[idx] = opts[Math.floor(Math.random() * opts.length)];
+    }
+  }
+  return { name: pick.name, style: 'MEMPHIS', mode: 'Mineur', deg: deg };
+};
+
+// Bouton discret dans la lib/hub pour générer un lot de 4 mélodies "Luxe Mafieux"
+window.applyMafiosoBank = function () {
+  if (typeof st === 'undefined' || !st || !st.banks) return;
+  const ids = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5).slice(0, 4);
+  st.banks.MEL = ids.map((i) => window.generateMafiosoMel(i));
+  st.bpm = [118, 120, 124, 128][Math.floor(Math.random() * 4)];
+  if (st.melCfg) {
+    st.melCfg.play = 'SEUL';
+    if (!['FLUTE', 'PIANO', 'TAPE_KEYS'].includes(st.melCfg.inst)) st.melCfg.inst = 'FLUTE';
+  }
+  st.melChord = false;
+  if (typeof render === 'function') render();
+  if (typeof showDsToast === 'function') showDsToast('LUXE MAFIEUX · ' + st.bpm + ' BPM');
+};
