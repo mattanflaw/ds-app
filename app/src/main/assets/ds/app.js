@@ -2941,3 +2941,180 @@ setInterval(() => {
     }
   } catch (_) {}
 }, 250);
+
+
+// === CONSOLE TERMINAL DSP LIVE (MAIN) ===
+(function installRawTerminalUI() {
+  const oldPad = document.getElementById('dsMainPadCSS');
+  if (oldPad) oldPad.remove();
+  if (document.getElementById('dsRawTermCSS')) return;
+
+  const stEl = document.createElement('style');
+  stEl.id = 'dsRawTermCSS';
+  stEl.textContent = `
+    #dsNowPlaying {
+      background:
+        repeating-linear-gradient(0deg, rgba(220,38,38,0.025) 0px, rgba(220,38,38,0.025) 1px, transparent 1px, transparent 3px),
+        #030202 !important;
+      font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace !important;
+      padding: 6px 8px !important;
+      gap: 6px !important;
+    }
+    #dsNowPlaying #rtLeds {
+      display: grid !important;
+      grid-template-columns: repeat(6, 1fr) !important;
+      gap: 3px !important;
+    }
+    #dsNowPlaying #rtLeds [data-l] {
+      padding: 5px 2px !important;
+      font-size: 9px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.06em !important;
+      border-radius: 1px !important;
+      border: 1px solid #2a1216 !important;
+      text-align: center !important;
+    }
+    #dsNowPlaying #rtStepRow {
+      display: grid !important;
+      grid-template-columns: repeat(16, 1fr) !important;
+      gap: 1px !important;
+    }
+    #dsNowPlaying #dsQuick808Bar {
+      border: 1px solid #2a1216 !important;
+      border-left: 2px solid #dc2626 !important;
+      background: #060304 !important;
+      border-radius: 1px !important;
+      padding: 6px !important;
+      gap: 5px !important;
+    }
+    #dsMainGen808Btn {
+      width: 100%;
+      padding: 8px 8px;
+      border: 1px solid #dc2626;
+      border-radius: 1px;
+      background: #140407;
+      color: #fca5a5;
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-align: left;
+    }
+    #dsMainGen808Btn:active { background: #dc2626; color: #fff; }
+    #dsTermLogWrap {
+      border: 1px solid #2a1216;
+      border-left: 2px solid #dc2626;
+      background: #020101;
+      padding: 6px;
+      font-family: monospace;
+      font-size: 9.5px;
+      line-height: 1.38;
+      color: #9ca3af;
+      flex: 1 1 160px;
+      min-height: 150px;
+      max-height: 280px;
+      overflow-y: auto;
+      white-space: pre;
+    }
+    .t-row { display: block; overflow: hidden; text-overflow: ellipsis; }
+    .t-ts { color: #52525b; }
+    .t-sec { color: #f87171; font-weight: 700; }
+    .t-hot { color: #ef4444; }
+    .t-ok { color: #d4d4d8; }
+    .t-cmd { color: #fca5a5; font-weight: 700; }
+    @keyframes dsBlink { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+    #dsTermCursor { color: #dc2626; animation: dsBlink 0.9s infinite; }
+  `;
+  document.head.appendChild(stEl);
+
+  window._dsTermLines = window._dsTermLines || [];
+  window._dsTermLastKey = '';
+  window._dsLogEvent = function (tag, msg, cls) {
+    try {
+      const t = (typeof ctx !== 'undefined' && ctx) ? ctx.currentTime : 0;
+      const mm = String(Math.floor(t / 60)).padStart(2, '0');
+      const ss = (t % 60).toFixed(2).padStart(5, '0');
+      const line = '<span class="t-row"><span class="t-ts">[' + mm + ':' + ss + ']</span> '
+        + '<span class="' + (cls || 't-ok') + '">' + String(tag).padEnd(4, ' ') + '</span> ' + msg + '</span>';
+      window._dsTermLines.push(line);
+      if (window._dsTermLines.length > 60) window._dsTermLines.splice(0, window._dsTermLines.length - 60);
+    } catch (_) {}
+  };
+  window._dsLogEvent('SYS', 'D.S // TERM DSP READY · STREAM ATTACHED', 't-cmd');
+})();
+
+setInterval(() => {
+  try {
+    if (typeof st === 'undefined' || (st.page && st.page !== 'MAIN')) return;
+    const home = document.getElementById('dsNowPlaying');
+    if (!home) return;
+
+    const gBtn = document.getElementById('dsMainGen808Btn');
+    if (gBtn && !gBtn.dataset.termStyled) {
+      gBtn.dataset.termStyled = '1';
+      gBtn.textContent = '> ./gen_hypno --808 --sync';
+      const origClick = gBtn.onclick;
+      gBtn.onclick = () => {
+        if (window._dsLogEvent) window._dsLogEvent('CMD', '> ./gen_hypno --808 --sync', 't-cmd');
+        if (origClick) origClick();
+      };
+    }
+
+    let wrap = document.getElementById('dsTermLogWrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'dsTermLogWrap';
+      const out = document.createElement('div');
+      out.id = 'dsTermOut';
+      const cur = document.createElement('div');
+      cur.innerHTML = '<span style="color:#52525b;">ds@audio:~$ </span><span id="dsTermCursor">▌</span>';
+      wrap.append(out, cur);
+      home.appendChild(wrap);
+    }
+
+    // Lit les vrais événements audio dans _rtQueue et écrit uniquement quand le pas change
+    const q = window._rtQueue;
+    if (q && q.length && typeof playing !== 'undefined' && playing && typeof ctx !== 'undefined' && ctx) {
+      const now = ctx.currentTime;
+      let ev = null;
+      for (let i = q.length - 1; i >= 0; i--) {
+        if (q[i].t <= now + 0.02) { ev = q[i]; break; }
+      }
+      if (ev) {
+        const key = ev.secIdx + ':' + ev.bar + ':' + ev.sIdx + ':' + ev.bNum;
+        if (key !== window._dsTermLastKey) {
+          window._dsTermLastKey = key;
+          const sec = (st.song && st.song[ev.secIdx]) ? st.song[ev.secIdx] : { name: '—', mode: 'Full', bars: 4 };
+          const isIntro = /intro/i.test(sec.name || '');
+          const c8 = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : null;
+          const cM = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+          const cB = (st.banks && st.banks.BEAT && st.banks.BEAT[0]) ? st.banks.BEAT[0] : null;
+          const s = ev.sIdx;
+          const parts = [];
+          if (!isIntro && c8 && Array.isArray(c8.st) && c8.st.includes(s)) {
+            parts.push('<span class="t-hot">808:HIT' + (c8.sl === s ? '/SL' : '') + '</span>');
+          }
+          if (!isIntro && s === 8) parts.push('CLAP:dry');
+          if (cB && Array.isArray(cB.hats) && cB.hats.includes(s) && (!isIntro || st.introHats !== false)) {
+            parts.push(cB.rolls && cB.rolls.includes(s) ? 'HAT:roll×3' : 'HAT');
+          }
+          if (cM && Array.isArray(cM.deg) && cM.deg[s] >= 0) {
+            parts.push('MEL:' + ((st.melCfg && st.melCfg.inst) || 'PIANO') + '[d' + cM.deg[s] + ']');
+          }
+          const head = '<span class="t-sec">' + String(sec.name || 'SEC').toUpperCase().slice(0, 6).padEnd(6, ' ')
+            + '</span> b' + String((ev.bar || 0) + 1).padStart(2, '0') + '/' + String(sec.bars || 4).padStart(2, '0')
+            + ' s' + String(s).padStart(2, '0');
+          if (parts.length || s % 4 === 0) {
+            window._dsLogEvent('DSP', head + '  ' + (parts.join(' ') || '·'), 't-ok');
+          }
+        }
+      }
+    }
+
+    const outEl = document.getElementById('dsTermOut');
+    if (outEl && window._dsTermLines) {
+      outEl.innerHTML = window._dsTermLines.join('');
+      wrap.scrollTop = wrap.scrollHeight;
+    }
+  } catch (_) {}
+}, 75);
