@@ -2,7 +2,7 @@ window.DSEngine = (function () {
   function create(ctx) {
     const sr = ctx.sampleRate;
     const master = ctx.createGain();
-    master.gain.value = 0.26;
+    master.gain.value = 0.22;
 
     const masterHp = ctx.createBiquadFilter();
     masterHp.type = 'highpass';
@@ -12,7 +12,7 @@ window.DSEngine = (function () {
     melBus.type = 'highpass';
     melBus.frequency.value = 145;
     const melGain = ctx.createGain();
-    melGain.gain.value = 1.35;
+    melGain.gain.value = 0.92;
     melBus.connect(melGain).connect(master);
 
     const padBus = ctx.createBiquadFilter();
@@ -21,9 +21,9 @@ window.DSEngine = (function () {
     padBus.connect(master);
 
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -8;
-    comp.knee.value = 6;
-    comp.ratio.value = 18;
+    comp.threshold.value = -12;
+    comp.knee.value = 12;
+    comp.ratio.value = 12;
 
     const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = -3.0;
@@ -63,10 +63,10 @@ window.DSEngine = (function () {
     dlyHp.type = 'highpass';
     dlyHp.frequency.value = 280;
     dlyLp.connect(dlyHp).connect(comp);
-    comp.threshold.value = -8;
+    comp.threshold.value = -12;
     comp.ratio.value = 8;
-    comp.attack.value = 0.002;
-    comp.release.value = 0.09;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.14;
     master.connect(masterHp).connect(comp).connect(ctx.destination);
 
     function makeBuf(sec, fn) {
@@ -514,10 +514,10 @@ window.DSEngine = (function () {
       lp.type = 'lowpass';
       lp.frequency.setValueAtTime(inst === 'TAPE_KEYS' ? (dark ? 1450 : 2400) : (dark ? 2100 : 5200), t);
       const g = ctx.createGain();
-      const maxDur = Math.min(best.buf.duration / Math.max(0.7, rate), 1.65);
+      const maxDur = Math.min(best.buf.duration / Math.max(0.7, rate), 1.20);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(1.05 * vol, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.32, maxDur));
+      g.gain.linearRampToValueAtTime(0.46 * vol, t + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.28, maxDur));
       s.connect(lp).connect(g);
       g.connect(typeof melBus !== 'undefined' ? melBus : master);
       g.connect(revGain);
@@ -541,7 +541,7 @@ function playSampleInst(inst, t, freq, dark, vol) {
       const g = ctx.createGain();
       const maxDur = Math.min(buf.duration / Math.max(0.5, freq / def.base), inst === 'COWBELL' ? 0.55 : 1.45);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.95 * vol, t + 0.008);
+      g.gain.linearRampToValueAtTime(0.62 * vol, t + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.25, maxDur));
       s.connect(lp).connect(g);
       g.connect(typeof melBus !== 'undefined' ? melBus : master);
