@@ -3395,3 +3395,394 @@ setInterval(() => {
     padSec.appendChild(grid);
   } catch (_) {}
 }, 300);
+
+
+// === POSTE UNIQUE TERMINAL + PAD VISUEL GÉNÉRAL (MAIN) ===
+(function initUnifiedTerminalHub() {
+  if (window._dsUnifiedHubLoaded) return;
+  window._dsUnifiedHubLoaded = true;
+  window._dsGenStyle = window._dsGenStyle || 'MEMPHIS';
+  window._dsExpandedTrack = window._dsExpandedTrack || '';
+
+  if (typeof window._dsLocks === 'undefined') window._dsLocks = {};
+
+  // CSS minimaliste pur (noir mat + rouge sang, zéro néon / glow / gradient)
+  const css = document.createElement('style');
+  css.id = 'dsUnifiedHubCSS';
+  css.textContent = `
+    #dsUnifiedHub {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+    }
+    #dsUnifiedHub * { box-shadow: none !important; text-shadow: none !important; border-radius: 0 !important; }
+    .uh-styles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+    .uh-st {
+      padding: 6px 2px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      border: 1px solid #1f0a0a;
+      background: #050505;
+      color: #71717a;
+      font-family: monospace;
+    }
+    .uh-st.on { border-color: #991b1b; background: #140406; color: #dc2626; }
+    .uh-gen {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #b91c1c;
+      border-left: 3px solid #dc2626;
+      background: #0d0304;
+      color: #f87171;
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-align: left;
+    }
+    .uh-gen:active { background: #7f1d1d; color: #fff; }
+    .uh-matrix { display: flex; flex-direction: column; border: 1px solid #1f0a0a; background: #030303; }
+    .uh-row {
+      display: grid;
+      grid-template-columns: 10px 44px 1fr auto auto;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 6px;
+      border-bottom: 1px solid #120606;
+    }
+    .uh-row:last-child { border-bottom: 0; }
+    .uh-dot { width: 6px; height: 6px; background: #1f0a0a; border: 1px solid #3f1010; }
+    .uh-dot.hot { background: #dc2626; border-color: #dc2626; }
+    .uh-name { font-size: 10px; font-weight: 700; color: #e4e4e7; letter-spacing: 0.08em; }
+    .uh-info { font-size: 9px; color: #71717a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .uh-act {
+      padding: 3px 6px;
+      font-size: 9px;
+      font-family: monospace;
+      border: 1px solid #261010;
+      background: #070404;
+      color: #a1a1aa;
+    }
+    .uh-act.lk { border-color: #991b1b; background: #180507; color: #dc2626; }
+    .uh-grid {
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 2px;
+      padding: 6px;
+      background: #020202;
+      border-bottom: 1px solid #1f0a0a;
+    }
+    .uh-step {
+      height: 24px;
+      padding: 0;
+      border: 1px solid #1f0a0a;
+      background: #070707;
+      color: #52525b;
+      font-size: 8px;
+      font-family: monospace;
+    }
+    .uh-step.beat { border-color: #321313; }
+    .uh-step.on { background: #991b1b; border-color: #dc2626; color: #fff; font-weight: 700; }
+    .uh-chips { display: flex; flex-wrap: wrap; gap: 3px; padding: 6px; background: #020202; border-bottom: 1px solid #1f0a0a; }
+    .uh-chip {
+      padding: 4px 6px;
+      font-size: 8.5px;
+      font-family: monospace;
+      border: 1px solid #1f0a0a;
+      background: #060606;
+      color: #71717a;
+    }
+    .uh-chip.on { border-color: #991b1b; background: #140406; color: #dc2626; }
+  `;
+  document.head.appendChild(css);
+
+  // Étend le générateur par style aux 4 modes (MEMPHIS / MAJESTY / GLACIAL / DRILL)
+  if (typeof applyHitProfileOnGenAll === 'function' && !window._dsStyleHookV2) {
+    window._dsStyleHookV2 = true;
+    const _baseProf = applyHitProfileOnGenAll;
+    applyHitProfileOnGenAll = function () {
+      const sv = window._dsGenStyle || 'MEMPHIS';
+      const L = window._dsLocks || {};
+      if (sv === 'GLACIAL') {
+        if (!L.KEY) {
+          st.bpm = 126;
+          if (typeof KEYS !== 'undefined' && Array.isArray(KEYS)) {
+            const km = KEYS.filter((k) => k && (k.mode === 'Phrygien' || k.mode === 'Harmonique'));
+            if (km.length) st.key = km[Math.floor(Math.random() * km.length)];
+          }
+        }
+        if (!L.MEL && st.melCfg) {
+          const insts = ['PIANO', 'KEYS', 'PLUCK', 'OPERA'];
+          const inst = insts[Math.floor(Math.random() * insts.length)];
+          st.melCfg.inst = inst; st.melInst = inst;
+          st.melCfg.play = 'SEUL'; st.melChord = false;
+        }
+        if (window._dsLogEvent) window._dsLogEvent('CMD', '> ./gen GLACIAL 126 BPM', 't-cmd');
+        if (typeof showDsToast === 'function') showDsToast('❄ GLACIAL · 126 BPM');
+        return;
+      }
+      if (sv === 'DRILL') {
+        if (!L.KEY) {
+          st.bpm = 140;
+          if (typeof KEYS !== 'undefined' && Array.isArray(KEYS)) {
+            const km = KEYS.filter((k) => k && k.mode === 'Phrygien');
+            if (km.length) st.key = km[Math.floor(Math.random() * km.length)];
+          }
+        }
+        if (!L.MEL && st.melCfg) {
+          const insts = ['STACC', 'PLUCK', 'CELLO', 'PIANO'];
+          const inst = insts[Math.floor(Math.random() * insts.length)];
+          st.melCfg.inst = inst; st.melInst = inst;
+          st.melCfg.play = 'SEUL'; st.melChord = false;
+        }
+        if (!L.BEAT && typeof PBEAT !== 'undefined' && Array.isArray(PBEAT)) {
+          const bt = PBEAT.find((x) => x && /drill|roll/i.test(x.name || ''));
+          if (bt) st.banks.BEAT = Array.of(bt);
+        }
+        if (window._dsLogEvent) window._dsLogEvent('CMD', '> ./gen DRILL 140 BPM', 't-cmd');
+        if (typeof showDsToast === 'function') showDsToast('DRILL · 140 BPM');
+        return;
+      }
+      return _baseProf();
+    };
+  }
+})();
+
+function renderUnifiedHub() {
+  if (typeof st === 'undefined' || (st.page && st.page !== 'MAIN')) return;
+  const home = document.getElementById('dsNowPlaying');
+  if (!home) return;
+
+  // Masque l'ancien #dsStyleSplitRow / #dsMainGen808Btn pour éviter les doublons
+  const oldRow = document.getElementById('dsStyleSplitRow');
+  if (oldRow) oldRow.style.display = 'none';
+  const oldGen = document.getElementById('dsMainGen808Btn');
+  if (oldGen) oldGen.style.display = 'none';
+
+  let hub = document.getElementById('dsUnifiedHub');
+  if (!hub) {
+    hub = document.createElement('div');
+    hub.id = 'dsUnifiedHub';
+    const termPanel = document.getElementById('dsTermPanel');
+    if (termPanel) home.insertBefore(hub, termPanel);
+    else home.appendChild(hub);
+  }
+
+  const sv = window._dsGenStyle || 'MEMPHIS';
+  const exp = window._dsExpandedTrack || '';
+  const L = window._dsLocks || {};
+  const sig = sv + '|' + exp + '|' + (st.bpm || 0) + '|' + (st.key ? st.key.name : '') + '|'
+    + ((st.melCfg && st.melCfg.inst) || '') + '|' + JSON.stringify(L) + '|'
+    + ['MEL', '808', 'BEAT', 'WAVE', 'FX'].map((k) => {
+      const it = st.banks && st.banks[k] && st.banks[k][0];
+      return it ? ((it.name || '') + ':' + (it.deg ? it.deg.join(',') : (it.st ? it.st.join(',') : (it.hats ? it.hats.join(',') : '')))) : '';
+    }).join('|');
+  if (hub.dataset.sig === sig) return;
+  hub.dataset.sig = sig;
+  hub.innerHTML = '';
+
+  // 1. Styles (4 pastilles plates)
+  const sRow = document.createElement('div');
+  sRow.className = 'uh-styles';
+  ['MEMPHIS', 'MAJESTY', 'GLACIAL', 'DRILL'].forEach((id) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'uh-st' + (sv === id ? ' on' : '');
+    b.textContent = id;
+    b.onclick = () => {
+      window._dsGenStyle = id;
+      hub.dataset.sig = '';
+      if (window._dsLogEvent) window._dsLogEvent('SYS', 'STYLE -> ' + id, 't-cmd');
+      renderUnifiedHub();
+    };
+    sRow.appendChild(b);
+  });
+  hub.appendChild(sRow);
+
+  // 2. Bouton maître unique
+  const gBtn = document.createElement('button');
+  gBtn.type = 'button';
+  gBtn.className = 'uh-gen';
+  gBtn.textContent = '> ./gen ' + sv + '  [' + (st.bpm || 120) + ' BPM · ' + (st.key ? st.key.name.split(' ')[0] : '—') + ']';
+  gBtn.onclick = () => {
+    if (window._dsLogEvent) window._dsLogEvent('CMD', '> ./gen ' + sv, 't-cmd');
+    if (typeof runGenAllWithStatus === 'function') runGenAllWithStatus(gBtn);
+    else if (typeof genAll === 'function') genAll();
+    hub.dataset.sig = '';
+    setTimeout(renderUnifiedHub, 80);
+  };
+  hub.appendChild(gBtn);
+
+  // 3. Matrice des 5 pistes liées + pad visuel dépliable
+  const mat = document.createElement('div');
+  mat.className = 'uh-matrix';
+
+  const tracks = ['MEL', '808', 'BEAT', 'WAVE', 'FX'];
+  tracks.forEach((tid) => {
+    const it = (st.banks && st.banks[tid] && st.banks[tid][0]) ? st.banks[tid][0] : null;
+    const row = document.createElement('div');
+    row.className = 'uh-row';
+
+    const dot = document.createElement('span');
+    dot.className = 'uh-dot';
+    dot.dataset.uhDot = tid;
+
+    const nm = document.createElement('span');
+    nm.className = 'uh-name';
+    nm.textContent = tid;
+
+    const info = document.createElement('span');
+    info.className = 'uh-info';
+    if (tid === 'MEL') info.textContent = ((st.melCfg && st.melCfg.inst) || 'PIANO') + ' · ' + (it ? (it.name || 'MEL') : '—');
+    else info.textContent = it ? (it.name || tid) : '—';
+
+    const toggleExpand = () => {
+      window._dsExpandedTrack = (exp === tid) ? '' : tid;
+      hub.dataset.sig = '';
+      renderUnifiedHub();
+    };
+    nm.onclick = toggleExpand;
+    info.onclick = toggleExpand;
+
+    const lk = document.createElement('button');
+    lk.type = 'button';
+    lk.className = 'uh-act' + (L[tid] ? ' lk' : '');
+    lk.textContent = L[tid] ? '🔒' : '🔓';
+    lk.onclick = () => {
+      window._dsLocks = window._dsLocks || {};
+      window._dsLocks[tid] = !window._dsLocks[tid];
+      if (window._dsLogEvent) window._dsLogEvent('SYS', 'LOCK ' + tid + ' ' + (window._dsLocks[tid] ? 'ON' : 'OFF'), 't-ok');
+      hub.dataset.sig = '';
+      renderUnifiedHub();
+    };
+
+    const rr = document.createElement('button');
+    rr.type = 'button';
+    rr.className = 'uh-act';
+    rr.textContent = '↻';
+    rr.onclick = () => {
+      if (tid === '808' && typeof match808WithAll === 'function') match808WithAll();
+      else if (typeof rndTrack === 'function') rndTrack(tid);
+      if (typeof render === 'function') render();
+      if (window._dsLogEvent) window._dsLogEvent('SYS', 'REROLL ' + tid, 't-ok');
+      hub.dataset.sig = '';
+      renderUnifiedHub();
+    };
+
+    row.append(dot, nm, info, lk, rr);
+    mat.appendChild(row);
+
+    // Pad visuel général inline (déplié au clic sur le nom de la piste)
+    if (exp === tid && it) {
+      if (tid === 'MEL' && Array.isArray(it.deg)) {
+        const g = document.createElement('div');
+        g.className = 'uh-grid';
+        for (let s = 0; s < 16; s++) {
+          const sb = document.createElement('button');
+          sb.type = 'button';
+          const on = it.deg[s] >= 0;
+          sb.className = 'uh-step' + (s % 4 === 0 ? ' beat' : '') + (on ? ' on' : '');
+          sb.textContent = on ? String(it.deg[s]) : '';
+          sb.onclick = () => {
+            it.deg[s] = on ? -1 : ([0, 1, 2, 4][s % 4] % ((st.key && st.key.sc) ? st.key.sc.length : 7));
+            hub.dataset.sig = '';
+            renderUnifiedHub();
+          };
+          g.appendChild(sb);
+        }
+        mat.appendChild(g);
+      } else if (tid === '808' && Array.isArray(it.st)) {
+        const g = document.createElement('div');
+        g.className = 'uh-grid';
+        for (let s = 0; s < 16; s++) {
+          const sb = document.createElement('button');
+          sb.type = 'button';
+          const on = it.st.includes(s);
+          sb.className = 'uh-step' + (s % 4 === 0 ? ' beat' : '') + (on ? ' on' : '');
+          sb.textContent = (it.sl === s) ? 'S' : (on ? '●' : '');
+          sb.onclick = () => {
+            const idx = it.st.indexOf(s);
+            if (idx >= 0) {
+              it.st.splice(idx, 1);
+              if (Array.isArray(it.off)) it.off.splice(idx, 1);
+            } else {
+              it.st.push(s);
+              it.st.sort((a, b) => a - b);
+              const ni = it.st.indexOf(s);
+              if (Array.isArray(it.off)) it.off.splice(ni, 0, 0);
+            }
+            hub.dataset.sig = '';
+            renderUnifiedHub();
+          };
+          g.appendChild(sb);
+        }
+        mat.appendChild(g);
+      } else if (tid === 'BEAT' && Array.isArray(it.hats)) {
+        const g = document.createElement('div');
+        g.className = 'uh-grid';
+        for (let s = 0; s < 16; s++) {
+          const sb = document.createElement('button');
+          sb.type = 'button';
+          const on = it.hats.includes(s);
+          const rl = Array.isArray(it.rolls) && it.rolls.includes(s);
+          sb.className = 'uh-step' + (s % 4 === 0 ? ' beat' : '') + (on ? ' on' : '');
+          sb.textContent = rl ? '3' : (on ? 'H' : '');
+          sb.onclick = () => {
+            const idx = it.hats.indexOf(s);
+            if (idx >= 0) it.hats.splice(idx, 1);
+            else { it.hats.push(s); it.hats.sort((a, b) => a - b); }
+            hub.dataset.sig = '';
+            renderUnifiedHub();
+          };
+          g.appendChild(sb);
+        }
+        mat.appendChild(g);
+      } else if (tid === 'WAVE' || tid === 'FX') {
+        const pool = tid === 'WAVE' ? (typeof PWAVE !== 'undefined' ? PWAVE : []) : (typeof PFX !== 'undefined' ? PFX : []);
+        const ch = document.createElement('div');
+        ch.className = 'uh-chips';
+        pool.slice(0, 8).forEach((p) => {
+          const cb = document.createElement('button');
+          cb.type = 'button';
+          cb.className = 'uh-chip' + (it === p ? ' on' : '');
+          cb.textContent = p.name || tid;
+          cb.onclick = () => { st.banks[tid] = Array.of(p); hub.dataset.sig = ''; renderUnifiedHub(); };
+          ch.appendChild(cb);
+        });
+        mat.appendChild(ch);
+      }
+    }
+  });
+  hub.appendChild(mat);
+}
+
+setInterval(() => {
+  try {
+    renderUnifiedHub();
+    // Voyants rouges synchronisés sur la lecture live
+    const q = window._rtQueue;
+    if (q && q.length && typeof playing !== 'undefined' && playing && typeof ctx !== 'undefined' && ctx) {
+      const now = ctx.currentTime;
+      let ev = null;
+      for (let i = q.length - 1; i >= 0; i--) { if (q[i].t <= now + 0.02) { ev = q[i]; break; } }
+      if (ev) {
+        const s = ev.sIdx;
+        const cM = st.banks && st.banks.MEL && st.banks.MEL[0];
+        const c8 = st.banks && st.banks['808'] && st.banks['808'][0];
+        const cB = st.banks && st.banks.BEAT && st.banks.BEAT[0];
+        const hot = {
+          MEL: !!(cM && Array.isArray(cM.deg) && cM.deg[s] >= 0),
+          '808': !!(c8 && Array.isArray(c8.st) && c8.st.includes(s)),
+          BEAT: !!(s === 8 || (cB && Array.isArray(cB.hats) && cB.hats.includes(s))),
+          WAVE: s === 0,
+          FX: s === 12
+        };
+        document.querySelectorAll('#dsUnifiedHub [data-uh-dot]').forEach((d) => {
+          d.classList.toggle('hot', !!hot[d.dataset.uhDot]);
+        });
+      }
+    }
+  } catch (_) {}
+}, 180);
