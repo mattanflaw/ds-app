@@ -185,7 +185,8 @@ button:active{transform:scale(.97);background:#1a0b0e}
       } else if (t === 'KEY') {
         if (typeof openPage === 'function') openPage('KEY');
       } else if (t === 'SONG') {
-        if (typeof st !== 'undefined') { st.page = 'MAIN'; if (typeof renderFullPages === 'function') renderFullPages(); }
+        if (typeof openPage === 'function') openPage('STR');
+      }
         document.getElementById('songBtn').click();
       } else if (t === 'PAD') {
         if (typeof openPage === 'function') {

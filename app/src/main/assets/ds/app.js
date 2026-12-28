@@ -3786,3 +3786,11 @@ setInterval(() => {
     }
   } catch (_) {}
 }, 180);
+
+
+setTimeout(() => {
+  try {
+    const sb = document.getElementById('songBtn');
+    if (sb) sb.onclick = () => { if (typeof openPage === 'function') openPage(st.page === 'STR' ? 'MAIN' : 'STR'); };
+  } catch (_) {}
+}, 120);
