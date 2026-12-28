@@ -853,7 +853,7 @@ document.getElementById('songBtn').onclick = () => {
   if (st.songOpen) { st.libOpen = false; st.keyOpen = false; }
   render();
 };
-document.getElementById('gen').onclick = function () { runGenAllWithStatus(this); };
+const _dsGenBtn = document.getElementById('gen'); if (_dsGenBtn) _dsGenBtn.onclick = function () { runGenAllWithStatus(this); };
 document.getElementById('play').onclick = (e) => {
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
   if (ctx.state === 'suspended') ctx.resume();
@@ -2864,3 +2864,72 @@ function applyHitProfileOnGenAll() {
     if (typeof showDsToast === 'function') showDsToast('⚡ ' + prof.id + ' · ' + st.bpm + ' BPM · ' + (st.key ? st.key.name.split(' ')[0] : ''));
   } catch (_) {}
 }
+
+
+(function installMainSurgicalPadUI() {
+  if (document.getElementById('dsMainPadCSS')) return;
+  const stEl = document.createElement('style');
+  stEl.id = 'dsMainPadCSS';
+  stEl.textContent = `
+    #dsNowPlaying #rtLeds {
+      display: grid !important;
+      grid-template-columns: repeat(3, 1fr) !important;
+      gap: 6px !important;
+    }
+    #dsNowPlaying #rtLeds [data-l] {
+      padding: 12px 6px !important;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.14em !important;
+      border-radius: 5px !important;
+      text-align: center !important;
+      transition: background 0.06s, border-color 0.06s, transform 0.06s !important;
+    }
+    #dsNowPlaying #rtStepRow {
+      display: grid !important;
+      grid-template-columns: repeat(16, 1fr) !important;
+      gap: 2px !important;
+      margin: 2px 0 !important;
+    }
+    #dsNowPlaying #dsQuick808Bar {
+      border: 1px solid #4c141c !important;
+      background: #0b0507 !important;
+      padding: 8px !important;
+      gap: 6px !important;
+    }
+    #dsMainGen808Btn {
+      width: 100%;
+      padding: 11px 10px;
+      border: 1px solid #dc2626;
+      background: linear-gradient(180deg, #320a10, #1c0508);
+      color: #fff;
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    #dsMainGen808Btn:active { transform: scale(0.98); background: #4b0d16; }
+  `;
+  document.head.appendChild(stEl);
+})();
+
+setInterval(() => {
+  try {
+    if (typeof st !== 'undefined' && st.page && st.page !== 'MAIN') return;
+    const bar808 = document.getElementById('dsQuick808Bar');
+    if (!bar808) return;
+    if (!document.getElementById('dsMainGen808Btn')) {
+      const btn = document.createElement('button');
+      btn.id = 'dsMainGen808Btn';
+      btn.type = 'button';
+      btn.textContent = '⚡ GEN HYPNO + 808';
+      btn.onclick = () => {
+        if (typeof runGenAllWithStatus === 'function') runGenAllWithStatus(btn);
+        else if (typeof genAll === 'function') genAll();
+      };
+      bar808.insertBefore(btn, bar808.firstChild);
+    }
+  } catch (_) {}
+}, 250);
