@@ -3794,3 +3794,186 @@ setTimeout(() => {
     if (sb) sb.onclick = () => { if (typeof openPage === 'function') openPage(st.page === 'STR' ? 'MAIN' : 'STR'); };
   } catch (_) {}
 }, 120);
+
+
+// === MOTEUR MEMPHIS 100% (mélodie, 808, beat, fond, structure synchronisés) ===
+window.generateMemphis100 = function generateMemphis100() {
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const L = window._dsLocks || {};
+
+  // 1. BPM & Gamme Memphis (strictement sombre : Phrygien / Harmonique)
+  if (!L.KEY) {
+    const bpms = [120, 124, 126, 128, 130, 132];
+    const otherBpms = bpms.filter((b) => b !== st.bpm);
+    st.bpm = pick(otherBpms.length ? otherBpms : bpms);
+    if (typeof KEYS !== 'undefined' && Array.isArray(KEYS) && KEYS.length) {
+      const darkKeys = KEYS.filter((k) => k && (k.mode === 'Phrygien' || k.mode === 'Harmonique'));
+      const pool = darkKeys.length ? darkKeys : KEYS;
+      const otherKeys = pool.filter((k) => !st.key || k.name !== st.key.name);
+      st.key = pick(otherKeys.length ? otherKeys : pool);
+    }
+  }
+
+  const mode = (st.key && st.key.mode) ? st.key.mode : 'Phrygien';
+  const tens = mode === 'Harmonique' ? 6 : 1; // demi-ton glacial vers la tonique
+
+  // 2. Mélodie Memphis 4 mesures (cellules hypnotiques + break/rebuild mesure 4)
+  if (!L.MEL) {
+    const cells = [
+      { name: 'Memphis Creep', deg: [0, -1, tens, -1, 0, -1, 4, -1, 0, -1, tens, -1, 3, -1, tens, -1] },
+      { name: 'Memphis Poly3', deg: [0, -1, -1, 4, -1, -1, tens, -1, 0, -1, -1, 4, -1, -1, 0, -1] },
+      { name: 'Memphis Cold',  deg: [0, -1, 3, -1, 0, -1, -1, tens, 0, -1, 4, -1, tens, -1, 0, -1] },
+      { name: 'Memphis Ghost', deg: [4, -1, -1, tens, -1, 0, -1, -1, 4, -1, 3, -1, tens, -1, 0, -1] }
+    ];
+    const prevMelName = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0].name : '';
+    const mPool = cells.filter((c) => !prevMelName.startsWith(c.name));
+    const base = pick(mPool.length ? mPool : cells);
+
+    const b1 = base.deg.slice();
+    const b2 = base.deg.slice();
+    // Mesure 2 : respiration sur pas 14 ou renvoi vers la tension
+    b2[14] = Math.random() > 0.5 ? tens : -1;
+
+    const b3 = base.deg.slice();
+    // Mesure 3 : léger glissement haut sur pas 6 ou 10
+    if (b3[6] >= 0) b3[6] = 4; else b3[10] = 3;
+
+    const b4 = base.deg.slice();
+    // Mesure 4 : vrai BREAK puis tension avant reconstruction
+    b4[10] = -1; b4[11] = -1; b4[12] = -1; b4[13] = -1;
+    b4[14] = tens; b4[15] = -1;
+
+    const id = Math.floor(10 + Math.random() * 89);
+    const melBank = [
+      { name: base.name + ' A#' + id, style: 'MEMPHIS', mode, deg: b1 },
+      { name: base.name + ' B#' + id, style: 'MEMPHIS', mode, deg: b2 },
+      { name: base.name + ' C#' + id, style: 'MEMPHIS', mode, deg: b3 },
+      { name: base.name + ' BRK#' + id, style: 'MEMPHIS', mode, deg: b4 }
+    ];
+    st.banks.MEL = melBank;
+
+    if (typeof PMEL !== 'undefined' && Array.isArray(PMEL)) {
+      const idx = PMEL.findIndex((x) => x && String(x.name || '').startsWith('Memphis '));
+      if (idx >= 0) PMEL[idx] = melBank[0];
+      else PMEL.unshift(melBank[0]);
+    }
+
+    const inst = pick(['PIANO', 'KEYS', 'PLUCK', 'FLUTE']);
+    if (!st.melCfg) st.melCfg = {};
+    st.melCfg.inst = inst;
+    st.melInst = inst;
+    st.melCfg.play = 'SEUL';
+    st.melChord = false;
+  }
+
+  // 3. 808 Memphis 4 mesures (lourde, sèche, espacée, 1 slide subtil en fin de cycle)
+  if (!L['808']) {
+    const prog = pick([
+      [0, 0, tens === 1 ? 1 : -2, 0],
+      [0, 0, -4, -5],
+      [0, -2, -4, 0],
+      [0, 0, -4, -2]
+    ]);
+    const grooves = [
+      { name: 'Memphis Sub',    st: [0, 10],         off: [0, 0],          sl: -1 },
+      { name: 'Memphis Dread',  st: [0, 6, 12],      off: [0, 0, -4],      sl: 12 },
+      { name: 'Memphis Bounce', st: [0, 4, 10, 14],  off: [0, 0, 0, -4],   sl: 14 },
+      { name: 'Memphis Knock',  st: [0, 7, 10],      off: [0, 0, -5],      sl: -1 }
+    ];
+    const gBase = pick(grooves);
+    const makeBar = (bi, stArr, offArr, slVal) => ({
+      name: gBase.name + ' #' + (bi + 1),
+      style: 'MEMPHIS',
+      st: stArr.slice(),
+      off: offArr.slice(),
+      sl: slVal,
+      prog: prog.slice()
+    });
+    // Mesure 4 : coupe la dernière frappe pour laisser le break respirer
+    const b4St = gBase.st.filter((s) => s < 12);
+    const b4Off = b4St.map((_, i) => gBase.off[i] || 0);
+    st.banks['808'] = [
+      makeBar(0, gBase.st, gBase.off, -1),
+      makeBar(1, gBase.st, gBase.off, gBase.sl),
+      makeBar(2, gBase.st, gBase.off, -1),
+      makeBar(3, b4St.length ? b4St : [0], b4Off.length ? b4Off : [0], b4St.length ? b4St[b4St.length - 1] : -1)
+    ];
+  }
+
+  // 4. BEAT Memphis 100% dry (clap sur 8, rolls chirurgicaux sur 6 / 14)
+  if (!L.BEAT) {
+    const beats = [
+      { name: 'Memphis Classic', style: 'MEMPHIS', hats: [0, 2, 4, 6, 8, 10, 12, 14], rolls: [14] },
+      { name: 'Memphis Stutter', style: 'MEMPHIS', hats: [0, 2, 4, 6, 8, 10, 12, 14, 15], rolls: [6, 14] },
+      { name: 'Memphis Triplet', style: 'MEMPHIS', hats: [0, 2, 4, 6, 7, 8, 10, 12, 14], rolls: [6, 10] },
+      { name: 'Memphis Sparse',  style: 'MEMPHIS', hats: [0, 4, 6, 8, 12, 14], rolls: [14] }
+    ];
+    const bPick = pick(beats);
+    // Mesure 4 : respiration (enlève le hat 4 & 12, garde la relance 14)
+    const bBrk = {
+      name: bPick.name + ' BRK',
+      style: 'MEMPHIS',
+      hats: bPick.hats.filter((h) => h !== 4 && h !== 12),
+      rolls: [14]
+    };
+    st.banks.BEAT = [bPick, bPick, bPick, bBrk];
+  }
+
+  // 5. Fond sombre (WAVE + FX propres, écho uniquement MEL/WAVE)
+  if (!L.WAVE && typeof PWAVE !== 'undefined' && Array.isArray(PWAVE) && PWAVE.length) {
+    st.banks.WAVE = Array.of(pick(PWAVE));
+    if (st.vol) st.vol.WAVE = 0.28;
+  }
+  if (!L.FX) {
+    if (st.fxCfg) {
+      st.fxCfg.rev = 0.22;
+      if (typeof st.fxCfg.delayMix !== 'undefined') st.fxCfg.delayMix = 0.16;
+    }
+  }
+
+  // 6. Structure Memphis authentique (si pas de verrou STR)
+  if (!L.STR && Array.isArray(st.song)) {
+    st.song = [
+      { name: 'Intro',   bars: 4, mode: 'Light' },
+      { name: 'Hook 1',  bars: 8, mode: 'Full' },
+      { name: 'Verse 1', bars: 8, mode: 'Full' },
+      { name: 'Bridge',  bars: 4, mode: 'LPF' },
+      { name: 'Hook 2',  bars: 8, mode: 'Full' },
+      { name: 'Outro',   bars: 4, mode: 'LPF' }
+    ];
+  }
+
+  if (typeof playing !== 'undefined' && !playing) {
+    if (typeof step !== 'undefined') step = 0;
+    if (typeof bar !== 'undefined') bar = 0;
+    if (typeof secIdx !== 'undefined') secIdx = 0;
+  }
+
+  if (window._dsLogEvent) {
+    window._dsLogEvent('MEM', '100% · ' + st.bpm + ' BPM · ' + (st.key ? st.key.name : '') + ' · ' + ((st.melCfg && st.melCfg.inst) || 'PIANO'), 't-cmd');
+  }
+  if (typeof showDsToast === 'function') {
+    showDsToast('MEMPHIS · ' + st.bpm + ' BPM · ' + (st.key ? st.key.name.split(' ')[0] : ''));
+  }
+  if (typeof render === 'function') render();
+  if (typeof renderUnifiedHub === 'function') {
+    const h = document.getElementById('dsUnifiedHub');
+    if (h) h.dataset.sig = '';
+    renderUnifiedHub();
+  }
+};
+
+// Branche generateMemphis100() sur le bouton maître > ./gen MEMPHIS
+(function hookMemphisMasterBtn() {
+  if (window._dsMemphisHooked) return;
+  window._dsMemphisHooked = true;
+  const _origGenAll = typeof genAll === 'function' ? genAll : null;
+  if (_origGenAll) {
+    genAll = function () {
+      if ((window._dsGenStyle || 'MEMPHIS') === 'MEMPHIS') {
+        return window.generateMemphis100();
+      }
+      return _origGenAll();
+    };
+  }
+})();
