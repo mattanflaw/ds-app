@@ -321,7 +321,7 @@ function genAll() {
   // 2. MEL (si non verrouillée)
   if (!keepMel) {
     if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
-    const soloInsts = ['PIANO', 'PLUCK', 'KEYS', 'OPERA', 'STRINGS', 'CELLO', 'FLUTE'];
+    const soloInsts = ['PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE'];
     const otherInsts = soloInsts.filter((x) => x !== st.melCfg.inst);
     st.melCfg.inst = pick(otherInsts.length ? otherInsts : soloInsts);
     st.melInst = st.melCfg.inst;
@@ -638,7 +638,7 @@ function render() {
     if (d.id === 'MEL') {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center;';
-      const insts = Array.of('PIANO', 'PLUCK', 'KEYS', 'OPERA', 'STRINGS', 'CELLO', 'FLUTE');
+      const insts = Array.of('PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE');
       const curInst = 'PIANO';
       const ib = document.createElement('button');
       ib.type = 'button'; ib.className = 'mini'; ib.textContent = 'INST: ' + curInst;
@@ -1262,7 +1262,7 @@ function renderFullPages() {
     }
     if (st.libTab === 'MEL') {
       root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
-      root.appendChild(chipRow('INST', Array.of('PIANO', 'PLUCK', 'KEYS', 'OPERA', 'STRINGS', 'CELLO', 'FLUTE'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('INST', Array.of('PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
       root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
         st.melCfg.play = v;
         st.melChord = v === 'CHORD';
@@ -3186,3 +3186,212 @@ setInterval(() => {
     }
   } catch (_) {}
 }, 75);
+
+
+// === PACK MAJESTY (APASHE) + BIBLIOTHÈQUE CLASSÉE PAR STYLE EN PADS (▶ SÉPARÉ) ===
+(function initMajestyPack() {
+  if (window._dsMajestyLoaded) return;
+  window._dsMajestyLoaded = true;
+  window._dsGenStyle = window._dsGenStyle || 'MEMPHIS';
+  window._dsLibStyleFilter = window._dsLibStyleFilter || 'TOUT';
+
+  if (typeof PMEL !== 'undefined' && Array.isArray(PMEL)) {
+    [
+      { name: 'Majesty Fanfare', style: 'MAJESTY', mode: 'Mineur', deg: [0, -1, 0, -1, 4, -1, 3, -1, 0, -1, 2, -1, 4, -1, 3, -1] },
+      { name: 'Requiem Ostinato', style: 'MAJESTY', mode: 'Harmonique', deg: [0, 4, 2, 4, 0, 4, 3, 4, 1, 4, 2, 4, 6, 4, 0, -1] },
+      { name: 'Crown March', style: 'MAJESTY', mode: 'Phrygien', deg: [0, -1, -1, -1, 1, -1, 4, -1, 0, -1, -1, -1, 3, -1, 1, -1] }
+    ].forEach((m) => { if (!PMEL.some((x) => x && x.name === m.name)) PMEL.push(m); });
+  }
+  if (typeof P808 !== 'undefined' && Array.isArray(P808)) {
+    [
+      { name: 'Imperial Drop', style: 'MAJESTY', st: [0, 6, 12], off: [0, 0, -4], sl: 12, prog: [0, 0, -4, -5] },
+      { name: 'Majesty Pulse', style: 'MAJESTY', st: [0, 4, 10, 14], off: [0, 0, -4, -2], sl: 14, prog: [0, -2, -4, -5] }
+    ].forEach((b) => { if (!P808.some((x) => x && x.name === b.name)) P808.push(b); });
+  }
+  if (typeof PBEAT !== 'undefined' && Array.isArray(PBEAT)) {
+    [
+      { name: 'Cathedral Roll', style: 'MAJESTY', hats: [0, 2, 4, 6, 8, 10, 12, 13, 14, 15], rolls: [6, 13, 15] },
+      { name: 'Imperial March', style: 'MAJESTY', hats: [0, 4, 6, 8, 12, 14], rolls: [14] }
+    ].forEach((bt) => { if (!PBEAT.some((x) => x && x.name === bt.name)) PBEAT.push(bt); });
+  }
+
+  // Classement automatique par style de toutes les variantes existantes
+  window._dsInferStyle = function (item) {
+    if (!item) return 'MEMPHIS';
+    if (item.style) return item.style;
+    const n = String(item.name || '').toLowerCase();
+    if (n.startsWith('hyp ·')) return 'HYPNO';
+    if (/majest|requiem|crown|imperial|cathedr/.test(n)) return 'MAJESTY';
+    if (/drill|uk|slide/.test(n)) return 'DRILL';
+    if (/void|glacial|ice|frost|noir|alley|midnight/.test(n)) return 'GLACIAL';
+    return 'MEMPHIS';
+  };
+})();
+
+// Ajoute le mode MAJESTY séparé (144 / 160 BPM) dans applyHitProfileOnGenAll()
+window._dsMajestyProfiles = [
+  { id: 'MAJESTY 144', bpm: 144, insts: ['ORGAN', 'STACC', 'OPERA'], plays: ['SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Cathedral Roll', b808Name: 'Imperial Drop', melName: 'Requiem Ostinato' },
+  { id: 'MAJESTY 160', bpm: 160, insts: ['STACC', 'ORGAN', 'OPERA'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Imperial March', b808Name: 'Majesty Pulse', melName: 'Majesty Fanfare' },
+  { id: 'CROWN 144', bpm: 144, insts: ['OPERA', 'ORGAN'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Cathedral Roll', b808Name: 'Majesty Pulse', melName: 'Crown March' }
+];
+
+(function hookMajestyIntoProfiles() {
+  if (typeof applyHitProfileOnGenAll !== 'function' || window._dsMajestyHooked) return;
+  window._dsMajestyHooked = true;
+  const _origProf = applyHitProfileOnGenAll;
+  applyHitProfileOnGenAll = function () {
+    if (window._dsGenStyle === 'MAJESTY') {
+      const L = window._dsLocks || {};
+      const list = window._dsMajestyProfiles;
+      const prof = list[Math.floor(Math.random() * list.length)];
+      if (!L.KEY) {
+        st.bpm = prof.bpm;
+        if (typeof KEYS !== 'undefined' && Array.isArray(KEYS)) {
+          const km = KEYS.filter((k) => k && k.mode === prof.mode);
+          if (km.length) st.key = km[Math.floor(Math.random() * km.length)];
+        }
+      }
+      if (!L.MEL && st.melCfg) {
+        const inst = prof.insts[Math.floor(Math.random() * prof.insts.length)];
+        st.melCfg.inst = inst; st.melInst = inst;
+        st.melCfg.play = 'SEUL'; st.melChord = false;
+        const ml = typeof PMEL !== 'undefined' ? PMEL.find((x) => x && x.name === prof.melName) : null;
+        if (ml) st.banks.MEL = Array.of(ml);
+      }
+      if (!L.BEAT && typeof PBEAT !== 'undefined') {
+        const bt = PBEAT.find((x) => x && x.name === prof.beatName);
+        if (bt) st.banks.BEAT = Array.of(bt);
+      }
+      if (!L['808'] && typeof P808 !== 'undefined') {
+        const b8 = P808.find((x) => x && x.name === prof.b808Name);
+        if (b8) st.banks['808'] = Array.of(b8);
+      }
+      if (window._dsLogEvent) window._dsLogEvent('CMD', '> STYLE ' + prof.id + ' (' + prof.bpm + ' BPM)', 't-cmd');
+      if (typeof showDsToast === 'function') showDsToast('♛ ' + prof.id);
+      return;
+    }
+    return _origProf();
+  };
+})();
+
+// UI : sélecteur [MEMPHIS | MAJESTY] sur MAIN + vue bibliothèque classée par style en pads avec bouton ▶ séparé
+setInterval(() => {
+  try {
+    // A. Switch style sur MAIN (BPM séparé)
+    const bar808 = document.getElementById('dsQuick808Bar');
+    if (bar808 && !document.getElementById('dsStyleSplitRow')) {
+      const row = document.createElement('div');
+      row.id = 'dsStyleSplitRow';
+      row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:3px;';
+      ['MEMPHIS', 'MAJESTY'].forEach((sv) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.sv = sv;
+        b.textContent = sv === 'MAJESTY' ? 'MAJESTY (144/160)' : 'MEMPHIS (120/130)';
+        b.style.cssText = 'padding:5px 4px;font-family:monospace;font-size:9px;font-weight:700;letter-spacing:0.06em;border-radius:0;border:1px solid #1f0a0a;background:#050505;color:#71717a;';
+        b.onclick = () => {
+          window._dsGenStyle = sv;
+          if (window._dsLogEvent) window._dsLogEvent('SYS', 'GEN MODE -> ' + sv, 't-cmd');
+          row.querySelectorAll('button').forEach((x) => {
+            const on = x.dataset.sv === sv;
+            x.style.borderColor = on ? '#991b1b' : '#1f0a0a';
+            x.style.background = on ? '#140406' : '#050505';
+            x.style.color = on ? '#dc2626' : '#71717a';
+          });
+        };
+        row.appendChild(b);
+      });
+      bar808.insertBefore(row, bar808.firstChild);
+    }
+    const sRow = document.getElementById('dsStyleSplitRow');
+    if (sRow) {
+      sRow.querySelectorAll('button').forEach((x) => {
+        const on = x.dataset.sv === (window._dsGenStyle || 'MEMPHIS');
+        x.style.borderColor = on ? '#991b1b' : '#1f0a0a';
+        x.style.background = on ? '#140406' : '#050505';
+        x.style.color = on ? '#dc2626' : '#71717a';
+      });
+    }
+
+    // B. Bibliothèque LIB : filtre par style + grille de pads (tap = sélection, ▶ séparé = pré-écoute)
+    if (typeof st === 'undefined' || st.page !== 'LIB') return;
+    const root = document.getElementById('dsFullPage');
+    if (!root) return;
+    const tab = st.libTab || '808';
+    const srcMap = {
+      MEL: (typeof PMEL !== 'undefined' ? PMEL : []),
+      '808': (typeof P808 !== 'undefined' ? P808 : []),
+      BEAT: (typeof PBEAT !== 'undefined' ? PBEAT : []),
+      WAVE: (typeof PWAVE !== 'undefined' ? PWAVE : []),
+      FX: (typeof PFX !== 'undefined' ? PFX : [])
+    };
+    const pool = Array.isArray(srcMap[tab]) ? srcMap[tab] : [];
+    const filter = window._dsLibStyleFilter || 'TOUT';
+
+    let padSec = document.getElementById('dsLibPadSection');
+    const sig = tab + '|' + filter + '|' + pool.length + '|' + ((st.banks[tab] || []).map((x) => x && x.name).join(','));
+    if (padSec && padSec.dataset.sig === sig) return;
+
+    if (!padSec) {
+      padSec = document.createElement('div');
+      padSec.id = 'dsLibPadSection';
+      padSec.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin:6px 0;padding:6px;border:1px solid #1f0a0a;background:#030303;';
+      root.appendChild(padSec);
+    }
+    padSec.dataset.sig = sig;
+    padSec.innerHTML = '';
+
+    // Barre filtres style
+    const fBar = document.createElement('div');
+    fBar.style.cssText = 'display:flex;gap:3px;flex-wrap:wrap;';
+    ['TOUT', 'MEMPHIS', 'MAJESTY', 'GLACIAL', 'DRILL', 'HYPNO'].forEach((sf) => {
+      const fb = document.createElement('button');
+      fb.type = 'button';
+      const on = filter === sf;
+      fb.style.cssText = 'padding:4px 7px;font-family:monospace;font-size:9px;font-weight:700;border-radius:0;border:1px solid ' + (on ? '#991b1b' : '#1f0a0a') + ';background:' + (on ? '#140406' : '#050505') + ';color:' + (on ? '#dc2626' : '#71717a') + ';';
+      fb.textContent = sf;
+      fb.onclick = () => { window._dsLibStyleFilter = sf; padSec.dataset.sig = ''; };
+      fBar.appendChild(fb);
+    });
+    padSec.appendChild(fBar);
+
+    // Grille de pads minimalistes (2 colonnes, bouton ▶ séparé à droite)
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;';
+    const filtered = pool.filter((it) => filter === 'TOUT' || window._dsInferStyle(it) === filter);
+    filtered.forEach((it) => {
+      const sel = Array.isArray(st.banks[tab]) && st.banks[tab].includes(it);
+      const cell = document.createElement('div');
+      cell.style.cssText = 'display:flex;border:1px solid ' + (sel ? '#991b1b' : '#1f0a0a') + ';background:' + (sel ? '#140406' : '#060606') + ';';
+
+      const main = document.createElement('button');
+      main.type = 'button';
+      main.style.cssText = 'flex:1;min-width:0;text-align:left;padding:7px 6px;border:0;background:transparent;color:' + (sel ? '#f87171' : '#a1a1aa') + ';font-family:monospace;font-size:9.5px;';
+      main.innerHTML = '<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;">' + (it.name || tab) + '</div>'
+        + '<div style="font-size:8px;color:#52525b;">' + window._dsInferStyle(it) + '</div>';
+      main.onclick = () => {
+        if (typeof toggleBankItem === 'function') toggleBankItem(tab, it);
+        padSec.dataset.sig = '';
+      };
+
+      const pv = document.createElement('button');
+      pv.type = 'button';
+      pv.textContent = '▶';
+      pv.style.cssText = 'width:28px;border:0;border-left:1px solid #1f0a0a;background:#090303;color:#b91c1c;font-family:monospace;font-size:10px;';
+      pv.onclick = (e) => {
+        e.stopPropagation();
+        if (typeof previewLibItem === 'function') previewLibItem(tab, it);
+      };
+
+      cell.append(main, pv);
+      grid.appendChild(cell);
+    });
+    if (!filtered.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'grid-column:1/-1;font-family:monospace;font-size:9px;color:#52525b;padding:6px;';
+      empty.textContent = 'Aucune variante dans ' + filter;
+      grid.appendChild(empty);
+    }
+    padSec.appendChild(grid);
+  } catch (_) {}
+}, 300);

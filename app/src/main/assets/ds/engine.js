@@ -570,8 +570,93 @@ window.DSEngine = (function () {
       return true;
     }
 
+    function playOrgan(t, freq, dark, vol) {
+      const dur = 1.25;
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.linearRampToValueAtTime(0.24 * vol, t + 0.045);
+      out.gain.exponentialRampToValueAtTime(0.18 * vol, t + 0.45);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(dark ? 900 : 1950, t);
+      lp.Q.setValueAtTime(0.7, t);
+
+      // Tuyaux d'orgue purs : sous-octave + fondamentale + octave (zéro sawtooth)
+      const pipes = [
+        { mul: 0.5, type: 'sine', g: 0.34 },
+        { mul: 1.0, type: 'triangle', g: 0.44 },
+        { mul: 2.0, type: 'sine', g: 0.16 }
+      ];
+      const nodes = [];
+      pipes.forEach((p) => {
+        const o = ctx.createOscillator();
+        const og = ctx.createGain();
+        o.type = p.type;
+        o.frequency.setValueAtTime(Math.max(55, freq * p.mul), t);
+        og.gain.value = p.g;
+        o.connect(og).connect(lp);
+        o.start(t);
+        o.stop(t + dur + 0.03);
+        nodes.push(o, og);
+      });
+
+      lp.connect(out);
+      out.connect(typeof melBus !== 'undefined' ? melBus : master);
+      out.connect(revGain);
+      nodes[0].onended = () => {
+        try { nodes.forEach((n) => n.disconnect()); lp.disconnect(); out.disconnect(); } catch (_) {}
+      };
+      return true;
+    }
+
+    function playStacc(t, freq, dark, vol) {
+      const dur = 0.32;
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.linearRampToValueAtTime(0.32 * vol, t + 0.014);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(dark ? 1100 : 2400, t);
+      lp.Q.setValueAtTime(0.9, t);
+
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      const o3 = ctx.createOscillator();
+      o1.type = 'triangle'; o2.type = 'triangle'; o3.type = 'sine';
+      o1.frequency.setValueAtTime(freq, t); o1.detune.setValueAtTime(-3, t);
+      o2.frequency.setValueAtTime(freq, t); o2.detune.setValueAtTime(3, t);
+      o3.frequency.setValueAtTime(freq * 2, t);
+      const g1 = ctx.createGain(); g1.gain.value = 0.42;
+      const g2 = ctx.createGain(); g2.gain.value = 0.42;
+      const g3 = ctx.createGain(); g3.gain.value = 0.14;
+      o1.connect(g1).connect(lp);
+      o2.connect(g2).connect(lp);
+      o3.connect(g3).connect(lp);
+
+      lp.connect(out);
+      out.connect(typeof melBus !== 'undefined' ? melBus : master);
+      out.connect(revGain);
+
+      o1.start(t); o2.start(t); o3.start(t);
+      o1.stop(t + dur + 0.02); o2.stop(t + dur + 0.02); o3.stop(t + dur + 0.02);
+      o1.onended = () => {
+        try {
+          o1.disconnect(); o2.disconnect(); o3.disconnect();
+          g1.disconnect(); g2.disconnect(); g3.disconnect();
+          lp.disconnect(); out.disconnect();
+        } catch (_) {}
+      };
+      return true;
+    }
+
     function playMelInst(inst, t, freq, dark, vol) {
       if (inst === 'OPERA') return playOperaOrch(t, freq, dark, vol);
+      if (inst === 'ORGAN') return playOrgan(t, freq, dark, vol);
+      if (inst === 'STACC') return playStacc(t, freq, dark, vol);
       if (playSampleInst(inst, t, freq, dark, vol)) return;
       if (inst === 'PLUCK') return playPluck(t, freq, dark, vol);
       if (inst === 'KEYS') return playKeys(t, freq, dark, vol);
