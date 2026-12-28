@@ -498,7 +498,20 @@ function schedule(sIdx, t, bNum) {
     }
   }
   ensureExtraState();
-  if (!isIntro && sIdx === 0 && audible('WAVE') && eng && eng.pad) eng.pad(t, st.key.root * 2 * Math.pow(2, (typeof get808EmoShift === 'function' ? get808EmoShift(cur8, bNum) : 0) / 12), (60 / st.bpm) * 3.9, st.vol.WAVE, bNum);
+  if (!isIntro && sIdx === 0 && audible('WAVE') && eng && eng.pad) {
+      const _rawW = typeof get808EmoShift === 'function' ? get808EmoShift(cur8, bNum) : 0;
+      const _scW = (st.key && Array.isArray(st.key.sc) && st.key.sc.length) ? st.key.sc : [0, 2, 3, 5, 7, 8, 10];
+      // Snap strict à la gamme (zéro fausse note / zéro décalage)
+      const _modW = ((_rawW % 12) + 12) % 12;
+      let _bestW = 0, _bestD = 99;
+      _scW.forEach((sv) => { const d = Math.min(Math.abs(_modW - sv), 12 - Math.abs(_modW - sv)); if (d < _bestD) { _bestD = d; _bestW = sv; } });
+      const _octW = _rawW < -6 ? -12 : 0;
+      const _wFreq = st.key.root * 2 * Math.pow(2, (_bestW + _octW) / 12);
+      // Break/rebuild : sur la 4e mesure (isBreakBar), la wave coupe plus court et respire
+      const _wDur = isBreakBar ? (60 / st.bpm) * 1.8 : (60 / st.bpm) * 3.6;
+      const _wVol = isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE;
+      eng.pad(t, _wFreq, _wDur, _wVol, bNum);
+    }
   if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) eng.fxHit(t, st.vol.FX);
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
     const d = curM.deg.at(half ? sIdx / 2 : sIdx);
@@ -2943,35 +2956,40 @@ setInterval(() => {
 }, 250);
 
 
-// === CONSOLE TERMINAL DSP LIVE (MAIN) ===
+// === CONSOLE TERMINAL DSP LIVE (MAIN — minimaliste noir & rouge sang, minimisable) ===
 (function installRawTerminalUI() {
+  const oldCss = document.getElementById('dsRawTermCSS');
+  if (oldCss) oldCss.remove();
   const oldPad = document.getElementById('dsMainPadCSS');
   if (oldPad) oldPad.remove();
-  if (document.getElementById('dsRawTermCSS')) return;
 
   const stEl = document.createElement('style');
   stEl.id = 'dsRawTermCSS';
   stEl.textContent = `
     #dsNowPlaying {
-      background:
-        repeating-linear-gradient(0deg, rgba(220,38,38,0.025) 0px, rgba(220,38,38,0.025) 1px, transparent 1px, transparent 3px),
-        #030202 !important;
+      background: #020202 !important;
       font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace !important;
       padding: 6px 8px !important;
       gap: 6px !important;
+      box-shadow: none !important;
+    }
+    #dsNowPlaying * {
+      box-shadow: none !important;
+      text-shadow: none !important;
     }
     #dsNowPlaying #rtLeds {
       display: grid !important;
       grid-template-columns: repeat(6, 1fr) !important;
-      gap: 3px !important;
+      gap: 2px !important;
     }
     #dsNowPlaying #rtLeds [data-l] {
       padding: 5px 2px !important;
       font-size: 9px !important;
       font-weight: 700 !important;
       letter-spacing: 0.06em !important;
-      border-radius: 1px !important;
-      border: 1px solid #2a1216 !important;
+      border-radius: 0 !important;
+      border: 1px solid #1f0a0a !important;
+      background: #060606 !important;
       text-align: center !important;
     }
     #dsNowPlaying #rtStepRow {
@@ -2980,55 +2998,81 @@ setInterval(() => {
       gap: 1px !important;
     }
     #dsNowPlaying #dsQuick808Bar {
-      border: 1px solid #2a1216 !important;
-      border-left: 2px solid #dc2626 !important;
-      background: #060304 !important;
-      border-radius: 1px !important;
+      border: 1px solid #1f0a0a !important;
+      border-left: 2px solid #991b1b !important;
+      background: #050505 !important;
+      border-radius: 0 !important;
       padding: 6px !important;
       gap: 5px !important;
     }
     #dsMainGen808Btn {
       width: 100%;
-      padding: 8px 8px;
-      border: 1px solid #dc2626;
-      border-radius: 1px;
-      background: #140407;
-      color: #fca5a5;
+      padding: 8px;
+      border: 1px solid #991b1b;
+      border-radius: 0;
+      background: #0c0304;
+      color: #dc2626;
       font-family: monospace;
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       text-align: left;
     }
-    #dsMainGen808Btn:active { background: #dc2626; color: #fff; }
-    #dsTermLogWrap {
-      border: 1px solid #2a1216;
-      border-left: 2px solid #dc2626;
-      background: #020101;
-      padding: 6px;
+    #dsMainGen808Btn:active { background: #7f1d1d; color: #fff; }
+    #dsTermPanel {
+      border: 1px solid #1f0a0a;
+      border-left: 2px solid #7f1d1d;
+      background: #030303;
       font-family: monospace;
+      display: flex;
+      flex-direction: column;
+    }
+    #dsTermHead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 6px;
+      border-bottom: 1px solid #160707;
+      background: #060303;
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      color: #71717a;
+    }
+    #dsTermToggleBtn {
+      border: 1px solid #3f1010;
+      background: #090303;
+      color: #b91c1c;
+      font-family: monospace;
+      font-size: 9px;
+      padding: 2px 6px;
+      border-radius: 0;
+    }
+    #dsTermLogWrap {
+      padding: 6px;
       font-size: 9.5px;
       line-height: 1.38;
-      color: #9ca3af;
-      flex: 1 1 160px;
-      min-height: 150px;
-      max-height: 280px;
+      color: #71717a;
+      min-height: 120px;
+      max-height: 230px;
       overflow-y: auto;
       white-space: pre;
     }
+    #dsTermLogWrap.min { display: none !important; }
     .t-row { display: block; overflow: hidden; text-overflow: ellipsis; }
-    .t-ts { color: #52525b; }
-    .t-sec { color: #f87171; font-weight: 700; }
-    .t-hot { color: #ef4444; }
-    .t-ok { color: #d4d4d8; }
-    .t-cmd { color: #fca5a5; font-weight: 700; }
+    .t-ts { color: #3f3f46; }
+    .t-sec { color: #b91c1c; font-weight: 700; }
+    .t-hot { color: #dc2626; }
+    .t-ok { color: #a1a1aa; }
+    .t-cmd { color: #dc2626; font-weight: 700; }
     @keyframes dsBlink { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
-    #dsTermCursor { color: #dc2626; animation: dsBlink 0.9s infinite; }
+    #dsTermCursor { color: #991b1b; animation: dsBlink 1s infinite; }
   `;
   document.head.appendChild(stEl);
 
   window._dsTermLines = window._dsTermLines || [];
   window._dsTermLastKey = '';
+  if (typeof window._dsTermMin === 'undefined') window._dsTermMin = false;
+
   window._dsLogEvent = function (tag, msg, cls) {
     try {
       const t = (typeof ctx !== 'undefined' && ctx) ? ctx.currentTime : 0;
@@ -3040,7 +3084,9 @@ setInterval(() => {
       if (window._dsTermLines.length > 60) window._dsTermLines.splice(0, window._dsTermLines.length - 60);
     } catch (_) {}
   };
-  window._dsLogEvent('SYS', 'D.S // TERM DSP READY · STREAM ATTACHED', 't-cmd');
+  if (!window._dsTermLines.length) {
+    window._dsLogEvent('SYS', 'D.S // TERM DSP READY', 't-cmd');
+  }
 })();
 
 setInterval(() => {
@@ -3060,19 +3106,38 @@ setInterval(() => {
       };
     }
 
-    let wrap = document.getElementById('dsTermLogWrap');
-    if (!wrap) {
-      wrap = document.createElement('div');
+    let panel = document.getElementById('dsTermPanel');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'dsTermPanel';
+      const head = document.createElement('div');
+      head.id = 'dsTermHead';
+      const title = document.createElement('span');
+      title.textContent = 'DSP // LOG';
+      const tgl = document.createElement('button');
+      tgl.id = 'dsTermToggleBtn';
+      tgl.type = 'button';
+      tgl.onclick = () => {
+        window._dsTermMin = !window._dsTermMin;
+        const lw = document.getElementById('dsTermLogWrap');
+        if (lw) lw.classList.toggle('min', window._dsTermMin);
+        tgl.textContent = window._dsTermMin ? '[+] TERM' : '[–] TERM';
+      };
+      tgl.textContent = window._dsTermMin ? '[+] TERM' : '[–] TERM';
+      head.append(title, tgl);
+
+      const wrap = document.createElement('div');
       wrap.id = 'dsTermLogWrap';
+      if (window._dsTermMin) wrap.classList.add('min');
       const out = document.createElement('div');
       out.id = 'dsTermOut';
       const cur = document.createElement('div');
-      cur.innerHTML = '<span style="color:#52525b;">ds@audio:~$ </span><span id="dsTermCursor">▌</span>';
+      cur.innerHTML = '<span style="color:#3f3f46;">ds:~$ </span><span id="dsTermCursor">▌</span>';
       wrap.append(out, cur);
-      home.appendChild(wrap);
+      panel.append(head, wrap);
+      home.appendChild(panel);
     }
 
-    // Lit les vrais événements audio dans _rtQueue et écrit uniquement quand le pas change
     const q = window._rtQueue;
     if (q && q.length && typeof playing !== 'undefined' && playing && typeof ctx !== 'undefined' && ctx) {
       const now = ctx.currentTime;
@@ -3086,21 +3151,23 @@ setInterval(() => {
           window._dsTermLastKey = key;
           const sec = (st.song && st.song[ev.secIdx]) ? st.song[ev.secIdx] : { name: '—', mode: 'Full', bars: 4 };
           const isIntro = /intro/i.test(sec.name || '');
+          const isBrk = (ev.bNum >= 4 && ev.bNum % 4 === 3);
           const c8 = (st.banks && st.banks['808'] && st.banks['808'][0]) ? st.banks['808'][0] : null;
           const cM = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
           const cB = (st.banks && st.banks.BEAT && st.banks.BEAT[0]) ? st.banks.BEAT[0] : null;
           const s = ev.sIdx;
           const parts = [];
           if (!isIntro && c8 && Array.isArray(c8.st) && c8.st.includes(s)) {
-            parts.push('<span class="t-hot">808:HIT' + (c8.sl === s ? '/SL' : '') + '</span>');
+            parts.push('<span class="t-hot">808' + (c8.sl === s ? ':SL' : '') + '</span>');
           }
-          if (!isIntro && s === 8) parts.push('CLAP:dry');
+          if (!isIntro && s === 8) parts.push('CLAP');
           if (cB && Array.isArray(cB.hats) && cB.hats.includes(s) && (!isIntro || st.introHats !== false)) {
-            parts.push(cB.rolls && cB.rolls.includes(s) ? 'HAT:roll×3' : 'HAT');
+            parts.push(cB.rolls && cB.rolls.includes(s) ? 'HAT×3' : 'HAT');
           }
           if (cM && Array.isArray(cM.deg) && cM.deg[s] >= 0) {
-            parts.push('MEL:' + ((st.melCfg && st.melCfg.inst) || 'PIANO') + '[d' + cM.deg[s] + ']');
+            parts.push('MEL:d' + cM.deg[s]);
           }
+          if (isBrk && s === 0) parts.push('<span class="t-hot">BRK</span>');
           const head = '<span class="t-sec">' + String(sec.name || 'SEC').toUpperCase().slice(0, 6).padEnd(6, ' ')
             + '</span> b' + String((ev.bar || 0) + 1).padStart(2, '0') + '/' + String(sec.bars || 4).padStart(2, '0')
             + ' s' + String(s).padStart(2, '0');
@@ -3112,9 +3179,10 @@ setInterval(() => {
     }
 
     const outEl = document.getElementById('dsTermOut');
-    if (outEl && window._dsTermLines) {
+    const wrapEl = document.getElementById('dsTermLogWrap');
+    if (outEl && wrapEl && !window._dsTermMin && window._dsTermLines) {
       outEl.innerHTML = window._dsTermLines.join('');
-      wrap.scrollTop = wrap.scrollHeight;
+      wrapEl.scrollTop = wrapEl.scrollHeight;
     }
   } catch (_) {}
 }, 75);
