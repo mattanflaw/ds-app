@@ -32,6 +32,8 @@ function flushOldNotesAndReset() {
 
 window._ds808Logic = window._ds808Logic || 'EMOT'; // 'PEDAL' | 'EMOT' | 'FOLLOW'
 // === SOURCE DE VÉRITÉ HARMONIQUE UNIQUE (MEMPHIS COLD CINEMATIC TRAP) ===
+const _ELITE_INSTS = ['FLUTE', 'PIANO', 'TAPE_KEYS'];
+if (typeof st !== 'undefined' && st.melCfg && !_ELITE_INSTS.includes(st.melCfg.inst)) st.melCfg.inst = 'FLUTE';
 window.getBarHarmony = function (c8, bNum) {
   const sc = (st && st.key && Array.isArray(st.key.sc) && st.key.sc.length >= 5)
     ? st.key.sc
@@ -359,7 +361,7 @@ function genAll() {
   // 2. MEL (si non verrouillée)
   if (!keepMel) {
     if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
-    const soloInsts = ['COWBELL', 'TAPE_KEYS', 'PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE'];
+    const soloInsts = ['FLUTE', 'PIANO', 'TAPE_KEYS'];
     const otherInsts = soloInsts.filter((x) => x !== st.melCfg.inst);
     st.melCfg.inst = pick(otherInsts.length ? otherInsts : soloInsts);
     st.melInst = st.melCfg.inst;
@@ -559,7 +561,7 @@ function schedule(sIdx, t, bNum) {
         const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
         const _melSecBoost = (isIntro || light || /outro/i.test(sec.name)) ? 1.45 : 1.0;
         const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVel * _melSecBoost), 0.14);
-        if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
+        if (eng.melInst) eng.melInst((st.melCfg && ['FLUTE','PIANO','TAPE_KEYS'].includes(st.melCfg.inst)) ? st.melCfg.inst : 'FLUTE', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
       };
       pv(f, 1.0, 0);
       const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
@@ -1354,7 +1356,7 @@ function renderFullPages() {
     }
     if (st.libTab === 'MEL') {
       root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
-      root.appendChild(chipRow('INST', Array.of('COWBELL', 'TAPE_KEYS', 'PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('INST', Array.of('FLUTE', 'PIANO', 'TAPE_KEYS'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
       root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
         st.melCfg.play = v;
         st.melChord = v === 'CHORD';
@@ -2938,11 +2940,11 @@ setInterval(() => {
 })();
 
 window.DS_HIT_PROFILES = [
-  { id: 'PYRAMIDE', bpm: 125, insts: ['PIANO', 'KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
-  { id: 'OMEGA', bpm: 120, insts: ['STRINGS', 'OPERA'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
-  { id: 'SUPERHERO', bpm: 117, insts: ['OPERA', 'STRINGS'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
-  { id: 'VOID', bpm: 130, insts: ['PLUCK', 'CELLO'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
-  { id: 'MEMPHIS 130', bpm: 130, insts: ['FLUTE', 'PLUCK'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
+  { id: 'PYRAMIDE', bpm: 125, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
+  { id: 'OMEGA', bpm: 120, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'SUPERHERO', bpm: 117, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
+  { id: 'VOID', bpm: 130, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'MEMPHIS 130', bpm: 130, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
 ];
 
 function applyHitProfileOnGenAll() {
@@ -3326,9 +3328,9 @@ setInterval(() => {
 
 // Ajoute le mode MAJESTY séparé (144 / 160 BPM) dans applyHitProfileOnGenAll()
 window._dsMajestyProfiles = [
-  { id: 'MAJESTY 144', bpm: 144, insts: ['ORGAN', 'STACC', 'OPERA'], plays: ['SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Cathedral Roll', b808Name: 'Imperial Drop', melName: 'Requiem Ostinato' },
-  { id: 'MAJESTY 160', bpm: 160, insts: ['STACC', 'ORGAN', 'OPERA'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Imperial March', b808Name: 'Majesty Pulse', melName: 'Majesty Fanfare' },
-  { id: 'CROWN 144', bpm: 144, insts: ['OPERA', 'ORGAN'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Cathedral Roll', b808Name: 'Majesty Pulse', melName: 'Crown March' }
+  { id: 'MAJESTY 144', bpm: 144, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Cathedral Roll', b808Name: 'Imperial Drop', melName: 'Requiem Ostinato' },
+  { id: 'MAJESTY 160', bpm: 160, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Imperial March', b808Name: 'Majesty Pulse', melName: 'Majesty Fanfare' },
+  { id: 'CROWN 144', bpm: 144, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Cathedral Roll', b808Name: 'Majesty Pulse', melName: 'Crown March' }
 ];
 
 (function hookMajestyIntoProfiles() {

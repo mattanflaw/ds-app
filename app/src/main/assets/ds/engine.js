@@ -429,7 +429,9 @@ window.DSEngine = (function () {
       CELLO: { base: 130.81, files: Array.of('cello.mp3', 'cello.ogg', 'cello.wav') },
       PLUCK: { base: 261.63, files: Array.of('pluck.mp3', 'pluck.ogg', 'pluck.wav') },
       KEYS: { base: 261.63, files: Array.of('keys.mp3', 'keys.ogg', 'keys.wav') },
-      STRINGS: { base: 261.63, files: Array.of('strings.mp3', 'strings.ogg', 'strings.wav') }
+      STRINGS: { base: 261.63, files: Array.of('strings.mp3', 'strings.ogg', 'strings.wav') },
+        COWBELL: { base: 523.25, files: Array.of('cowbell.mp3', 'cowbell.wav') },
+        TAPE_KEYS: { base: 261.63, files: Array.of('tape_keys.mp3', 'tape_keys.wav') }
     };
     const sampleBufs = (window._dsLoadedSampleBufs = window._dsLoadedSampleBufs || {});
     let samplesLoaded = false;
@@ -461,7 +463,72 @@ window.DSEngine = (function () {
     }
     loadSamples();
 
-    function playSampleInst(inst, t, freq, dark, vol) {
+        // === MULTISAMPLING STUDIO (Salamander C3..C5 : max ±3 demi-tons) ===
+    const MULTI_DEFS = {
+      PIANO: [
+        { base: 130.81, file: 'p_c3.mp3' },
+        { base: 185.00, file: 'p_fs3.mp3' },
+        { base: 261.63, file: 'p_c4.mp3' },
+        { base: 369.99, file: 'p_fs4.mp3' },
+        { base: 523.25, file: 'p_c5.mp3' }
+      ],
+      TAPE_KEYS: [
+        { base: 130.81, file: 't_c3.mp3' },
+        { base: 185.00, file: 't_fs3.mp3' },
+        { base: 261.63, file: 't_c4.mp3' },
+        { base: 369.99, file: 't_fs4.mp3' },
+        { base: 523.25, file: 't_c5.mp3' }
+      ]
+    };
+    const multiBufs = (window._dsMultiBufs = window._dsMultiBufs || {});
+    function loadMultiSamples() {
+      if (!window.AndroidExport || !window.AndroidExport.readSampleB64) return;
+      Object.keys(MULTI_DEFS).forEach((inst) => {
+        if (!multiBufs[inst]) multiBufs[inst] = [];
+        if (multiBufs[inst].length) return;
+        MULTI_DEFS[inst].forEach((zone) => {
+          const b64 = window.AndroidExport.readSampleB64(zone.file);
+          if (b64 && b64.length > 200) {
+            ctx.decodeAudioData(b64ToBuf(b64))
+              .then((ab) => { multiBufs[inst].push({ base: zone.base, buf: ab }); })
+              .catch(() => {});
+          }
+        });
+      });
+    }
+    loadMultiSamples();
+
+    function playMultiSample(inst, t, freq, dark, vol) {
+      const zones = multiBufs[inst];
+      if (!zones || !zones.length) return false;
+      let best = zones[0], bestRatio = 999;
+      for (let i = 0; i < zones.length; i++) {
+        const r = Math.max(freq / zones[i].base, zones[i].base / freq);
+        if (r < bestRatio) { bestRatio = r; best = zones[i]; }
+      }
+      const rate = Math.max(0.5, Math.min(2.0, freq / best.base));
+      const s = ctx.createBufferSource();
+      s.buffer = best.buf;
+      s.playbackRate.setValueAtTime(rate, t);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(inst === 'TAPE_KEYS' ? (dark ? 1450 : 2400) : (dark ? 2100 : 5200), t);
+      const g = ctx.createGain();
+      const maxDur = Math.min(best.buf.duration / Math.max(0.7, rate), 1.65);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(1.05 * vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.32, maxDur));
+      s.connect(lp).connect(g);
+      g.connect(typeof melBus !== 'undefined' ? melBus : master);
+      g.connect(revGain);
+      s.onended = () => { try { s.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
+      s.start(t);
+      s.stop(t + Math.max(0.35, maxDur + 0.04));
+      return true;
+    }
+
+function playSampleInst(inst, t, freq, dark, vol) {
+      if ((inst === 'PIANO' || inst === 'TAPE_KEYS') && playMultiSample(inst, t, freq, dark, vol)) return true;
       const buf = sampleBufs[inst];
       const def = SAMPLE_DEFS[inst];
       if (!buf || !def) return false;
@@ -470,9 +537,9 @@ window.DSEngine = (function () {
       s.playbackRate.setValueAtTime(Math.max(0.25, Math.min(3.5, freq / def.base)), t);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(dark ? 1800 : 4800, t);
+      lp.frequency.setValueAtTime(inst === 'COWBELL' ? (dark ? 3200 : 6500) : (dark ? 1800 : 4800), t);
       const g = ctx.createGain();
-      const maxDur = Math.min(buf.duration / Math.max(0.5, freq / def.base), 1.45);
+      const maxDur = Math.min(buf.duration / Math.max(0.5, freq / def.base), inst === 'COWBELL' ? 0.55 : 1.45);
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.95 * vol, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.25, maxDur));
@@ -731,8 +798,10 @@ window.DSEngine = (function () {
     }
 
     function playMelInst(inst, t, freq, dark, vol) {
-      if (inst === 'COWBELL') return playCowbell(t, freq, dark, vol);
-      if (inst === 'TAPE_KEYS') return playTapeKeys(t, freq, dark, vol);
+      /* eliteOnlyMemphis */
+      if (inst !== 'FLUTE' && inst !== 'PIANO' && inst !== 'TAPE_KEYS') inst = 'FLUTE';
+      if (inst === 'COWBELL') return playSampleInst('COWBELL', t, freq, dark, vol * 0.85) || playCowbell(t, freq, dark, vol);
+      if (inst === 'TAPE_KEYS') return playSampleInst('TAPE_KEYS', t, freq, dark, vol * 0.95) || playTapeKeys(t, freq, dark, vol);
       if (inst === 'OPERA') return playOperaOrch(t, freq, dark, vol);
       if (inst === 'ORGAN') return playOrgan(t, freq, dark, vol);
       if (inst === 'STACC') return playStacc(t, freq, dark, vol);
