@@ -140,7 +140,9 @@ window.DSEngine = (function () {
     function playSample(buf, t, gain, dest, rate) {
       const s = ctx.createBufferSource();
       s.buffer = buf;
-      if (rate) s.playbackRate.setValueAtTime(rate, t);
+      if (rate) /* emoExprMulti */
+      const _drift = 1 + ((Math.random() - 0.5) * 0.0045);
+      s.playbackRate.setValueAtTime(rate * _drift, t);
       const g = ctx.createGain();
       g.gain.setValueAtTime(gain, t);
       s.connect(g).connect(dest || master);
@@ -226,7 +228,7 @@ window.DSEngine = (function () {
       o3.connect(g3).connect(lp);
       lp.connect(g);
       g.connect(melBus);
-      g.connect(revGain);
+      const _rvS = ctx.createGain(); _rvS.gain.value = 0.62; g.connect(_rvS).connect(revGain);
 
       o1.onended = () => {
         o1.disconnect(); o2.disconnect(); o3.disconnect();
@@ -514,7 +516,7 @@ window.DSEngine = (function () {
       lp.type = 'lowpass';
       lp.frequency.setValueAtTime(inst === 'TAPE_KEYS' ? (dark ? 1450 : 2400) : (dark ? 2100 : 5200), t);
       const g = ctx.createGain();
-      const maxDur = Math.min(best.buf.duration / Math.max(0.7, rate), 1.20);
+      const maxDur = Math.min(best.buf.duration / Math.max(0.7, rate), 1.48);
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.46 * vol, t + 0.018);
       g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.28, maxDur));
@@ -534,7 +536,9 @@ function playSampleInst(inst, t, freq, dark, vol) {
       if (!buf || !def) return false;
       const s = ctx.createBufferSource();
       s.buffer = buf;
-      s.playbackRate.setValueAtTime(Math.max(0.25, Math.min(3.5, freq / def.base)), t);
+      /* emoExprSingle */
+      const _dS = 1 + ((Math.random() - 0.5) * 0.005);
+      s.playbackRate.setValueAtTime(Math.max(0.25, Math.min(3.5, (freq / def.base) * _dS)), t);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.setValueAtTime(inst === 'COWBELL' ? (dark ? 3200 : 6500) : (dark ? 1800 : 4800), t);

@@ -562,6 +562,7 @@ function schedule(sIdx, t, bNum) {
         if (eng.melInst) eng.melInst((st.melCfg && ['FLUTE','PIANO','TAPE_KEYS'].includes(st.melCfg.inst)) ? st.melCfg.inst : 'FLUTE', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
       };
       pv(f, 1.0, 0);
+      if (sIdx === 0 && f > 180) pv(f * 0.5, 0.22, 0.012); // ombre octave grave
       const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
       const inv = st.melCfg ? st.melCfg.inv : 0;
       const _raw3 = d + 2 + inv;
@@ -4154,3 +4155,221 @@ window.applyMafiosoBank = function () {
   if (typeof render === 'function') render();
   if (typeof showDsToast === 'function') showDsToast('LUXE MAFIEUX · ' + st.bpm + ' BPM');
 };
+
+
+// === LECTEUR VISUAL (PHOTO DARK LUXURY OU CERCLE ROUGE SANG + 5 PISTES ON/OFF) ===
+window._dsVisState = { open: false, img: null, ratio: '16:9', pulse: 0, raf: 0 };
+
+window.openVisualPlayer = function () {
+  let ov = document.getElementById('dsVisOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'dsVisOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#020202;display:flex;flex-direction:column;font-family:monospace;color:#f4f4f5;padding:10px;gap:8px;box-sizing:border-box;';
+
+    // Barre haute
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1f0a0a;padding-bottom:6px;gap:6px;';
+    const ttl = document.createElement('span');
+    ttl.style.cssText = 'font-size:11px;color:#dc2626;letter-spacing:0.14em;font-weight:700;';
+    ttl.textContent = 'D.S // VISUAL';
+
+    const topBtns = document.createElement('div');
+    topBtns.style.cssText = 'display:flex;gap:5px;align-items:center;';
+    const mkBtn = (txt, bg, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = txt;
+      b.style.cssText = 'background:' + bg + ';color:#f4f4f5;border:1px solid #3f0e0e;border-radius:0;padding:5px 8px;font-size:10px;font-family:monospace;font-weight:700;letter-spacing:0.06em;';
+      b.onclick = fn;
+      return b;
+    };
+
+    const fileIn = document.createElement('input');
+    fileIn.type = 'file';
+    fileIn.accept = 'image/*';
+    fileIn.style.display = 'none';
+    fileIn.onchange = (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const im = new Image();
+      im.onload = () => { window._dsVisState.img = im; };
+      im.src = url;
+    };
+
+    const ratioBtn = mkBtn('16:9', '#090909', () => {
+      window._dsVisState.ratio = window._dsVisState.ratio === '16:9' ? '9:16' : '16:9';
+      ratioBtn.textContent = window._dsVisState.ratio;
+      resizeVisCanvas();
+    });
+
+    topBtns.append(
+      mkBtn('PHOTO', '#090909', () => fileIn.click()),
+      mkBtn('CLEAR', '#090909', () => { window._dsVisState.img = null; }),
+      ratioBtn,
+      mkBtn('X', '#7f1d1d', () => { ov.style.display = 'none'; window._dsVisState.open = false; })
+    );
+    top.append(ttl, topBtns, fileIn);
+
+    // Zone Canvas
+    const stage = document.createElement('div');
+    stage.style.cssText = 'flex:1;display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden;border:1px solid #1f0a0a;background:#050505;';
+    const cv = document.createElement('canvas');
+    cv.id = 'dsVisCanvas';
+    cv.style.cssText = 'display:block;max-width:100%;max-height:100%;background:#020202;';
+    stage.appendChild(cv);
+
+    // Pistes actives ON/OFF
+    const trkBar = document.createElement('div');
+    trkBar.id = 'dsVisTracks';
+    trkBar.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:5px;';
+
+    // Barre basse (Export MP3 / Play)
+    const bot = document.createElement('div');
+    bot.style.cssText = 'display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;';
+    const playV = mkBtn('PLAY / STOP', '#991b1b', () => {
+      const pb = document.getElementById('play');
+      if (pb) pb.click();
+    });
+    const expMp3 = mkBtn('EXPORT MP3', '#090909', () => {
+      if (typeof dsExportAudio === 'function') dsExportAudio();
+      else if (typeof showDsToast === 'function') showDsToast('Export MP3 indisponible');
+    });
+    const expMp4 = mkBtn('MP4 (BIENTÔT)', '#050505', () => {
+      if (typeof showDsToast === 'function') showDsToast('MP4 natif Kotlin = Priorité 3');
+    });
+    bot.append(playV, expMp3, expMp4);
+
+    ov.append(top, stage, trkBar, bot);
+    document.body.appendChild(ov);
+  }
+
+  function resizeVisCanvas() {
+    const cv = document.getElementById('dsVisCanvas');
+    if (!cv) return;
+    if (window._dsVisState.ratio === '9:16') { cv.width = 540; cv.height = 960; }
+    else { cv.width = 960; cv.height = 540; }
+  }
+
+  function refreshVisTracks() {
+    const tb = document.getElementById('dsVisTracks');
+    if (!tb || typeof st === 'undefined') return;
+    if (!(st.mute instanceof Set)) st.mute = new Set();
+    tb.innerHTML = '';
+    ['MEL', '808', 'BEAT', 'WAVE', 'FX'].forEach((ch) => {
+      const on = !st.mute.has(ch);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = (on ? '● ' : '○ ') + ch;
+      b.style.cssText = 'padding:9px 4px;border-radius:0;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.06em;' +
+        'border:1px solid ' + (on ? '#991b1b' : '#1f0a0a') + ';' +
+        'background:' + (on ? '#140505' : '#050505') + ';' +
+        'color:' + (on ? '#fca5a5' : '#52525b') + ';';
+      b.onclick = () => {
+        if (!(st.mute instanceof Set)) st.mute = new Set();
+        if (st.mute.has(ch)) st.mute.delete(ch);
+        else st.mute.add(ch);
+        refreshVisTracks();
+        if (typeof render === 'function') render();
+      };
+      tb.appendChild(b);
+    });
+  }
+
+  function drawVisLoop() {
+    if (!window._dsVisState.open) return;
+    const cv = document.getElementById('dsVisCanvas');
+    if (cv) {
+      const c = cv.getContext('2d');
+      const w = cv.width, h = cv.height;
+      // Pulse sur le step courant (synchro 808 / BEAT)
+      const q = window._rtQueue || [];
+      const playing = (typeof st !== 'undefined' && st.playing);
+      let target = 0.08;
+      if (playing) {
+        const nowMs = Date.now();
+        const beatMs = 60000 / Math.max(60, (st.bpm || 120));
+        const ph = (nowMs % beatMs) / beatMs;
+        target = Math.max(0.1, Math.pow(1 - ph, 2.6));
+      }
+      window._dsVisState.pulse += (target - window._dsVisState.pulse) * 0.25;
+      const p = window._dsVisState.pulse;
+
+      c.fillStyle = '#020202';
+      c.fillRect(0, 0, w, h);
+
+      if (window._dsVisState.img) {
+        const im = window._dsVisState.img;
+        const zoom = 1.0 + p * 0.045;
+        const ir = im.width / im.height, cr = w / h;
+        let dw = w * zoom, dh = h * zoom;
+        if (ir > cr) dw = dh * ir; else dh = dw / ir;
+        c.globalAlpha = 0.92;
+        c.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        c.globalAlpha = 1.0;
+        // Assombrissement sobre dark luxury
+        c.fillStyle = 'rgba(2,2,2,' + (0.42 - p * 0.14).toFixed(3) + ')';
+        c.fillRect(0, 0, w, h);
+      } else {
+        // Cercle par défaut noir obsidienne / rouge sang mat (zéro néon)
+        const baseR = Math.min(w, h) * 0.22;
+        const r = baseR * (1 + p * 0.28);
+        c.beginPath();
+        c.arc(w / 2, h / 2, r + 18, 0, Math.PI * 2);
+        c.strokeStyle = '#3f0e0e';
+        c.lineWidth = 2;
+        c.stroke();
+
+        c.beginPath();
+        c.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+        c.fillStyle = '#0a0303';
+        c.fill();
+        c.strokeStyle = '#b91c1c';
+        c.lineWidth = 3 + p * 3;
+        c.stroke();
+
+        c.beginPath();
+        c.arc(w / 2, h / 2, Math.max(8, r * 0.34), 0, Math.PI * 2);
+        c.fillStyle = '#991b1b';
+        c.fill();
+      }
+
+      // Fine ligne rythmique rouge sang mate en bas
+      const barW = w * 0.62;
+      const bx = (w - barW) / 2;
+      c.fillStyle = '#1f0a0a';
+      c.fillRect(bx, h - 54, barW, 2);
+      c.fillStyle = '#dc2626';
+      c.fillRect(bx + (barW * (1 - p)) / 2, h - 54, barW * p, 2);
+
+      // Titre / BPM / Tonalité minimalistes
+      c.fillStyle = '#e4e4e7';
+      c.font = 'bold 16px monospace';
+      c.textAlign = 'center';
+      const kn = (typeof st !== 'undefined' && st.key && st.key.name) ? st.key.name : 'Cm';
+      const bpm = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
+      c.fillText('D.S // MEMPHIS  ·  ' + kn + '  ·  ' + bpm + ' BPM', w / 2, h - 24);
+    }
+    window._dsVisState.raf = requestAnimationFrame(drawVisLoop);
+  }
+
+  ov.style.display = 'flex';
+  window._dsVisState.open = true;
+  resizeVisCanvas();
+  refreshVisTracks();
+  if (window._dsVisState.raf) cancelAnimationFrame(window._dsVisState.raf);
+  drawVisLoop();
+};
+
+// Bouton flottant discret VIS en bas-droit (hors de la grille du dock)
+(function installVisBtn() {
+  if (document.getElementById('dsVisLaunchBtn')) return;
+  const b = document.createElement('button');
+  b.id = 'dsVisLaunchBtn';
+  b.type = 'button';
+  b.textContent = 'VIS';
+  b.style.cssText = 'position:fixed;right:10px;bottom:66px;z-index:900;background:#0a0303;color:#dc2626;border:1px solid #7f1d1d;border-radius:0;padding:6px 10px;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.12em;';
+  b.onclick = () => { if (window.openVisualPlayer) window.openVisualPlayer(); };
+  document.body.appendChild(b);
+})();
