@@ -3116,7 +3116,10 @@ setInterval(() => {
       text-align: left;
     }
     #dsMainGen808Btn:active { background: #7f1d1d; color: #fff; }
-    #dsTermPanel {
+    
+/* KILL_OLD_TERM */
+#dsTermPanel { display: none !important; pointer-events: none !important; visibility: hidden !important; height: 0 !important; overflow: hidden !important; }
+#dsTermPanel { display: none !important; 
       border: 1px solid #1f0a0a;
       border-left: 2px solid #7f1d1d;
       background: #030303;
@@ -3210,7 +3213,7 @@ setInterval(() => {
       const head = document.createElement('div');
       head.id = 'dsTermHead';
       const title = document.createElement('span');
-      title.textContent = 'DSP // LOG';
+      return; // OLD DSP // LOG DISABLED
       const tgl = document.createElement('button');
       tgl.id = 'dsTermToggleBtn';
       tgl.type = 'button';
@@ -4165,12 +4168,24 @@ window.applyMafiosoBank = function () {
 window._dsInlineVis = { img: null, ratio: '16:9', sub: 0, hi: 0, raf: 0, data: new Uint8Array(128) };
 
 window.mountInlineVisInTermPanel = function () {
-  const panel = document.getElementById('dsTermPanel');
-  if (!panel) return false;
-  if (document.getElementById('dsInlineVis')) return true;
-
+  if (document.getElementById('dsInlineVis') && document.getElementById('dsVisHost')) return true;
+  let panel = document.getElementById('dsVisHost');
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.id = 'dsVisHost';
+    const oldTerm = document.getElementById('dsTermPanel');
+    const hub = document.getElementById('dsUnifiedHub');
+    if (oldTerm && oldTerm.parentNode) {
+      oldTerm.style.cssText = 'display:none!important;pointer-events:none!important;';
+      oldTerm.parentNode.insertBefore(panel, oldTerm);
+    } else if (hub && hub.parentNode) {
+      hub.parentNode.insertBefore(panel, hub.nextSibling);
+    } else {
+      document.body.insertBefore(panel, document.body.firstChild);
+    }
+  }
   panel.innerHTML = '';
-  panel.style.cssText = 'display:flex;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin-bottom:8px;font-family:monospace;box-sizing:border-box;width:100%;max-height:none;overflow:visible;';
+  panel.style.cssText = 'display:flex;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin:6px 0 8px;font-family:monospace;box-sizing:border-box;width:100%;';
 
   const wrap = document.createElement('div');
   wrap.id = 'dsInlineVis';
@@ -4522,3 +4537,14 @@ window.dsLoopLoadFile = function (file) {
     wrap.insertBefore(bar, wrap.lastElementChild);
   }, 500);
 })();
+
+
+window._dsVisWatchdog = setInterval(() => {
+  const host = document.getElementById('dsVisHost');
+  const cv = document.getElementById('dsInlineVisCv');
+  if (!host || !cv) {
+    if (window.mountInlineVisInTermPanel) window.mountInlineVisInTermPanel();
+  }
+  const ot = document.getElementById('dsTermPanel');
+  if (ot && ot.style.display !== 'none') ot.style.setProperty('display', 'none', 'important');
+}, 800);
