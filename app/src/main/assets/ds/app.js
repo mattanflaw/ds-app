@@ -1,3 +1,4 @@
+window._dsAmbiance = window._dsAmbiance || 'NOIR';
 
 window._dsLocks = window._dsLocks || { KEY: false, MEL: false, '808': false, BEAT: false, WAVE: false, FX: false };
 function toggleDsLock(k) {
@@ -544,6 +545,9 @@ function schedule(sIdx, t, bNum) {
       const _wDur = isBreakBar ? (60 / st.bpm) * 1.8 : (60 / st.bpm) * 3.6;
       const _wVol = isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE;
       eng.pad(t, _wFreq, _wDur, _wVol, bNum);
+      if (eng.ambiance && window._dsAmbiance && window._dsAmbiance !== 'VIDE') {
+        eng.ambiance(window._dsAmbiance, t, _wFreq * 0.5, _wDur + 0.25, _wVol);
+      }
     }
   if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) eng.fxHit(t, st.vol.FX);
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
@@ -1020,6 +1024,10 @@ window.dsExportAudio = async function (customName) {
           }
           if (!isIntroE && sIdx === 0 && audible('WAVE') && oe.pad) {
             oe.pad(t, semi(st.key.root * 2, window.getBarHarmony(c8, bNum).semiShift), stepDur * (window.getBarHarmony(c8, bNum).isBreakBar ? 7.6 : 15.6), window.getBarHarmony(c8, bNum).isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE, bNum);
+          if (oe.ambiance && window._dsAmbiance && window._dsAmbiance !== 'VIDE') {
+            const _hA = window.getBarHarmony(c8, bNum);
+            oe.ambiance(window._dsAmbiance, t, semi(st.key.root, _hA.semiShift), stepDur * (_hA.isBreakBar ? 8.2 : 16.2), _hA.isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE);
+          }
           }
           if (fxOn && oe.fxHit && sIdx === 12 && bNum % 4 === 3) oe.fxHit(t, st.vol.FX);
 
@@ -4249,7 +4257,26 @@ window.openVisualPlayer = function () {
     mkBtn('FERMER', '#7f1d1d', () => window.closeVisualPlayer())
   );
 
-  ov.append(top, stage, trkBar, bot);
+    const ambBar = document.createElement('div');
+  ambBar.id = 'dsVisAmb';
+  ambBar.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:4px;flex-shrink:0;';
+  function refreshAmbBar() {
+    ambBar.innerHTML = '';
+    ['NOIR', 'FUMÉE', 'PLUIE', 'CATHÉ', 'VIDE'].forEach((m) => {
+      const on = (window._dsAmbiance || 'NOIR') === m;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = m;
+      b.style.cssText = 'padding:7px 2px;border-radius:0;font-family:monospace;font-size:9px;font-weight:700;letter-spacing:0.06em;' +
+        'border:1px solid ' + (on ? '#dc2626' : '#1f0a0a') + ';' +
+        'background:' + (on ? '#7f1d1d' : '#050505') + ';' +
+        'color:' + (on ? '#fff' : '#a1a1aa') + ';';
+      b.onclick = (e) => { e.stopPropagation(); window._dsAmbiance = m; refreshAmbBar(); if (typeof showDsToast === 'function') showDsToast('AMBIANCE · ' + m); };
+      ambBar.appendChild(b);
+    });
+  }
+  refreshAmbBar();
+  ov.append(top, stage, trkBar, ambBar, bot);
   document.body.appendChild(ov);
 
   function resizeVisCanvas() {
