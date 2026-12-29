@@ -500,6 +500,8 @@ window.DSEngine = (function () {
     loadMultiSamples();
 
     function playMultiSample(inst, t, freq, dark, vol) {
+      /* DS-PIANO : micro-variations de timing et de force */
+      t += Math.random() * 0.008; vol *= 0.9 + Math.random() * 0.18;
       const zones = multiBufs[inst];
       if (!zones || !zones.length) return false;
       let best = zones[0], bestRatio = 999;
@@ -516,9 +518,10 @@ window.DSEngine = (function () {
       lp.type = 'lowpass';
       lp.frequency.setValueAtTime(inst === 'ORGAN' ? (dark ? 1600 : 3800) : (inst === 'CELLO' ? (dark ? 1450 : 3600) : (inst === 'HORN' ? (dark ? 1550 : 3400) : (dark ? 2100 : 5200))), t);
       const g = ctx.createGain();
-      const maxDur = Math.min(best.buf.duration / Math.max(0.7, rate), 1.48);
+      const maxDur = Math.min(best.buf.duration / Math.max(0.7, rate), 2.6);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.46 * vol, t + 0.018);
+      g.gain.linearRampToValueAtTime(0.5 * vol, t + 0.006);
+      g.gain.setTargetAtTime(0.3 * vol, t + 0.006, 0.45);
       g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.28, maxDur));
       s.connect(lp).connect(g);
       g.connect(typeof melBus !== 'undefined' ? melBus : master);
@@ -530,6 +533,8 @@ window.DSEngine = (function () {
     }
 
 function playSampleInst(inst, t, freq, dark, vol) {
+      /* DS-PIANO : micro-variations de timing et de force */
+      t += Math.random() * 0.008; vol *= 0.9 + Math.random() * 0.18;
       if ((inst === 'ORGAN' || inst === 'CELLO' || inst === 'HORN' || inst === 'HARP') && playMultiSample(inst, t, freq, dark, vol)) return true;
       const buf = sampleBufs[inst];
       const def = SAMPLE_DEFS[inst];
@@ -543,7 +548,7 @@ function playSampleInst(inst, t, freq, dark, vol) {
       lp.type = 'lowpass';
       lp.frequency.setValueAtTime(inst === 'COWBELL' ? (dark ? 3200 : 6500) : (dark ? 1800 : 4800), t);
       const g = ctx.createGain();
-      const maxDur = Math.min(buf.duration / Math.max(0.5, freq / def.base), inst === 'COWBELL' ? 0.55 : 1.45);
+      const maxDur = Math.min(buf.duration / Math.max(0.5, freq / def.base), inst === 'COWBELL' ? 0.55 : 2.2);
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.62 * vol, t + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.25, maxDur));
