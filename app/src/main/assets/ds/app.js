@@ -4166,42 +4166,40 @@ window.applyMafiosoBank = function () {
 
 
 
-// === LECTEUR VISUAL (PHOTO DARK LUXURY OU CERCLE ROUGE SANG + 5 PISTES ON/OFF) ===
-window._dsVisState = { open: false, img: null, ratio: '16:9', pulse: 0, raf: 0 };
 
-window.closeVisualPlayer = function () {
-  window._dsVisState.open = false;
-  if (window._dsVisState.raf) {
-    cancelAnimationFrame(window._dsVisState.raf);
-    window._dsVisState.raf = 0;
-  }
-  const ov = document.getElementById('dsVisOverlay');
-  if (ov) ov.style.display = 'none';
-};
 
-window.openVisualPlayer = function () {
-  let ov = document.getElementById('dsVisOverlay');
-  if (ov) ov.remove();
+// === LECTEUR VISUAL INLINE (REMPLACE DSP // LOG DANS #dsTermPanel) ===
+window._dsInlineVis = { img: null, ratio: '16:9', pulse: 0, raf: 0, mounted: false };
 
-  ov = document.createElement('div');
-  ov.id = 'dsVisOverlay';
-  ov.style.cssText = 'position:fixed;top:122px;left:0;right:0;bottom:66px;z-index:9000;background:#020202;display:flex;flex-direction:column;font-family:monospace;color:#f4f4f5;padding:8px 10px;gap:6px;box-sizing:border-box;overflow:hidden;border-top:1px solid #2a1216;border-bottom:1px solid #2a1216;';
+window.mountInlineVisInTermPanel = function () {
+  const panel = document.getElementById('dsTermPanel');
+  if (!panel) return false;
+  if (document.getElementById('dsInlineVis')) return true;
 
-  const mkBtn = (txt, bg, fn) => {
+  // Vider l'ancien journal texte DSP // LOG (en gardant le conteneur #dsTermPanel bien intégré)
+  panel.innerHTML = '';
+  panel.style.cssText = 'display:flex;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin-bottom:8px;font-family:monospace;box-sizing:border-box;width:100%;max-height:none;overflow:visible;';
+
+  const wrap = document.createElement('div');
+  wrap.id = 'dsInlineVis';
+  wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;width:100%;';
+
+  const mkBtn = (txt, active, fn, extra) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = txt;
-    b.style.cssText = 'background:' + bg + ';color:#f4f4f5;border:1px solid #3f0e0e;border-radius:0;padding:7px 9px;font-size:10px;font-family:monospace;font-weight:700;letter-spacing:0.06em;flex-shrink:0;';
-    b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+    b.style.cssText = 'background:' + (active ? '#7f1d1d' : '#090909') + ';color:' + (active ? '#fff' : '#d4d4d8') +
+      ';border:1px solid ' + (active ? '#dc2626' : '#2a1216') + ';border-radius:0;padding:5px 6px;font-size:9px;font-family:monospace;font-weight:700;letter-spacing:0.06em;' + (extra || '');
+    b.onclick = (e) => { e.stopPropagation(); fn(); };
     return b;
   };
 
-  // Barre haute compacte + wrap sécurisé
-  const top = document.createElement('div');
-  top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;border-bottom:1px solid #1f0a0a;padding-bottom:6px;gap:5px;flex-shrink:0;';
+  // Header compact
+  const hdr = document.createElement('div');
+  hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;';
   const ttl = document.createElement('span');
-  ttl.style.cssText = 'font-size:11px;color:#dc2626;letter-spacing:0.12em;font-weight:700;';
-  ttl.textContent = 'D.S // VISUAL';
+  ttl.style.cssText = 'font-size:10px;color:#dc2626;letter-spacing:0.12em;font-weight:700;';
+  ttl.textContent = 'VISUAL // AMBIANCE';
 
   const fileIn = document.createElement('input');
   fileIn.type = 'file';
@@ -4212,177 +4210,167 @@ window.openVisualPlayer = function () {
     if (!f) return;
     const url = URL.createObjectURL(f);
     const im = new Image();
-    im.onload = () => { window._dsVisState.img = im; };
+    im.onload = () => { window._dsInlineVis.img = im; };
     im.src = url;
   };
 
-  const ratioBtn = mkBtn(window._dsVisState.ratio, '#090909', () => {
-    window._dsVisState.ratio = window._dsVisState.ratio === '16:9' ? '9:16' : '16:9';
-    ratioBtn.textContent = window._dsVisState.ratio;
-    resizeVisCanvas();
+  const ratioBtn = mkBtn(window._dsInlineVis.ratio, false, () => {
+    window._dsInlineVis.ratio = window._dsInlineVis.ratio === '16:9' ? '9:16' : '16:9';
+    ratioBtn.textContent = window._dsInlineVis.ratio;
+    resizeInlineCv();
   });
 
-  const topBtns = document.createElement('div');
-  topBtns.style.cssText = 'display:flex;gap:4px;align-items:center;flex-wrap:wrap;';
-  topBtns.append(
-    mkBtn('PHOTO', '#090909', () => fileIn.click()),
-    mkBtn('CLEAR', '#090909', () => { window._dsVisState.img = null; }),
-    ratioBtn,
-    mkBtn('X', '#7f1d1d', () => window.closeVisualPlayer())
+  const hBtns = document.createElement('div');
+  hBtns.style.cssText = 'display:flex;gap:4px;';
+  hBtns.append(
+    mkBtn('PHOTO', false, () => fileIn.click()),
+    mkBtn('CLEAR', false, () => { window._dsInlineVis.img = null; }),
+    ratioBtn
   );
-  top.append(ttl, topBtns, fileIn);
+  hdr.append(ttl, hBtns, fileIn);
 
-  // Zone Canvas (toujours confinée)
+  // Canvas responsive cadré proprement dans MAIN
   const stage = document.createElement('div');
-  stage.style.cssText = 'position:relative;flex:1 1 auto;min-height:120px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid #1f0a0a;background:#050505;';
+  stage.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:center;background:#020202;border:1px solid #1f0a0a;overflow:hidden;padding:4px;box-sizing:border-box;';
   const cv = document.createElement('canvas');
-  cv.id = 'dsVisCanvas';
-  cv.style.cssText = 'display:block;max-width:100%;max-height:100%;background:#020202;';
+  cv.id = 'dsInlineVisCv';
+  cv.style.cssText = 'display:block;max-width:100%;max-height:220px;background:#020202;';
   stage.appendChild(cv);
 
-  // Pistes actives ON/OFF
+  // 5 pistes ON/OFF
   const trkBar = document.createElement('div');
-  trkBar.id = 'dsVisTracks';
-  trkBar.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:4px;flex-shrink:0;';
+  trkBar.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:4px;';
+  function refreshTracks() {
+    trkBar.innerHTML = '';
+    if (typeof st !== 'undefined' && !(st.mute instanceof Set)) st.mute = new Set();
+    ['MEL', '808', 'BEAT', 'WAVE', 'FX'].forEach((ch) => {
+      const on = (typeof st !== 'undefined' && st.mute instanceof Set) ? !st.mute.has(ch) : true;
+      trkBar.appendChild(mkBtn((on ? '● ' : '○ ') + ch, on, () => {
+        if (typeof st === 'undefined') return;
+        if (!(st.mute instanceof Set)) st.mute = new Set();
+        if (st.mute.has(ch)) st.mute.delete(ch); else st.mute.add(ch);
+        refreshTracks();
+        try { if (typeof render === 'function') render(); } catch (_) {}
+      }, 'font-size:9px;padding:7px 2px;'));
+    });
+  }
 
-  // Barre basse avec gros bouton FERMER impossible à rater
-  const bot = document.createElement('div');
-  bot.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;flex-shrink:0;';
-  bot.append(
-    mkBtn('PLAY/STOP', '#991b1b', () => { const pb = document.getElementById('play'); if (pb) pb.click(); }),
-    mkBtn('EXPORT MP3', '#090909', () => {
-      if (typeof dsExportAudio === 'function') dsExportAudio();
-      else if (typeof showDsToast === 'function') showDsToast('Export MP3 indisponible');
-    }),
-    mkBtn('FERMER', '#7f1d1d', () => window.closeVisualPlayer())
-  );
-
-    const ambBar = document.createElement('div');
-  ambBar.id = 'dsVisAmb';
-  ambBar.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:4px;flex-shrink:0;';
-  function refreshAmbBar() {
+  // 5 ambiances sombres verrouillées sur la 808
+  const ambBar = document.createElement('div');
+  ambBar.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:4px;';
+  function refreshAmb() {
     ambBar.innerHTML = '';
     ['NOIR', 'FUMÉE', 'PLUIE', 'CATHÉ', 'VIDE'].forEach((m) => {
       const on = (window._dsAmbiance || 'NOIR') === m;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = m;
-      b.style.cssText = 'padding:7px 2px;border-radius:0;font-family:monospace;font-size:9px;font-weight:700;letter-spacing:0.06em;' +
-        'border:1px solid ' + (on ? '#dc2626' : '#1f0a0a') + ';' +
-        'background:' + (on ? '#7f1d1d' : '#050505') + ';' +
-        'color:' + (on ? '#fff' : '#a1a1aa') + ';';
-      b.onclick = (e) => { e.stopPropagation(); window._dsAmbiance = m; refreshAmbBar(); if (typeof showDsToast === 'function') showDsToast('AMBIANCE · ' + m); };
-      ambBar.appendChild(b);
-    });
-  }
-  refreshAmbBar();
-  ov.append(top, stage, trkBar, ambBar, bot);
-  document.body.appendChild(ov);
-
-  function resizeVisCanvas() {
-    const cEl = document.getElementById('dsVisCanvas');
-    if (!cEl) return;
-    if (window._dsVisState.ratio === '9:16') { cEl.width = 360; cEl.height = 640; }
-    else { cEl.width = 640; cEl.height = 360; }
-  }
-
-  function refreshVisTracks() {
-    const tb = document.getElementById('dsVisTracks');
-    if (!tb || typeof st === 'undefined') return;
-    if (!(st.mute instanceof Set)) st.mute = new Set();
-    tb.innerHTML = '';
-    ['MEL', '808', 'BEAT', 'WAVE', 'FX'].forEach((ch) => {
-      const on = !st.mute.has(ch);
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = (on ? '● ' : '○ ') + ch;
-      b.style.cssText = 'padding:10px 2px;border-radius:0;font-family:monospace;font-size:10px;font-weight:700;' +
-        'border:1px solid ' + (on ? '#991b1b' : '#1f0a0a') + ';' +
-        'background:' + (on ? '#140505' : '#050505') + ';' +
-        'color:' + (on ? '#fca5a5' : '#52525b') + ';';
-      b.onclick = (e) => {
-        e.stopPropagation();
-        if (!(st.mute instanceof Set)) st.mute = new Set();
-        if (st.mute.has(ch)) st.mute.delete(ch);
-        else st.mute.add(ch);
-        refreshVisTracks();
-        try { if (typeof render === 'function') render(); } catch (_) {}
-      };
-      tb.appendChild(b);
+      ambBar.appendChild(mkBtn(m, on, () => {
+        window._dsAmbiance = m;
+        refreshAmb();
+        if (typeof showDsToast === 'function') showDsToast('AMBIANCE · ' + m);
+      }, 'font-size:9px;padding:6px 2px;'));
     });
   }
 
-  function drawVisLoop() {
-    if (!window._dsVisState.open) return;
+  // Export MP3 compact
+  const expRow = document.createElement('div');
+  expRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;';
+  expRow.append(
+    mkBtn('EXPORT MP3', false, () => {
+      if (typeof dsExportAudio === 'function') dsExportAudio();
+      else if (typeof showDsToast === 'function') showDsToast('Export MP3 indisponible');
+    }, 'padding:6px;'),
+    mkBtn('MP4 (BIENTÔT)', false, () => {
+      if (typeof showDsToast === 'function') showDsToast('MP4 natif Kotlin à venir');
+    }, 'padding:6px;color:#71717a;')
+  );
+
+  wrap.append(hdr, stage, trkBar, ambBar, expRow);
+  panel.appendChild(wrap);
+
+  function resizeInlineCv() {
+    if (window._dsInlineVis.ratio === '9:16') { cv.width = 240; cv.height = 426; cv.style.maxHeight = '240px'; }
+    else { cv.width = 480; cv.height = 270; cv.style.maxHeight = '190px'; }
+  }
+
+  function isAppPlaying() {
+    const pb = document.getElementById('play');
+    if (pb && /stop|pause/i.test(pb.textContent || '')) return true;
+    if (typeof st !== 'undefined' && (st.playing || st.isPlaying)) return true;
+    return false;
+  }
+
+  function draw() {
+    if (!document.getElementById('dsInlineVisCv')) {
+      window._dsInlineVis.raf = 0;
+      return;
+    }
     try {
-      const cEl = document.getElementById('dsVisCanvas');
-      if (cEl) {
-        const c = cEl.getContext('2d');
-        const w = cEl.width, h = cEl.height;
-        const playing = (typeof st !== 'undefined' && (st.playing || st.isPlaying)) || (typeof playing !== 'undefined' && !!playing);
-        let target = 0.08;
-        if (playing) {
-          const bpmVal = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
-          const beatMs = 60000 / Math.max(60, bpmVal);
-          const ph = (Date.now() % beatMs) / beatMs;
-          target = Math.max(0.1, Math.pow(1 - ph, 2.6));
-        }
-        window._dsVisState.pulse += (target - window._dsVisState.pulse) * 0.25;
-        const p = window._dsVisState.pulse;
-
-        c.fillStyle = '#020202';
-        c.fillRect(0, 0, w, h);
-
-        if (window._dsVisState.img) {
-          const im = window._dsVisState.img;
-          const zoom = 1.0 + p * 0.045;
-          const ir = im.width / Math.max(1, im.height), cr = w / h;
-          let dw = w * zoom, dh = h * zoom;
-          if (ir > cr) dw = dh * ir; else dh = dw / ir;
-          c.globalAlpha = 0.92;
-          c.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
-          c.globalAlpha = 1.0;
-          c.fillStyle = 'rgba(2,2,2,' + (0.42 - p * 0.14).toFixed(3) + ')';
-          c.fillRect(0, 0, w, h);
-        } else {
-          const baseR = Math.min(w, h) * 0.22;
-          const r = baseR * (1 + p * 0.26);
-          c.beginPath(); c.arc(w / 2, h / 2, r + 14, 0, Math.PI * 2);
-          c.strokeStyle = '#3f0e0e'; c.lineWidth = 2; c.stroke();
-          c.beginPath(); c.arc(w / 2, h / 2, r, 0, Math.PI * 2);
-          c.fillStyle = '#0a0303'; c.fill();
-          c.strokeStyle = '#b91c1c'; c.lineWidth = 2.5 + p * 2.5; c.stroke();
-          c.beginPath(); c.arc(w / 2, h / 2, Math.max(6, r * 0.34), 0, Math.PI * 2);
-          c.fillStyle = '#991b1b'; c.fill();
-        }
-
-        const barW = w * 0.62, bx = (w - barW) / 2;
-        c.fillStyle = '#1f0a0a'; c.fillRect(bx, h - 38, barW, 2);
-        c.fillStyle = '#dc2626'; c.fillRect(bx + (barW * (1 - p)) / 2, h - 38, barW * p, 2);
-
-        c.fillStyle = '#e4e4e7'; c.font = 'bold 12px monospace'; c.textAlign = 'center';
-        const kn = (typeof st !== 'undefined' && st.key && st.key.name) ? st.key.name : 'Cm';
-        const bpm = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
-        c.fillText('D.S // MEMPHIS  ·  ' + kn + '  ·  ' + bpm + ' BPM', w / 2, h - 16);
+      const c = cv.getContext('2d');
+      const w = cv.width, h = cv.height;
+      let target = 0.08;
+      if (isAppPlaying()) {
+        const bpmVal = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
+        const beatMs = 60000 / Math.max(60, bpmVal);
+        const ph = (Date.now() % beatMs) / beatMs;
+        target = Math.max(0.10, Math.pow(1 - ph, 2.5));
       }
+      window._dsInlineVis.pulse += (target - window._dsInlineVis.pulse) * 0.25;
+      const p = window._dsInlineVis.pulse;
+
+      c.fillStyle = '#020202';
+      c.fillRect(0, 0, w, h);
+
+      if (window._dsInlineVis.img) {
+        const im = window._dsInlineVis.img;
+        const zoom = 1.0 + p * 0.045;
+        const ir = im.width / Math.max(1, im.height), cr = w / h;
+        let dw = w * zoom, dh = h * zoom;
+        if (ir > cr) dw = dh * ir; else dh = dw / ir;
+        c.globalAlpha = 0.92;
+        c.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        c.globalAlpha = 1.0;
+        c.fillStyle = 'rgba(2,2,2,' + (0.40 - p * 0.14).toFixed(3) + ')';
+        c.fillRect(0, 0, w, h);
+      } else {
+        const baseR = Math.min(w, h) * 0.22;
+        const r = baseR * (1 + p * 0.28);
+        c.beginPath(); c.arc(w / 2, h / 2, r + 12, 0, Math.PI * 2);
+        c.strokeStyle = '#3f0e0e'; c.lineWidth = 2; c.stroke();
+        c.beginPath(); c.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+        c.fillStyle = '#0a0303'; c.fill();
+        c.strokeStyle = '#b91c1c'; c.lineWidth = 2.5 + p * 2; c.stroke();
+        c.beginPath(); c.arc(w / 2, h / 2, Math.max(5, r * 0.34), 0, Math.PI * 2);
+        c.fillStyle = '#991b1b'; c.fill();
+      }
+
+      const barW = w * 0.62, bx = (w - barW) / 2;
+      c.fillStyle = '#1f0a0a'; c.fillRect(bx, h - 30, barW, 2);
+      c.fillStyle = '#dc2626'; c.fillRect(bx + (barW * (1 - p)) / 2, h - 30, barW * p, 2);
+
+      c.fillStyle = '#e4e4e7'; c.font = 'bold 10px monospace'; c.textAlign = 'center';
+      const kn = (typeof st !== 'undefined' && st.key && st.key.name) ? st.key.name : 'Cm';
+      const bpm = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
+      c.fillText('D.S // ' + (window._dsAmbiance || 'NOIR') + '  ·  ' + kn + '  ·  ' + bpm + ' BPM', w / 2, h - 12);
     } catch (_) {}
-    window._dsVisState.raf = requestAnimationFrame(drawVisLoop);
+    window._dsInlineVis.raf = requestAnimationFrame(draw);
   }
 
-  window._dsVisState.open = true;
-  resizeVisCanvas();
-  refreshVisTracks();
-  if (window._dsVisState.raf) cancelAnimationFrame(window._dsVisState.raf);
-  drawVisLoop();
+  resizeInlineCv();
+  refreshTracks();
+  refreshAmb();
+  if (window._dsInlineVis.raf) cancelAnimationFrame(window._dsInlineVis.raf);
+  draw();
+  return true;
 };
 
-(function installVisBtn() {
-  if (document.getElementById('dsVisLaunchBtn')) return;
-  const b = document.createElement('button');
-  b.id = 'dsVisLaunchBtn';
-  b.type = 'button';
-  b.textContent = 'VIS';
-  b.style.cssText = 'position:fixed;right:10px;bottom:66px;z-index:900;background:#0a0303;color:#dc2626;border:1px solid #7f1d1d;border-radius:0;padding:6px 10px;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.12em;';
-  b.onclick = () => { if (window._dsVisState && window._dsVisState.open && window.closeVisualPlayer) window.closeVisualPlayer(); else if (window.openVisualPlayer) window.openVisualPlayer(); };
-  document.body.appendChild(b);
+// S'assurer que #dsTermPanel affiche VISUAL dès qu'il existe
+(function watchTermPanelForVis() {
+  let tries = 0;
+  const iv = setInterval(() => {
+    tries++;
+    if (window.mountInlineVisInTermPanel() || tries > 40) clearInterval(iv);
+  }, 250);
+  setInterval(() => {
+    const p = document.getElementById('dsTermPanel');
+    if (p && !document.getElementById('dsInlineVis')) window.mountInlineVisInTermPanel();
+  }, 1200);
 })();
