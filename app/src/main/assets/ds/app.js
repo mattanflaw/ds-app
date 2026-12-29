@@ -4170,21 +4170,21 @@ window.applyMafiosoBank = function () {
 window._dsInlineVis = { img: null, ratio: '16:9', sub: 0, hi: 0, raf: 0, data: new Uint8Array(128) };
 
 window.mountInlineVisInTermPanel = function () {
-  if (document.getElementById('dsInlineVis') && document.getElementById('dsVisHost')) return true;
+  if (document.getElementById('dsInlineVis') && document.getElementById('dsVisHost')) { const _d = document.querySelector('.dock'); const _h = document.getElementById('dsVisHost'); if (_d && _h.nextElementSibling !== _d) document.body.insertBefore(_h, _d); return true; }
   let panel = document.getElementById('dsVisHost');
   if (!panel) {
     panel = document.createElement('div');
     panel.id = 'dsVisHost';
-    // Toujours placé directement dans body, juste sous .term-top (jamais dans un conteneur caché)
-    const termTop = document.querySelector('.term-top');
-    if (termTop && termTop.parentNode === document.body) {
-      document.body.insertBefore(panel, termTop.nextSibling);
+    // Placé proprement en bas de MAIN, juste au-dessus du dock
+    const dock = document.querySelector('.dock');
+    if (dock && dock.parentNode === document.body) {
+      document.body.insertBefore(panel, dock);
     } else {
-      document.body.insertBefore(panel, document.body.firstChild);
+      document.body.appendChild(panel);
     }
   }
   panel.innerHTML = '';
-  panel.style.cssText = 'position:relative;z-index:950;display:flex;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin:0 0 8px 0;font-family:monospace;box-sizing:border-box;width:100%;min-height:220px;';
+  panel.style.cssText = 'position:relative;z-index:950;display:flex;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin:10px 0 8px 0;font-family:monospace;box-sizing:border-box;width:100%;min-height:250px;';
 
   const wrap = document.createElement('div');
   wrap.id = 'dsInlineVis';
