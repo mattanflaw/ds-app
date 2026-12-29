@@ -4606,3 +4606,6 @@ setInterval(() => { if (window._dsSyncVisVisibility) window._dsSyncVisVisibility
     if (typeof renderUnifiedHub === 'function') renderUnifiedHub();
   };
 })();
+
+// DS-FIX2 : l'ancien generateur reste toujours cache (plus de flash)
+document.head.insertAdjacentHTML('beforeend', '<style>#dsStyleSplitRow,#dsMainGen808Btn{display:none!important}</style>');
