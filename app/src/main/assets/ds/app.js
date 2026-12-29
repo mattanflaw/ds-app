@@ -2644,7 +2644,7 @@ function showDsToast(txt) {
     if (!toast) {
       toast = document.createElement('div');
       toast.id = 'dsGenToast';
-      toast.style.cssText = 'position:fixed;left:50%;bottom:66px;transform:translateX(-50%);z-index:10050;padding:5px 10px;border-radius:4px;background:#1a070a;border:1px solid #dc2626;color:#fca5a5;font-size:10px;font-weight:700;letter-spacing:0.06em;white-space:nowrap;pointer-events:none;transition:opacity 0.25s;';
+      toast.style.cssText = 'position:fixed;left:50%;bottom:66px;transform:translateX(-50%);z-index:10050;padding:5px 10px;border-radius:0;background:#0a0303;border:1px solid #7f1d1d;color:#fca5a5;font-size:10px;font-weight:700;letter-spacing:0.06em;white-space:nowrap;pointer-events:none;transition:opacity 0.25s;';
       document.body.appendChild(toast);
     }
     toast.textContent = txt;
@@ -3175,7 +3175,8 @@ setInterval(() => {
   window._dsTermLastKey = '';
   if (typeof window._dsTermMin === 'undefined') window._dsTermMin = false;
 
-  window._dsLogEvent = function (tag, msg, cls) {
+  window._dsLogEvent = function (tag, msg, cls) { return; // disabled
+
     try {
       const t = (typeof ctx !== 'undefined' && ctx) ? ctx.currentTime : 0;
       const mm = String(Math.floor(t / 60)).padStart(2, '0');
@@ -4188,7 +4189,7 @@ window.mountInlineVisInTermPanel = function () {
 
   const wrap = document.createElement('div');
   wrap.id = 'dsInlineVis';
-  wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;width:100%;';
+  wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;width:100%;flex:1;min-height:0;height:100%;';
 
   const mkBtn = (txt, active, fn, extra) => {
     const b = document.createElement('button');
@@ -4251,10 +4252,10 @@ window.mountInlineVisInTermPanel = function () {
   hdr.append(ttl, hBtns, fileIn);
 
   const stage = document.createElement('div');
-  stage.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:center;background:#020202;border:1px solid #1f0a0a;overflow:hidden;padding:4px;box-sizing:border-box;';
+  stage.style.cssText = 'width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#020202;border:1px solid #1f0a0a;overflow:hidden;padding:4px;box-sizing:border-box;';
   const cv = document.createElement('canvas');
   cv.id = 'dsInlineVisCv';
-  cv.style.cssText = 'display:block;max-width:100%;max-height:220px;background:#020202;';
+  cv.style.cssText = 'display:block;max-width:100%;max-height:100%;width:100%;height:auto;background:#020202;';
   stage.appendChild(cv);
 
   // 5 pistes ON/OFF
@@ -4291,8 +4292,8 @@ window.mountInlineVisInTermPanel = function () {
   panel.appendChild(wrap);
 
   function resizeInlineCv() {
-    if (window._dsInlineVis.ratio === '9:16') { cv.width = 240; cv.height = 426; cv.style.maxHeight = '280px'; }
-    else { cv.width = 480; cv.height = 270; cv.style.maxHeight = '240px'; }
+    if (window._dsInlineVis.ratio === '9:16') { cv.width = 360; cv.height = 640; cv.style.maxHeight = '100%'; cv.style.maxWidth = '100%'; cv.style.width = '100%'; cv.style.height = 'auto'; }
+    else { cv.width = 640; cv.height = 360; cv.style.maxHeight = '100%'; cv.style.maxWidth = '100%'; cv.style.width = 'auto'; cv.style.height = '100%'; }
   }
 
   function draw() {
