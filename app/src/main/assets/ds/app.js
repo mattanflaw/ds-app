@@ -3119,7 +3119,9 @@ setInterval(() => {
     
 /* KILL_OLD_TERM */
 #dsTermPanel { display: none !important; pointer-events: none !important; visibility: hidden !important; height: 0 !important; overflow: hidden !important; }
-#dsTermPanel { display: none !important; 
+#dsTermPanel { display: none !important; }
+/* dead */
+#dsTermPanelDead {
       border: 1px solid #1f0a0a;
       border-left: 2px solid #7f1d1d;
       background: #030303;
@@ -4182,7 +4184,7 @@ window.mountInlineVisInTermPanel = function () {
     }
   }
   panel.innerHTML = '';
-  panel.style.cssText = 'position:relative;z-index:10;display:flex!important;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin:0 0 8px 0;font-family:monospace;box-sizing:border-box;width:100%;min-height:220px;';
+  panel.style.cssText = 'position:relative;z-index:950;display:flex;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin:0 0 8px 0;font-family:monospace;box-sizing:border-box;width:100%;min-height:220px;';
 
   const wrap = document.createElement('div');
   wrap.id = 'dsInlineVis';
@@ -4547,3 +4549,23 @@ window._dsVisWatchdog = setInterval(() => {
 }, 800);
 
 setTimeout(() => { if (window.mountInlineVisInTermPanel) window.mountInlineVisInTermPanel(); }, 300);
+
+
+window._dsSyncVisVisibility = function () {
+  const host = document.getElementById('dsVisHost');
+  if (!host) return;
+  let onMain = true;
+  if (typeof st !== 'undefined') {
+    if (st.libOpen || st.songOpen || st.keyOpen) onMain = false;
+    if (st.page && st.page !== 'MAIN' && st.page !== 'MIX') onMain = false;
+  }
+  const activeBtn = document.querySelector('#termRack .rbtn.on');
+  if (activeBtn) {
+    const tag = (activeBtn.getAttribute('data-t') || activeBtn.textContent || '').trim().toUpperCase();
+    if (tag && tag !== 'MAIN' && tag !== 'MIX') onMain = false;
+  }
+  host.style.display = onMain ? 'flex' : 'none';
+};
+setInterval(() => {
+  if (window._dsSyncVisVisibility) window._dsSyncVisVisibility();
+}, 200);
