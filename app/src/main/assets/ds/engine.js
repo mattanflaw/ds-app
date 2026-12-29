@@ -476,10 +476,10 @@ window.DSEngine = (function () {
 
         // === MULTISAMPLING STUDIO (Salamander C3..C5 : max ±3 demi-tons) ===
     const MULTI_DEFS = {
-      ORGAN: [{ freq: 130.81, file: 'o_c3.mp3' }, { freq: 155.56, file: 'o_ds3.mp3' }, { freq: 185.0, file: 'o_fs3.mp3' }, { freq: 261.63, file: 'o_c4.mp3' }, { freq: 311.13, file: 'o_ds4.mp3' }],
-      CELLO: [{ freq: 130.81, file: 'c_c3.mp3' }, { freq: 155.56, file: 'c_ds3.mp3' }, { freq: 196.0, file: 'c_g3.mp3' }, { freq: 261.63, file: 'c_c4.mp3' }, { freq: 311.13, file: 'c_ds4.mp3' }],
-      HORN: [{ freq: 77.78, file: 'h_ds2.mp3' }, { freq: 146.83, file: 'h_d3.mp3' }, { freq: 174.61, file: 'h_f3.mp3' }, { freq: 220.0, file: 'h_a3.mp3' }, { freq: 261.63, file: 'h_c4.mp3' }],
-      HARP: [{ freq: 73.42, file: 'r_d2.mp3' }, { freq: 87.31, file: 'r_f2.mp3' }, { freq: 130.81, file: 'r_c3.mp3' }, { freq: 293.66, file: 'r_d4.mp3' }, { freq: 349.23, file: 'r_f4.mp3' }],
+      ORGAN: [{ base: 130.81, file: 'o_c3.mp3' }, { base: 155.56, file: 'o_ds3.mp3' }, { base: 185.0, file: 'o_fs3.mp3' }, { base: 261.63, file: 'o_c4.mp3' }, { base: 311.13, file: 'o_ds4.mp3' }],
+      CELLO: [{ base: 130.81, file: 'c_c3.mp3' }, { base: 155.56, file: 'c_ds3.mp3' }, { base: 196.0, file: 'c_g3.mp3' }, { base: 261.63, file: 'c_c4.mp3' }, { base: 311.13, file: 'c_ds4.mp3' }],
+      HORN: [{ base: 77.78, file: 'h_ds2.mp3' }, { base: 146.83, file: 'h_d3.mp3' }, { base: 174.61, file: 'h_f3.mp3' }, { base: 220.0, file: 'h_a3.mp3' }, { base: 261.63, file: 'h_c4.mp3' }],
+      HARP: [{ base: 73.42, file: 'r_d2.mp3' }, { base: 87.31, file: 'r_f2.mp3' }, { base: 130.81, file: 'r_c3.mp3' }, { base: 293.66, file: 'r_d4.mp3' }, { base: 349.23, file: 'r_f4.mp3' }],
     };
     const multiBufs = (window._dsMultiBufs = window._dsMultiBufs || {});
     function loadMultiSamples() {
@@ -491,7 +491,7 @@ window.DSEngine = (function () {
           const b64 = window.AndroidExport.readSampleB64(zone.file);
           if (b64 && b64.length > 200) {
             ctx.decodeAudioData(b64ToBuf(b64))
-              .then((ab) => { multiBufs[inst].push({ base: zone.base, buf: ab }); })
+              .then((ab) => { multiBufs[inst].push({ base: zone.base || zone.freq || 261.63, buf: ab }); })
               .catch(() => {});
           }
         });
@@ -507,7 +507,8 @@ window.DSEngine = (function () {
         const r = Math.max(freq / zones[i].base, zones[i].base / freq);
         if (r < bestRatio) { bestRatio = r; best = zones[i]; }
       }
-      const rate = Math.max(0.5, Math.min(2.0, freq / best.base));
+      const _safeBase = (best && Number.isFinite(best.base) && best.base > 0) ? best.base : 261.63;
+      const rate = Math.max(0.5, Math.min(2.0, (Number.isFinite(freq) ? freq : _safeBase) / _safeBase));
       const s = ctx.createBufferSource();
       s.buffer = best.buf;
       s.playbackRate.setValueAtTime(rate, t);
