@@ -4317,7 +4317,7 @@ window.dsLoopLoadFile = function (file) {
     chans.forEach((ch, i) => {
       const on = !(st.mute instanceof Set) || !st.mute.has(ch);
       const x = tracks.children[i];
-      x.style.background = on ? 'rgba(127,29,29,.8)' : 'rgba(12,4,6,.75)';
+      x.style.background = on ? '#5c0202' : 'rgba(12,4,6,.75)';
       x.style.color = on ? '#fff' : '#71717a';
     });
   }
@@ -4356,39 +4356,39 @@ window.dsLoopLoadFile = function (file) {
     V.spin += 0.002 + V.sub * 0.006;
 
     g.globalCompositeOperation = 'source-over';
-    g.fillStyle = 'rgba(3,1,2,.34)';
+    g.fillStyle = 'rgba(3,1,2,.6)';
     g.fillRect(0, 0, W, H);
     const halo = g.createRadialGradient(cx, cy, R * 0.6, cx, cy, Math.max(W, H) * 0.6);
-    halo.addColorStop(0, 'rgba(150,12,28,' + (0.05 + V.sub * 0.22) + ')');
+    halo.addColorStop(0, 'rgba(138,3,3,' + (0.02 + V.sub * 0.1) + ')');
     halo.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = halo;
     g.fillRect(0, 0, W, H);
-    g.globalCompositeOperation = 'lighter';
+    
 
     if (hit > 0.035 && now - V.last > 110) {
       V.last = now;
       V.waves.push({ r: R * 1.15, a: 0.7 });
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 0; i++) {
         const t = Math.random() * 6.283;
         V.sparks.push({ x: cx + Math.cos(t) * R, y: cy + Math.sin(t) * R, vx: Math.cos(t) * (1 + Math.random() * 3), vy: Math.sin(t) * (1 + Math.random() * 3), a: 1 });
       }
     }
     V.waves = V.waves.filter((w) => w.a > 0.02);
     V.waves.forEach((w) => {
-      g.strokeStyle = 'rgba(248,113,113,' + w.a + ')';
-      g.lineWidth = 1.5;
+      g.strokeStyle = 'rgba(138,3,3,' + w.a + ')';
+      g.lineWidth = 1;
       g.beginPath(); g.arc(cx, cy, w.r, 0, 6.283); g.stroke();
       w.r += 5; w.a *= 0.92;
     });
 
     // Couronne de barres en miroir
     g.lineCap = 'round';
-    g.lineWidth = Math.max(2, m * 0.011);
+    g.lineWidth = 1.2;
     for (let i = 0; i < 48; i++) {
       const v = d[1 + Math.floor(Math.pow(i / 48, 1.6) * 110)] / 255;
       V.bars[i] += (v - V.bars[i]) * (v > V.bars[i] ? 0.6 : 0.15);
       const len = 3 + Math.pow(V.bars[i], 1.7) * m * 0.2;
-      g.strokeStyle = 'hsl(' + (352 + i * 0.6) + ',85%,' + (32 + V.bars[i] * 38) + '%)';
+      g.strokeStyle = 'hsl(0,96%,' + (27 + V.bars[i] * 16) + '%)';
       [1, -1].forEach((side) => {
         const t = 1.5708 + side * (i + 0.5) / 48 * 3.14159 + V.spin;
         const x = Math.cos(t), y = Math.sin(t), r0 = R + 9;
@@ -4412,21 +4412,19 @@ window.dsLoopLoadFile = function (file) {
       g.drawImage(V.img, cx - V.img.width * k / 2, cy - V.img.height * k / 2, V.img.width * k, V.img.height * k);
     } else {
       const orb = g.createRadialGradient(cx, cy - R * 0.35, R * 0.1, cx, cy, R);
-      orb.addColorStop(0, 'hsl(355,80%,' + (16 + V.sub * 30) + '%)');
+      orb.addColorStop(0, 'hsl(0,90%,' + (7 + V.sub * 10) + '%)');
       orb.addColorStop(1, '#080203');
       g.fillStyle = orb;
       g.fillRect(cx - R, cy - R, 2 * R, 2 * R);
       g.fillStyle = '#f4f4f5';
-      g.font = '800 ' + Math.round(R * 0.55) + 'px monospace';
+      g.font = '300 ' + Math.round(R * 0.5) + 'px monospace';
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText('D.S', cx, cy);
     }
     g.restore();
-    g.strokeStyle = '#dc2626';
-    g.lineWidth = 2 + V.sub * 4;
-    g.shadowColor = '#ef4444'; g.shadowBlur = 12 + V.sub * 30;
+    g.strokeStyle = '#8a0303';
+    g.lineWidth = 1.5;
     g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.stroke();
-    g.shadowBlur = 0;
   }
 
   function show(on) {
