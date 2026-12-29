@@ -1,4 +1,3 @@
-window._dsAmbiance = window._dsAmbiance || 'NOIR';
 
 window._dsLocks = window._dsLocks || { KEY: false, MEL: false, '808': false, BEAT: false, WAVE: false, FX: false };
 function toggleDsLock(k) {
@@ -545,9 +544,6 @@ function schedule(sIdx, t, bNum) {
       const _wDur = isBreakBar ? (60 / st.bpm) * 1.8 : (60 / st.bpm) * 3.6;
       const _wVol = isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE;
       eng.pad(t, _wFreq, _wDur, _wVol, bNum);
-      if (eng.ambiance && window._dsAmbiance && window._dsAmbiance !== 'VIDE') {
-        eng.ambiance(window._dsAmbiance, t, _wFreq * 0.5, _wDur + 0.25, _wVol);
-      }
     }
   if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) eng.fxHit(t, st.vol.FX);
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
@@ -1024,10 +1020,6 @@ window.dsExportAudio = async function (customName) {
           }
           if (!isIntroE && sIdx === 0 && audible('WAVE') && oe.pad) {
             oe.pad(t, semi(st.key.root * 2, window.getBarHarmony(c8, bNum).semiShift), stepDur * (window.getBarHarmony(c8, bNum).isBreakBar ? 7.6 : 15.6), window.getBarHarmony(c8, bNum).isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE, bNum);
-          if (oe.ambiance && window._dsAmbiance && window._dsAmbiance !== 'VIDE') {
-            const _hA = window.getBarHarmony(c8, bNum);
-            oe.ambiance(window._dsAmbiance, t, semi(st.key.root, _hA.semiShift), stepDur * (_hA.isBreakBar ? 8.2 : 16.2), _hA.isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE);
-          }
           }
           if (fxOn && oe.fxHit && sIdx === 12 && bNum % 4 === 3) oe.fxHit(t, st.vol.FX);
 
@@ -4168,15 +4160,15 @@ window.applyMafiosoBank = function () {
 
 
 
-// === LECTEUR VISUAL INLINE (REMPLACE DSP // LOG DANS #dsTermPanel) ===
-window._dsInlineVis = { img: null, ratio: '16:9', pulse: 0, raf: 0, mounted: false };
+
+// === LECTEUR VISUAL INLINE (PILOTÉ PAR VRAI ANALYSERNODE — ZÉRO FAUX EFFET) ===
+window._dsInlineVis = { img: null, ratio: '16:9', sub: 0, hi: 0, raf: 0, data: new Uint8Array(128) };
 
 window.mountInlineVisInTermPanel = function () {
   const panel = document.getElementById('dsTermPanel');
   if (!panel) return false;
   if (document.getElementById('dsInlineVis')) return true;
 
-  // Vider l'ancien journal texte DSP // LOG (en gardant le conteneur #dsTermPanel bien intégré)
   panel.innerHTML = '';
   panel.style.cssText = 'display:flex;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin-bottom:8px;font-family:monospace;box-sizing:border-box;width:100%;max-height:none;overflow:visible;';
 
@@ -4194,12 +4186,11 @@ window.mountInlineVisInTermPanel = function () {
     return b;
   };
 
-  // Header compact
   const hdr = document.createElement('div');
   hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;';
   const ttl = document.createElement('span');
   ttl.style.cssText = 'font-size:10px;color:#dc2626;letter-spacing:0.12em;font-weight:700;';
-  ttl.textContent = 'VISUAL // AMBIANCE';
+  ttl.textContent = 'VISUAL // LIVE';
 
   const fileIn = document.createElement('input');
   fileIn.type = 'file';
@@ -4229,7 +4220,6 @@ window.mountInlineVisInTermPanel = function () {
   );
   hdr.append(ttl, hBtns, fileIn);
 
-  // Canvas responsive cadré proprement dans MAIN
   const stage = document.createElement('div');
   stage.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:center;background:#020202;border:1px solid #1f0a0a;overflow:hidden;padding:4px;box-sizing:border-box;';
   const cv = document.createElement('canvas');
@@ -4255,22 +4245,6 @@ window.mountInlineVisInTermPanel = function () {
     });
   }
 
-  // 5 ambiances sombres verrouillées sur la 808
-  const ambBar = document.createElement('div');
-  ambBar.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:4px;';
-  function refreshAmb() {
-    ambBar.innerHTML = '';
-    ['NOIR', 'FUMÉE', 'PLUIE', 'CATHÉ', 'VIDE'].forEach((m) => {
-      const on = (window._dsAmbiance || 'NOIR') === m;
-      ambBar.appendChild(mkBtn(m, on, () => {
-        window._dsAmbiance = m;
-        refreshAmb();
-        if (typeof showDsToast === 'function') showDsToast('AMBIANCE · ' + m);
-      }, 'font-size:9px;padding:6px 2px;'));
-    });
-  }
-
-  // Export MP3 compact
   const expRow = document.createElement('div');
   expRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;';
   expRow.append(
@@ -4283,19 +4257,12 @@ window.mountInlineVisInTermPanel = function () {
     }, 'padding:6px;color:#71717a;')
   );
 
-  wrap.append(hdr, stage, trkBar, ambBar, expRow);
+  wrap.append(hdr, stage, trkBar, expRow);
   panel.appendChild(wrap);
 
   function resizeInlineCv() {
     if (window._dsInlineVis.ratio === '9:16') { cv.width = 240; cv.height = 426; cv.style.maxHeight = '240px'; }
-    else { cv.width = 480; cv.height = 270; cv.style.maxHeight = '190px'; }
-  }
-
-  function isAppPlaying() {
-    const pb = document.getElementById('play');
-    if (pb && /stop|pause/i.test(pb.textContent || '')) return true;
-    if (typeof st !== 'undefined' && (st.playing || st.isPlaying)) return true;
-    return false;
+    else { cv.width = 480; cv.height = 270; cv.style.maxHeight = '195px'; }
   }
 
   function draw() {
@@ -4306,63 +4273,84 @@ window.mountInlineVisInTermPanel = function () {
     try {
       const c = cv.getContext('2d');
       const w = cv.width, h = cv.height;
-      let target = 0.08;
-      if (isAppPlaying()) {
-        const bpmVal = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
-        const beatMs = 60000 / Math.max(60, bpmVal);
-        const ph = (Date.now() % beatMs) / beatMs;
-        target = Math.max(0.10, Math.pow(1 - ph, 2.5));
+
+      // Lecture directe de la vraie énergie audio (808 sub + clap/hat)
+      let subRaw = 0, hiRaw = 0;
+      const an = window._dsAnalyser;
+      if (an) {
+        const arr = window._dsInlineVis.data;
+        an.getByteFrequencyData(arr);
+        // Sub / 808 (bins 0..4)
+        let sSum = 0;
+        for (let i = 0; i < 5; i++) sSum += arr[i];
+        subRaw = (sSum / (5 * 255));
+        // Clap / Hat (bins 10..32)
+        let hSum = 0;
+        for (let i = 10; i < 32; i++) hSum += arr[i];
+        hiRaw = (hSum / (22 * 255));
       }
-      window._dsInlineVis.pulse += (target - window._dsInlineVis.pulse) * 0.25;
-      const p = window._dsInlineVis.pulse;
+
+      // Réaction rapide à l'attaque, retombée fluide (zéro mouvement quand silence)
+      window._dsInlineVis.sub += (subRaw - window._dsInlineVis.sub) * (subRaw > window._dsInlineVis.sub ? 0.55 : 0.18);
+      window._dsInlineVis.hi += (hiRaw - window._dsInlineVis.hi) * (hiRaw > window._dsInlineVis.hi ? 0.50 : 0.22);
+      const pSub = Math.min(1, window._dsInlineVis.sub * 1.35);
+      const pHi = Math.min(1, window._dsInlineVis.hi * 1.8);
 
       c.fillStyle = '#020202';
       c.fillRect(0, 0, w, h);
 
       if (window._dsInlineVis.img) {
         const im = window._dsInlineVis.img;
-        const zoom = 1.0 + p * 0.045;
+        const zoom = 1.0 + pSub * 0.065;
         const ir = im.width / Math.max(1, im.height), cr = w / h;
         let dw = w * zoom, dh = h * zoom;
         if (ir > cr) dw = dh * ir; else dh = dw / ir;
         c.globalAlpha = 0.92;
         c.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
         c.globalAlpha = 1.0;
-        c.fillStyle = 'rgba(2,2,2,' + (0.40 - p * 0.14).toFixed(3) + ')';
+        c.fillStyle = 'rgba(2,2,2,' + Math.max(0.18, 0.48 - pSub * 0.22).toFixed(3) + ')';
         c.fillRect(0, 0, w, h);
       } else {
-        const baseR = Math.min(w, h) * 0.22;
-        const r = baseR * (1 + p * 0.28);
-        c.beginPath(); c.arc(w / 2, h / 2, r + 12, 0, Math.PI * 2);
-        c.strokeStyle = '#3f0e0e'; c.lineWidth = 2; c.stroke();
+        const baseR = Math.min(w, h) * 0.21;
+        const r = baseR * (1 + pSub * 0.36);
+        // Anneau externe réactif aux claps/hats
+        c.beginPath(); c.arc(w / 2, h / 2, r + 10 + pHi * 18, 0, Math.PI * 2);
+        c.strokeStyle = pHi > 0.22 ? '#991b1b' : '#2a0c0c';
+        c.lineWidth = 1.5 + pHi * 2;
+        c.stroke();
+        // Cercle principal réactif à la vraie 808
         c.beginPath(); c.arc(w / 2, h / 2, r, 0, Math.PI * 2);
         c.fillStyle = '#0a0303'; c.fill();
-        c.strokeStyle = '#b91c1c'; c.lineWidth = 2.5 + p * 2; c.stroke();
-        c.beginPath(); c.arc(w / 2, h / 2, Math.max(5, r * 0.34), 0, Math.PI * 2);
+        c.strokeStyle = pSub > 0.15 ? '#dc2626' : '#5f1515';
+        c.lineWidth = 2 + pSub * 3.5;
+        c.stroke();
+        // Noyau interne
+        c.beginPath(); c.arc(w / 2, h / 2, Math.max(5, baseR * (0.30 + pSub * 0.26)), 0, Math.PI * 2);
         c.fillStyle = '#991b1b'; c.fill();
       }
 
-      const barW = w * 0.62, bx = (w - barW) / 2;
-      c.fillStyle = '#1f0a0a'; c.fillRect(bx, h - 30, barW, 2);
-      c.fillStyle = '#dc2626'; c.fillRect(bx + (barW * (1 - p)) / 2, h - 30, barW * p, 2);
+      // Fine barre de spectre réelle (bas du canvas)
+      const barW = w * 0.68, bx = (w - barW) / 2;
+      c.fillStyle = '#1f0a0a'; c.fillRect(bx, h - 28, barW, 2);
+      c.fillStyle = '#dc2626';
+      const fillW = barW * Math.max(pSub, pHi * 0.8);
+      c.fillRect(bx + (barW - fillW) / 2, h - 28, fillW, 2);
 
       c.fillStyle = '#e4e4e7'; c.font = 'bold 10px monospace'; c.textAlign = 'center';
       const kn = (typeof st !== 'undefined' && st.key && st.key.name) ? st.key.name : 'Cm';
       const bpm = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
-      c.fillText('D.S // ' + (window._dsAmbiance || 'NOIR') + '  ·  ' + kn + '  ·  ' + bpm + ' BPM', w / 2, h - 12);
+      c.fillText('D.S // MEMPHIS  ·  ' + kn + '  ·  ' + bpm + ' BPM', w / 2, h - 10);
     } catch (_) {}
     window._dsInlineVis.raf = requestAnimationFrame(draw);
   }
 
   resizeInlineCv();
   refreshTracks();
-  refreshAmb();
   if (window._dsInlineVis.raf) cancelAnimationFrame(window._dsInlineVis.raf);
   draw();
   return true;
 };
 
-// S'assurer que #dsTermPanel affiche VISUAL dès qu'il existe
 (function watchTermPanelForVis() {
   let tries = 0;
   const iv = setInterval(() => {
