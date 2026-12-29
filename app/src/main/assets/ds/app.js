@@ -4313,12 +4313,12 @@ window.mountInlineVisInTermPanel = function () {
         an.getByteFrequencyData(arr);
         // Sub / 808 (bins 0..4)
         let sSum = 0;
-        for (let i = 0; i < 5; i++) sSum += arr[i];
+        for (let i = 1; i < 6; i++) sSum += arr[i];
         subRaw = (sSum / (5 * 255));
         // Clap / Hat (bins 10..32)
         let hSum = 0;
-        for (let i = 10; i < 32; i++) hSum += arr[i];
-        hiRaw = (hSum / (22 * 255));
+        for (let i = 40; i < 128; i++) hSum += arr[i];
+        hiRaw = (hSum / (88 * 255));
       }
 
       // Réaction rapide à l'attaque, retombée fluide (zéro mouvement quand silence)
@@ -4597,3 +4597,12 @@ document.addEventListener('click', function (ev) {
   }
 }, true);
 setInterval(() => { if (window._dsSyncVisVisibility) window._dsSyncVisVisibility(); }, 250);
+
+// DS-FIX : reconstruit le panneau dans la meme image que le redessin (plus de flash)
+(function () {
+  const redraw = renderNowPlayingHome;
+  renderNowPlayingHome = function () {
+    redraw.apply(this, arguments);
+    if (typeof renderUnifiedHub === 'function') renderUnifiedHub();
+  };
+})();

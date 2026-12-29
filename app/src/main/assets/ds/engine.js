@@ -68,6 +68,14 @@ window.DSEngine = (function () {
     comp.attack.value = 0.004;
     comp.release.value = 0.14;
     master.connect(masterHp).connect(comp).connect(ctx.destination);
+    // DS-FIX : analyseur pour le visuel (ecoute seule, le son ne change pas)
+    if (!('startRendering' in ctx)) {
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      an.smoothingTimeConstant = 0.6;
+      comp.connect(an);
+      window._dsAnalyser = an;
+    }
 
     function makeBuf(sec, fn) {
       const len = Math.floor(sr * sec);
