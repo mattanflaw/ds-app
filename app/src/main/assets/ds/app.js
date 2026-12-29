@@ -4173,19 +4173,16 @@ window.mountInlineVisInTermPanel = function () {
   if (!panel) {
     panel = document.createElement('div');
     panel.id = 'dsVisHost';
-    const oldTerm = document.getElementById('dsTermPanel');
-    const hub = document.getElementById('dsUnifiedHub');
-    if (oldTerm && oldTerm.parentNode) {
-      oldTerm.style.cssText = 'display:none!important;pointer-events:none!important;';
-      oldTerm.parentNode.insertBefore(panel, oldTerm);
-    } else if (hub && hub.parentNode) {
-      hub.parentNode.insertBefore(panel, hub.nextSibling);
+    // Toujours placé directement dans body, juste sous .term-top (jamais dans un conteneur caché)
+    const termTop = document.querySelector('.term-top');
+    if (termTop && termTop.parentNode === document.body) {
+      document.body.insertBefore(panel, termTop.nextSibling);
     } else {
       document.body.insertBefore(panel, document.body.firstChild);
     }
   }
   panel.innerHTML = '';
-  panel.style.cssText = 'display:flex;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin:6px 0 8px;font-family:monospace;box-sizing:border-box;width:100%;';
+  panel.style.cssText = 'position:relative;z-index:10;display:flex!important;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin:0 0 8px 0;font-family:monospace;box-sizing:border-box;width:100%;min-height:220px;';
 
   const wrap = document.createElement('div');
   wrap.id = 'dsInlineVis';
@@ -4548,3 +4545,5 @@ window._dsVisWatchdog = setInterval(() => {
   const ot = document.getElementById('dsTermPanel');
   if (ot && ot.style.display !== 'none') ot.style.setProperty('display', 'none', 'important');
 }, 800);
+
+setTimeout(() => { if (window.mountInlineVisInTermPanel) window.mountInlineVisInTermPanel(); }, 300);
