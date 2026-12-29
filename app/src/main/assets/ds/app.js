@@ -4177,7 +4177,7 @@ window.openVisualPlayer = function () {
 
   ov = document.createElement('div');
   ov.id = 'dsVisOverlay';
-  ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#020202;display:flex;flex-direction:column;font-family:monospace;color:#f4f4f5;padding:38px 10px 14px 10px;gap:8px;box-sizing:border-box;overflow:hidden;';
+  ov.style.cssText = 'position:fixed;top:122px;left:0;right:0;bottom:66px;z-index:9000;background:#020202;display:flex;flex-direction:column;font-family:monospace;color:#f4f4f5;padding:8px 10px;gap:6px;box-sizing:border-box;overflow:hidden;border-top:1px solid #2a1216;border-bottom:1px solid #2a1216;';
 
   const mkBtn = (txt, bg, fn) => {
     const b = document.createElement('button');
@@ -4356,6 +4356,6 @@ window.openVisualPlayer = function () {
   b.type = 'button';
   b.textContent = 'VIS';
   b.style.cssText = 'position:fixed;right:10px;bottom:66px;z-index:900;background:#0a0303;color:#dc2626;border:1px solid #7f1d1d;border-radius:0;padding:6px 10px;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.12em;';
-  b.onclick = () => { if (window.openVisualPlayer) window.openVisualPlayer(); };
+  b.onclick = () => { if (window._dsVisState && window._dsVisState.open && window.closeVisualPlayer) window.closeVisualPlayer(); else if (window.openVisualPlayer) window.openVisualPlayer(); };
   document.body.appendChild(b);
 })();
