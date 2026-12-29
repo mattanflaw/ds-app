@@ -4227,7 +4227,7 @@ window.mountInlineVisInTermPanel = function () {
 
   const hBtns = document.createElement('div');
   hBtns.style.cssText = 'display:flex;gap:4px;';
-  if (typeof window._dsVisMin === 'undefined') window._dsVisMin = false;
+  window._dsVisMin = false;
   const applyVisMin = () => {
     const min = !!window._dsVisMin;
     Array.from(wrap.children).forEach((ch, idx) => {
@@ -4291,8 +4291,8 @@ window.mountInlineVisInTermPanel = function () {
   panel.appendChild(wrap);
 
   function resizeInlineCv() {
-    if (window._dsInlineVis.ratio === '9:16') { cv.width = 240; cv.height = 426; cv.style.maxHeight = '180px'; }
-    else { cv.width = 480; cv.height = 270; cv.style.maxHeight = '148px'; }
+    if (window._dsInlineVis.ratio === '9:16') { cv.width = 240; cv.height = 426; cv.style.maxHeight = '280px'; }
+    else { cv.width = 480; cv.height = 270; cv.style.maxHeight = '240px'; }
   }
 
   function draw() {
@@ -4568,27 +4568,31 @@ window._dsVisWatchdog = setInterval(() => {
 setTimeout(() => { if (window.mountInlineVisInTermPanel) window.mountInlineVisInTermPanel(); }, 300);
 
 
+window._dsVisTabActive = !!window._dsVisTabActive;
 window._dsSyncVisVisibility = function () {
   const host = document.getElementById('dsVisHost');
   if (!host) return;
-  let onMain = true;
-  if (typeof st !== 'undefined') {
-    if (st.libOpen || st.songOpen || st.keyOpen) onMain = false;
-    if (st.page && st.page !== 'MAIN' && st.page !== 'MIX') onMain = false;
-  }
-  const activeBtn = document.querySelector('#termRack .rbtn.on');
-  if (activeBtn) {
-    const tag = (activeBtn.getAttribute('data-t') || activeBtn.textContent || '').trim().toUpperCase();
-    if (tag && tag !== 'MAIN' && tag !== 'MIX') onMain = false;
-  }
-  host.style.display = onMain ? 'flex' : 'none';
-  if (!onMain) {
-    document.body.style.paddingBottom = '66px';
-  } else {
-    const h = window._dsVisMin ? 96 : Math.min(390, Math.round(host.getBoundingClientRect().height) + 64);
-    document.body.style.paddingBottom = h + 'px';
-  }
+  let onVis = !!window._dsVisTabActive;
+  if (typeof st !== 'undefined' && (st.libOpen || st.songOpen || st.keyOpen)) onVis = false;
+  host.style.display = onVis ? 'flex' : 'none';
+  document.body.style.paddingBottom = '66px';
 };
-setInterval(() => {
-  if (window._dsSyncVisVisibility) window._dsSyncVisVisibility();
-}, 200);
+// Intercepter les clics du rack supérieur en phase capture : VIS ouvre #dsVisHost, tout autre onglet le ferme
+document.addEventListener('click', function (ev) {
+  const btn = ev.target && ev.target.closest ? ev.target.closest('#termRack .rbtn') : null;
+  if (!btn) return;
+  const tag = (btn.getAttribute('data-t') || btn.textContent || '').trim().toUpperCase();
+  if (tag === 'VIS' || tag === 'PAD') {
+    ev.preventDefault();
+    ev.stopPropagation();
+    document.querySelectorAll('#termRack .rbtn').forEach((b) => b.classList.toggle('on', b === btn));
+    if (typeof st !== 'undefined') { st.libOpen = false; st.songOpen = false; st.keyOpen = false; }
+    window._dsVisTabActive = true;
+    if (window.mountInlineVisInTermPanel) window.mountInlineVisInTermPanel();
+    window._dsSyncVisVisibility();
+  } else {
+    window._dsVisTabActive = false;
+    window._dsSyncVisVisibility();
+  }
+}, true);
+setInterval(() => { if (window._dsSyncVisVisibility) window._dsSyncVisVisibility(); }, 250);
