@@ -140,9 +140,11 @@ window.DSEngine = (function () {
     function playSample(buf, t, gain, dest, rate) {
       const s = ctx.createBufferSource();
       s.buffer = buf;
-      if (rate) /* emoExprMulti */
-      const _drift = 1 + ((Math.random() - 0.5) * 0.0045);
-      s.playbackRate.setValueAtTime(rate * _drift, t);
+      if (rate) {
+        /* emoExprMulti */
+        const _drift = 1 + ((Math.random() - 0.5) * 0.0045);
+        s.playbackRate.setValueAtTime(rate * _drift, t);
+      }
       const g = ctx.createGain();
       g.gain.setValueAtTime(gain, t);
       s.connect(g).connect(dest || master);
