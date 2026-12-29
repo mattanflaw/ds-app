@@ -232,7 +232,7 @@ const st = {
     FX: Array.of(PFX.at(0))
   },
   vol: { '808': 0.9, BEAT: 0.85, MEL: 0.72, FX: 0.7 },
-  mute: new Set(),
+  mute: new Set(['MEL']),
   solo: new Set(),
   lock: new Set(),
   strIdx: 0,
@@ -4361,4 +4361,164 @@ window.mountInlineVisInTermPanel = function () {
     const p = document.getElementById('dsTermPanel');
     if (p && !document.getElementById('dsInlineVis')) window.mountInlineVisInTermPanel();
   }, 1200);
+})();
+
+
+// === MOTEUR SAMPLE LOOP (VRAIES BOUCLES AUDIO .mp3 / .wav / .m4a) ===
+window._dsLoop = {
+  buf: null, src: null, gain: null, lp: null, ctx: null,
+  name: '', vol: 0.52, dark: true, playing: false
+};
+
+window._dsLoopEnsureCtx = function () {
+  if (typeof ctx !== 'undefined' && ctx) { window._dsLoop.ctx = ctx; return ctx; }
+  if (window._dsLoop.ctx) return window._dsLoop.ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  window._dsLoop.ctx = new AC();
+  return window._dsLoop.ctx;
+};
+
+window.dsLoopStop = function () {
+  const L = window._dsLoop;
+  try { if (L.src) { L.src.stop(); L.src.disconnect(); } } catch (_) {}
+  L.src = null;
+  L.playing = false;
+};
+
+window.dsLoopStart = function () {
+  const L = window._dsLoop;
+  if (!L.buf) return;
+  const c = window._dsLoopEnsureCtx();
+  if (!c) return;
+  if (c.state === 'suspended') { try { c.resume(); } catch (_) {} }
+  window.dsLoopStop();
+  const src = c.createBufferSource();
+  src.buffer = L.buf;
+  src.loop = true;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(L.dark ? 1400 : 3800, c.currentTime);
+  const g = c.createGain();
+  g.gain.setValueAtTime(L.vol, c.currentTime);
+  src.connect(lp).connect(g);
+  // Connecter au même AnalyserNode & destination pour réactivité visuelle réelle
+  if (window._dsAnalyser && window._dsAnalyser.context === c) {
+    g.connect(window._dsAnalyser);
+  }
+  g.connect(c.destination);
+  src.start(0);
+  L.src = src; L.lp = lp; L.gain = g; L.playing = true;
+};
+
+window.dsLoopLoadFile = function (file) {
+  if (!file) return;
+  const c = window._dsLoopEnsureCtx();
+  if (!c) return;
+  const fr = new FileReader();
+  fr.onload = (ev) => {
+    const ab = ev.target && ev.target.result;
+    if (!ab) return;
+    c.decodeAudioData(ab.slice(0))
+      .then((buf) => {
+        window._dsLoop.buf = buf;
+        window._dsLoop.name = file.name.replace(/\.[^.]+$/, '').slice(0, 18);
+        if (typeof showDsToast === 'function') showDsToast('LOOP · ' + window._dsLoop.name);
+        const pb = document.getElementById('play');
+        if (pb && /stop|pause/i.test(pb.textContent || '')) window.dsLoopStart();
+        if (window._dsRefreshLoopUI) window._dsRefreshLoopUI();
+      })
+      .catch(() => {
+        if (typeof showDsToast === 'function') showDsToast('Format audio non supporté');
+      });
+  };
+  fr.readAsArrayBuffer(file);
+};
+
+// Synchro auto avec PLAY / STOP
+(function syncLoopWithPlay() {
+  let lastOn = false;
+  setInterval(() => {
+    const pb = document.getElementById('play');
+    const isOn = !!(pb && /stop|pause/i.test(pb.textContent || '')) || (typeof st !== 'undefined' && !!st.playing);
+    if (isOn !== lastOn) {
+      lastOn = isOn;
+      if (isOn) window.dsLoopStart();
+      else window.dsLoopStop();
+    }
+  }, 180);
+})();
+
+// Injecter la rangée LOOP dans #dsInlineVis dès qu'il est monté
+(function mountLoopBarInVis() {
+  setInterval(() => {
+    const wrap = document.getElementById('dsInlineVis');
+    if (!wrap || document.getElementById('dsLoopBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'dsLoopBar';
+    bar.style.cssText = 'display:flex;align-items:center;gap:4px;background:#090506;border:1px solid #1f0a0a;padding:5px 6px;font-family:monospace;';
+
+    const fIn = document.createElement('input');
+    fIn.type = 'file';
+    fIn.accept = 'audio/*';
+    fIn.style.display = 'none';
+    fIn.onchange = (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) window.dsLoopLoadFile(f);
+    };
+
+    const mkB = (txt, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = txt;
+      b.style.cssText = 'background:#090909;color:#d4d4d8;border:1px solid #2a1216;border-radius:0;padding:4px 6px;font-size:9px;font-family:monospace;font-weight:700;flex-shrink:0;';
+      b.onclick = (e) => { e.stopPropagation(); fn(b); };
+      return b;
+    };
+
+    const loadBtn = mkB('LOOP', () => fIn.click());
+    const nameLbl = document.createElement('span');
+    nameLbl.style.cssText = 'font-size:9px;color:#a1a1aa;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    nameLbl.textContent = 'AUCUNE LOOP';
+
+    const lpfBtn = mkB('LPF', (b) => {
+      window._dsLoop.dark = !window._dsLoop.dark;
+      if (window._dsLoop.lp && window._dsLoop.ctx) {
+        window._dsLoop.lp.frequency.setValueAtTime(window._dsLoop.dark ? 1400 : 3800, window._dsLoop.ctx.currentTime);
+      }
+      b.style.borderColor = window._dsLoop.dark ? '#dc2626' : '#2a1216';
+      b.style.color = window._dsLoop.dark ? '#fca5a5' : '#71717a';
+    });
+    lpfBtn.style.borderColor = '#dc2626';
+    lpfBtn.style.color = '#fca5a5';
+
+    const volSl = document.createElement('input');
+    volSl.type = 'range';
+    volSl.min = '0'; volSl.max = '1'; volSl.step = '0.02';
+    volSl.value = String(window._dsLoop.vol);
+    volSl.style.cssText = 'width:58px;accent-color:#dc2626;flex-shrink:0;';
+    volSl.oninput = () => {
+      window._dsLoop.vol = parseFloat(volSl.value);
+      if (window._dsLoop.gain && window._dsLoop.ctx) {
+        window._dsLoop.gain.gain.setValueAtTime(window._dsLoop.vol, window._dsLoop.ctx.currentTime);
+      }
+    };
+
+    const clrBtn = mkB('X', () => {
+      window.dsLoopStop();
+      window._dsLoop.buf = null;
+      window._dsLoop.name = '';
+      if (window._dsRefreshLoopUI) window._dsRefreshLoopUI();
+    });
+
+    window._dsRefreshLoopUI = () => {
+      nameLbl.textContent = window._dsLoop.name || 'AUCUNE LOOP';
+      loadBtn.style.background = window._dsLoop.buf ? '#7f1d1d' : '#090909';
+      loadBtn.style.color = window._dsLoop.buf ? '#fff' : '#d4d4d8';
+    };
+
+    bar.append(loadBtn, nameLbl, lpfBtn, volSl, clrBtn, fIn);
+    // Insérer juste au-dessus des boutons EXPORT MP3
+    wrap.insertBefore(bar, wrap.lastElementChild);
+  }, 500);
 })();
