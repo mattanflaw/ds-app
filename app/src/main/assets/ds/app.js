@@ -86,7 +86,7 @@ function ensureExtraState() {
   if (st.vol.WAVE === undefined) st.vol.WAVE = 0.72;
   if (!st.page) st.page = 'MAIN';
   if (!st.libTab) st.libTab = 'MEL';
-  if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
+  if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'FLUTE', play: 'SEUL', inv: 0 };
   if (st.padTone === undefined) st.padTone = 0.55;
   if (st.padHold === undefined) st.padHold = true;
   if (st.doorTag === undefined) st.doorTag = false;
@@ -358,8 +358,8 @@ function genAll() {
 
   // 2. MEL (si non verrouillée)
   if (!keepMel) {
-    if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'PIANO', play: 'SEUL', inv: 0 };
-    const soloInsts = ['FLUTE', 'PIANO', 'TAPE_KEYS'];
+    if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'FLUTE', play: 'SEUL', inv: 0 };
+    const soloInsts = ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'];
     const otherInsts = soloInsts.filter((x) => x !== st.melCfg.inst);
     st.melCfg.inst = pick(otherInsts.length ? otherInsts : soloInsts);
     st.melInst = st.melCfg.inst;
@@ -553,13 +553,13 @@ function schedule(sIdx, t, bNum) {
       const _HM = window.getBarHarmony(cur8, bNum);
       const d = (sIdx === 0 || sIdx === 8) ? window.snapDegToChord(_dRaw, _HM.chordDegs, sc.length) : _dRaw;
       const f = semi(st.key.root * mul, sc.at(d % sc.length));
-      const inst = 'PIANO';
+      const inst = 'FLUTE';
       const mVel = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
       const pv = (freq, g, strum = 0) => {
         const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
         const _melSecBoost = (isIntro || light || /outro/i.test(sec.name)) ? 1.45 : 1.0;
         const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVel * _melSecBoost), 0.14);
-        if (eng.melInst) eng.melInst((st.melCfg && ['FLUTE','PIANO','TAPE_KEYS'].includes(st.melCfg.inst)) ? st.melCfg.inst : 'FLUTE', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
+        if (eng.melInst) eng.melInst((st.melCfg && ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'].includes(st.melCfg.inst)) ? st.melCfg.inst : 'FLUTE', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
       };
       pv(f, 1.0, 0);
       if (sIdx === 0 && f > 180) pv(f * 0.5, 0.22, 0.012); // ombre octave grave
@@ -675,7 +675,7 @@ function render() {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center;';
       const insts = Array.of('COWBELL', 'TAPE_KEYS', 'PIANO', 'PLUCK', 'KEYS', 'OPERA', 'ORGAN', 'STACC', 'STRINGS', 'CELLO', 'FLUTE');
-      const curInst = 'PIANO';
+      const curInst = 'FLUTE';
       const ib = document.createElement('button');
       ib.type = 'button'; ib.className = 'mini'; ib.textContent = 'INST: ' + curInst;
       ib.onclick = () => { st.melInst = insts.at((insts.indexOf(curInst) + 1) % insts.length); render(); };
@@ -1071,13 +1071,13 @@ window.dsExportAudio = async function (customName) {
             if (d >= 0) {
               const mul = half ? 2 : 4, sc = st.key.sc;
               const f = semi(st.key.root * mul, sc.at(d % sc.length));
-              const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
+              const inst = (st.melCfg && st.melCfg.inst) || 'FLUTE';
               const mVelE = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
               const pv = (freq, g, strum = 0) => {
                 const tm = Math.max(0, t + hJitter(8) + strum * hAmt());
                 const _melSecBoostE = (false || false || /outro/i.test('')) ? 1.45 : 1.0;
               const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVelE * _melSecBoostE), 0.14);
-                if (oe.melInst) oe.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', tm, freq, dark, vg); else oe.bell(tm, freq, dark, vg);
+                if (oe.melInst) oe.melInst((st.melCfg && st.melCfg.inst) || 'FLUTE', tm, freq, dark, vg); else oe.bell(tm, freq, dark, vg);
               };
               pv(f, 1.0, 0);
               const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
@@ -1320,7 +1320,7 @@ function renderFullPages() {
         phL.textContent = 'LECTEUR · ' + (curMel.name || 'MEL');
         const phR = document.createElement('span');
         phR.style.color = '#dc2626';
-        phR.textContent = ((st.melCfg && st.melCfg.inst) || 'PIANO') + ' · TAP = ÉDITER';
+        phR.textContent = ((st.melCfg && st.melCfg.inst) || 'FLUTE') + ' · TAP = ÉDITER';
         prHead.append(phL, phR);
         prWrap.appendChild(prHead);
         const prGrid = document.createElement('div');
@@ -1340,7 +1340,7 @@ function renderFullPages() {
                 if (!eng && window.DSEngine) eng = window.DSEngine.create(ctx);
                 if (eng) {
                   const f = semi(st.key.root * 4, st.key.sc.at(rowDeg % st.key.sc.length));
-                  if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', ctx.currentTime + 0.01, f, false, 0.72);
+                  if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'FLUTE', ctx.currentTime + 0.01, f, false, 0.72);
                   else eng.bell(ctx.currentTime + 0.01, f, false, 0.72);
                 }
               }
@@ -1355,7 +1355,7 @@ function renderFullPages() {
     }
     if (st.libTab === 'MEL') {
       root.appendChild(chipRow('STYLE', Array.of('NOIR', 'DRILL', 'TRAP', 'CLOUD'), st.melCfg.style, (v) => { st.melCfg.style = v; }));
-      root.appendChild(chipRow('INST', Array.of('FLUTE', 'PIANO', 'TAPE_KEYS'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('INST', Array.of('FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
       root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
         st.melCfg.play = v;
         st.melChord = v === 'CHORD';
@@ -1467,7 +1467,7 @@ function previewAllSelectedMels() {
   const tStart = ctx.currentTime + 0.03;
   const sc = st.key.sc;
   const root = st.key.root;
-  const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
+  const inst = (st.melCfg && st.melCfg.inst) || 'FLUTE';
   const playMode = (st.melCfg && st.melCfg.play) || 'SEUL';
   const inv = (st.melCfg && st.melCfg.inv) || 0;
 
@@ -1506,7 +1506,7 @@ function previewLibItem(tab, item) {
   const root = st.key.root;
 
   if (tab === 'MEL') {
-    const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
+    const inst = (st.melCfg && st.melCfg.inst) || 'FLUTE';
     const playMode = (st.melCfg && st.melCfg.play) || 'SEUL';
     const inv = (st.melCfg && st.melCfg.inv) || 0;
     const degs = item.deg || [];
@@ -1518,7 +1518,7 @@ function previewLibItem(tab, item) {
       const pv = (freq, g) => {
         if (false && eng.glass) eng.glass(t, freq * 2, false, 0.72 * g);
         else if (false && eng.glass) eng.glass(t, freq * 2, false, 0.65 * g);
-        else if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'PIANO', t, freq, false, 0.72 * g); else eng.bell(t, freq, false, 0.72 * g);
+        else if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'FLUTE', t, freq, false, 0.72 * g); else eng.bell(t, freq, false, 0.72 * g);
       };
       pv(f, 1.0);
       const d3 = (d + 2 + inv * 2) % sc.length;
@@ -1951,7 +1951,7 @@ function updateMixLiveBar() {
     };
     const keyName = (st.key && st.key.name) ? st.key.name : '—';
     const bpmVal = st.bpm || 120;
-    const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
+    const inst = (st.melCfg && st.melCfg.inst) || 'FLUTE';
     const playM = (st.melCfg && st.melCfg.play) || 'SEUL';
     barEl.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">' +
@@ -2012,7 +2012,7 @@ function renderNowPlayingHome() {
   const curBar = (typeof bar !== 'undefined' ? bar : 0) + 1;
   const keyName = (st.key && st.key.name) ? st.key.name : '—';
   const bpmVal = st.bpm || 120;
-  const inst = (st.melCfg && st.melCfg.inst) || 'PIANO';
+  const inst = (st.melCfg && st.melCfg.inst) || 'FLUTE';
   const playM = (st.melCfg && st.melCfg.play) || 'SEUL';
   const isIntro = /intro/i.test(sec.name || '');
 
@@ -2544,7 +2544,7 @@ function tickLiveMonitor() {
       }
       const metaEl = document.getElementById('rtMeta');
       if (metaEl) {
-        metaEl.textContent = '808: ' + bassNote + ' · ' + (st.bpm || 120) + ' BPM · ' + ((st.melCfg && st.melCfg.inst) || 'PIANO');
+        metaEl.textContent = '808: ' + bassNote + ' · ' + (st.bpm || 120) + ' BPM · ' + ((st.melCfg && st.melCfg.inst) || 'FLUTE');
       }
 
       const curM = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
@@ -2596,7 +2596,7 @@ function saveFavs(arr) {
 function addCurrentToFavs() {
   const favs = getFavs();
   const m0 = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
-  const label = ((st.key && st.key.name) ? st.key.name.split(' ')[0] : 'KEY') + ' · ' + (st.bpm || 120) + ' · ' + ((st.melCfg && st.melCfg.inst) || 'PIANO');
+  const label = ((st.key && st.key.name) ? st.key.name.split(' ')[0] : 'KEY') + ' · ' + (st.bpm || 120) + ' · ' + ((st.melCfg && st.melCfg.inst) || 'FLUTE');
   const snap = {
     id: Date.now(),
     label,
@@ -2783,6 +2783,22 @@ function encodeAudioBufferToMp3B64(audioBuf, kbps) {
     lInt[i] = lv < 0 ? lv * 0x8000 : lv * 0x7FFF;
     rInt[i] = rv < 0 ? rv * 0x8000 : rv * 0x7FFF;
   }
+  const _dsHardCeil = 0.871; // -1.2 dBFS anti inter-sample clip
+  const _ch0 = audioBuf.getChannelData(0);
+  const _ch1 = audioBuf.numberOfChannels > 1 ? audioBuf.getChannelData(1) : _ch0;
+  let _pk = 0;
+  for (let i = 0; i < _ch0.length; i++) {
+    const a0 = Math.abs(_ch0[i]), a1 = Math.abs(_ch1[i]);
+    if (a0 > _pk) _pk = a0;
+    if (a1 > _pk) _pk = a1;
+  }
+  if (_pk > _dsHardCeil) {
+    const _sc = _dsHardCeil / _pk;
+    for (let i = 0; i < _ch0.length; i++) {
+      _ch0[i] *= _sc;
+      if (_ch1 !== _ch0) _ch1[i] *= _sc;
+    }
+  }
   const encoder = new window.lamejs.Mp3Encoder(2, audioBuf.sampleRate, kbps || 192);
   const chunk = 1152;
   const parts = [];
@@ -2939,11 +2955,11 @@ setInterval(() => {
 })();
 
 window.DS_HIT_PROFILES = [
-  { id: 'PYRAMIDE', bpm: 125, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
-  { id: 'OMEGA', bpm: 120, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
-  { id: 'SUPERHERO', bpm: 117, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
-  { id: 'VOID', bpm: 130, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
-  { id: 'MEMPHIS 130', bpm: 130, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
+  { id: 'PYRAMIDE', bpm: 125, insts: ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
+  { id: 'OMEGA', bpm: 120, insts: ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'SUPERHERO', bpm: 117, insts: ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
+  { id: 'VOID', bpm: 130, insts: ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'MEMPHIS 130', bpm: 130, insts: ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
 ];
 
 function applyHitProfileOnGenAll() {
@@ -3333,9 +3349,9 @@ setInterval(() => {
 
 // Ajoute le mode MAJESTY séparé (144 / 160 BPM) dans applyHitProfileOnGenAll()
 window._dsMajestyProfiles = [
-  { id: 'MAJESTY 144', bpm: 144, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Cathedral Roll', b808Name: 'Imperial Drop', melName: 'Requiem Ostinato' },
-  { id: 'MAJESTY 160', bpm: 160, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Imperial March', b808Name: 'Majesty Pulse', melName: 'Majesty Fanfare' },
-  { id: 'CROWN 144', bpm: 144, insts: ['FLUTE', 'PIANO', 'TAPE_KEYS'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Cathedral Roll', b808Name: 'Majesty Pulse', melName: 'Crown March' }
+  { id: 'MAJESTY 144', bpm: 144, insts: ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'], plays: ['SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Cathedral Roll', b808Name: 'Imperial Drop', melName: 'Requiem Ostinato' },
+  { id: 'MAJESTY 160', bpm: 160, insts: ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Imperial March', b808Name: 'Majesty Pulse', melName: 'Majesty Fanfare' },
+  { id: 'CROWN 144', bpm: 144, insts: ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Cathedral Roll', b808Name: 'Majesty Pulse', melName: 'Crown March' }
 ];
 
 (function hookMajestyIntoProfiles() {
@@ -3617,7 +3633,7 @@ setInterval(() => {
           }
         }
         if (!L.MEL && st.melCfg) {
-          const insts = ['PIANO', 'KEYS', 'PLUCK', 'OPERA'];
+          const insts = ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'];
           const inst = insts[Math.floor(Math.random() * insts.length)];
           st.melCfg.inst = inst; st.melInst = inst;
           st.melCfg.play = 'SEUL'; st.melChord = false;
@@ -3635,7 +3651,7 @@ setInterval(() => {
           }
         }
         if (!L.MEL && st.melCfg) {
-          const insts = ['STACC', 'PLUCK', 'CELLO', 'PIANO'];
+          const insts = ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'];
           const inst = insts[Math.floor(Math.random() * insts.length)];
           st.melCfg.inst = inst; st.melInst = inst;
           st.melCfg.play = 'SEUL'; st.melChord = false;
@@ -3738,7 +3754,7 @@ function renderUnifiedHub() {
 
     const info = document.createElement('span');
     info.className = 'uh-info';
-    if (tid === 'MEL') info.textContent = ((st.melCfg && st.melCfg.inst) || 'PIANO') + ' · ' + (it ? (it.name || 'MEL') : '—');
+    if (tid === 'MEL') info.textContent = ((st.melCfg && st.melCfg.inst) || 'FLUTE') + ' · ' + (it ? (it.name || 'MEL') : '—');
     else info.textContent = it ? (it.name || tid) : '—';
 
     const toggleExpand = () => {
@@ -3961,7 +3977,7 @@ window.generateMemphis100 = function generateMemphis100() {
       else PMEL.unshift(melBank[0]);
     }
 
-    const inst = pick(['COWBELL', 'TAPE_KEYS', 'COWBELL', 'PLUCK']);
+    const inst = pick(['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP']);
     if (!st.melCfg) st.melCfg = {};
     st.melCfg.inst = inst;
     st.melInst = inst;
@@ -4053,7 +4069,7 @@ window.generateMemphis100 = function generateMemphis100() {
   }
 
   if (window._dsLogEvent) {
-    window._dsLogEvent('MEM', '100% · ' + st.bpm + ' BPM · ' + (st.key ? st.key.name : '') + ' · ' + ((st.melCfg && st.melCfg.inst) || 'PIANO'), 't-cmd');
+    window._dsLogEvent('MEM', '100% · ' + st.bpm + ' BPM · ' + (st.key ? st.key.name : '') + ' · ' + ((st.melCfg && st.melCfg.inst) || 'FLUTE'), 't-cmd');
   }
   if (typeof showDsToast === 'function') {
     showDsToast('MEMPHIS · ' + st.bpm + ' BPM · ' + (st.key ? st.key.name.split(' ')[0] : ''));
@@ -4155,7 +4171,7 @@ window.applyMafiosoBank = function () {
   st.bpm = [118, 120, 124, 128][Math.floor(Math.random() * 4)];
   if (st.melCfg) {
     st.melCfg.play = 'SEUL';
-    if (!['FLUTE', 'PIANO', 'TAPE_KEYS'].includes(st.melCfg.inst)) st.melCfg.inst = 'FLUTE';
+    if (!['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'].includes(st.melCfg.inst)) st.melCfg.inst = 'FLUTE';
   }
   st.melChord = false;
   if (typeof render === 'function') render();

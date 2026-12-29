@@ -21,8 +21,8 @@ window.DSEngine = (function () {
     padBus.connect(master);
 
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -12;
-    comp.knee.value = 12;
+    comp.threshold.value = -14;
+    comp.knee.value = 10;
     comp.ratio.value = 12;
 
     const lim = ctx.createDynamicsCompressor();
@@ -63,10 +63,10 @@ window.DSEngine = (function () {
     dlyHp.type = 'highpass';
     dlyHp.frequency.value = 280;
     dlyLp.connect(dlyHp).connect(comp);
-    comp.threshold.value = -12;
-    comp.ratio.value = 8;
-    comp.attack.value = 0.004;
-    comp.release.value = 0.14;
+    comp.threshold.value = -14;
+    comp.ratio.value = 12;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.12;
     master.connect(masterHp).connect(comp).connect(ctx.destination);
     // DS-FIX : analyseur pour le visuel (ecoute seule, le son ne change pas)
     if (!('startRendering' in ctx)) {
@@ -162,9 +162,15 @@ window.DSEngine = (function () {
 
     const clapBP = ctx.createBiquadFilter();
     clapBP.type = 'bandpass';
-    clapBP.frequency.value = 1450;
-    clapBP.Q.value = 1.1;
-    clapBP.connect(master);
+    clapBP.frequency.value = 2150;
+    clapBP.Q.value = 0.85;
+    const clapPres = ctx.createBiquadFilter();
+    clapPres.type = 'peaking';
+    clapPres.frequency.value = 2800;
+    clapPres.Q.value = 1.0;
+    clapPres.gain.value = 2.8;
+    clapBP.connect(clapPres);
+    clapPres.connect(master);
     const hatHP = ctx.createBiquadFilter();
     hatHP.type = 'highpass';
     hatHP.frequency.value = 6800;
@@ -175,7 +181,7 @@ window.DSEngine = (function () {
     hatHP.connect(hatBP).connect(master);
 
     function playClap(t, v) {
-      playSample(clapBuf, t, 0.36 * v, clapBP, 0.96 + Math.random() * 0.08);
+      playSample(clapBuf, t, 0.48 * v, clapBP, 0.96 + Math.random() * 0.08);
     }
 
     function playHat(t, v) {
@@ -436,14 +442,7 @@ window.DSEngine = (function () {
 
     // Moteur sampler : charge de vrais one-shots depuis assets/ds/samples/
     const SAMPLE_DEFS = {
-      PIANO: { base: 261.63, files: Array.of('piano.mp3', 'piano.ogg', 'piano.wav') },
-      FLUTE: { base: 261.63, files: Array.of('flute.mp3', 'flute.ogg', 'flute.wav') },
-      CELLO: { base: 130.81, files: Array.of('cello.mp3', 'cello.ogg', 'cello.wav') },
-      PLUCK: { base: 261.63, files: Array.of('pluck.mp3', 'pluck.ogg', 'pluck.wav') },
-      KEYS: { base: 261.63, files: Array.of('keys.mp3', 'keys.ogg', 'keys.wav') },
-      STRINGS: { base: 261.63, files: Array.of('strings.mp3', 'strings.ogg', 'strings.wav') },
-        COWBELL: { base: 523.25, files: Array.of('cowbell.mp3', 'cowbell.wav') },
-        TAPE_KEYS: { base: 261.63, files: Array.of('tape_keys.mp3', 'tape_keys.wav') }
+      FLUTE: { base: 261.63, files: Array.of('flute.mp3', 'flute.ogg', 'flute.wav') }
     };
     const sampleBufs = (window._dsLoadedSampleBufs = window._dsLoadedSampleBufs || {});
     let samplesLoaded = false;
@@ -477,20 +476,10 @@ window.DSEngine = (function () {
 
         // === MULTISAMPLING STUDIO (Salamander C3..C5 : max ±3 demi-tons) ===
     const MULTI_DEFS = {
-      PIANO: [
-        { base: 130.81, file: 'p_c3.mp3' },
-        { base: 185.00, file: 'p_fs3.mp3' },
-        { base: 261.63, file: 'p_c4.mp3' },
-        { base: 369.99, file: 'p_fs4.mp3' },
-        { base: 523.25, file: 'p_c5.mp3' }
-      ],
-      TAPE_KEYS: [
-        { base: 130.81, file: 't_c3.mp3' },
-        { base: 185.00, file: 't_fs3.mp3' },
-        { base: 261.63, file: 't_c4.mp3' },
-        { base: 369.99, file: 't_fs4.mp3' },
-        { base: 523.25, file: 't_c5.mp3' }
-      ]
+      ORGAN: [{ freq: 130.81, file: 'o_c3.mp3' }, { freq: 155.56, file: 'o_ds3.mp3' }, { freq: 185.0, file: 'o_fs3.mp3' }, { freq: 261.63, file: 'o_c4.mp3' }, { freq: 311.13, file: 'o_ds4.mp3' }],
+      CELLO: [{ freq: 130.81, file: 'c_c3.mp3' }, { freq: 155.56, file: 'c_ds3.mp3' }, { freq: 196.0, file: 'c_g3.mp3' }, { freq: 261.63, file: 'c_c4.mp3' }, { freq: 311.13, file: 'c_ds4.mp3' }],
+      HORN: [{ freq: 77.78, file: 'h_ds2.mp3' }, { freq: 146.83, file: 'h_d3.mp3' }, { freq: 174.61, file: 'h_f3.mp3' }, { freq: 220.0, file: 'h_a3.mp3' }, { freq: 261.63, file: 'h_c4.mp3' }],
+      HARP: [{ freq: 73.42, file: 'r_d2.mp3' }, { freq: 87.31, file: 'r_f2.mp3' }, { freq: 130.81, file: 'r_c3.mp3' }, { freq: 293.66, file: 'r_d4.mp3' }, { freq: 349.23, file: 'r_f4.mp3' }],
     };
     const multiBufs = (window._dsMultiBufs = window._dsMultiBufs || {});
     function loadMultiSamples() {
@@ -524,7 +513,7 @@ window.DSEngine = (function () {
       s.playbackRate.setValueAtTime(rate, t);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(inst === 'TAPE_KEYS' ? (dark ? 1450 : 2400) : (dark ? 2100 : 5200), t);
+      lp.frequency.setValueAtTime(inst === 'ORGAN' ? (dark ? 1600 : 3800) : (inst === 'CELLO' ? (dark ? 1450 : 3600) : (inst === 'HORN' ? (dark ? 1550 : 3400) : (dark ? 2100 : 5200))), t);
       const g = ctx.createGain();
       const maxDur = Math.min(best.buf.duration / Math.max(0.7, rate), 1.48);
       g.gain.setValueAtTime(0.0001, t);
@@ -540,7 +529,7 @@ window.DSEngine = (function () {
     }
 
 function playSampleInst(inst, t, freq, dark, vol) {
-      if ((inst === 'PIANO' || inst === 'TAPE_KEYS') && playMultiSample(inst, t, freq, dark, vol)) return true;
+      if ((inst === 'ORGAN' || inst === 'CELLO' || inst === 'HORN' || inst === 'HARP') && playMultiSample(inst, t, freq, dark, vol)) return true;
       const buf = sampleBufs[inst];
       const def = SAMPLE_DEFS[inst];
       if (!buf || !def) return false;
@@ -813,18 +802,11 @@ function playSampleInst(inst, t, freq, dark, vol) {
 
     function playMelInst(inst, t, freq, dark, vol) {
       /* eliteOnlyMemphis */
-      if (inst !== 'FLUTE' && inst !== 'PIANO' && inst !== 'TAPE_KEYS') inst = 'FLUTE';
-      if (inst === 'COWBELL') return playSampleInst('COWBELL', t, freq, dark, vol * 0.85) || playCowbell(t, freq, dark, vol);
-      if (inst === 'TAPE_KEYS') return playSampleInst('TAPE_KEYS', t, freq, dark, vol * 0.95) || playTapeKeys(t, freq, dark, vol);
-      if (inst === 'OPERA') return playOperaOrch(t, freq, dark, vol);
-      if (inst === 'ORGAN') return playOrgan(t, freq, dark, vol);
-      if (inst === 'STACC') return playStacc(t, freq, dark, vol);
-      if (playSampleInst(inst, t, freq, dark, vol)) return;
-      if (inst === 'PLUCK') return playPluck(t, freq, dark, vol);
-      if (inst === 'KEYS') return playKeys(t, freq, dark, vol);
-      if (inst === 'OPERA') return playOperaOrch(t, freq, dark, vol);
-      if (inst === 'STRINGS') return playStrings(t, freq, dark, vol);
-      return playPiano(t, freq, dark, vol);
+      const _allowed = ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'];
+      if (!_allowed.includes(inst)) inst = 'FLUTE';
+      if (inst === 'FLUTE') return playSampleInst('FLUTE', t, freq, dark, vol * 0.96) || playFlute(t, freq, dark, vol);
+      if (playMultiSample(inst, t, freq, dark, vol * 0.98)) return true;
+      return playFlute(t, freq, dark, vol);
     }
 
     // Signature sonore : grande porte metallique qui se referme
