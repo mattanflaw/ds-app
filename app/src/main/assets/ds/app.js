@@ -4184,7 +4184,7 @@ window.mountInlineVisInTermPanel = function () {
     }
   }
   panel.innerHTML = '';
-  panel.style.cssText = 'position:relative;z-index:950;display:flex;flex-direction:column;gap:6px;background:#050505;border:1px solid #1f0a0a;padding:8px;margin:10px 0 8px 0;font-family:monospace;box-sizing:border-box;width:100%;min-height:250px;';
+  panel.style.cssText = 'position:fixed;left:0;right:0;bottom:56px;z-index:950;display:flex;flex-direction:column;gap:5px;background:#050505;border-top:1px solid #2a1216;border-bottom:1px solid #1f0a0a;padding:6px 8px;margin:0;font-family:monospace;box-sizing:border-box;width:100%;max-height:56vh;overflow-y:auto;';
 
   const wrap = document.createElement('div');
   wrap.id = 'dsInlineVis';
@@ -4227,10 +4227,26 @@ window.mountInlineVisInTermPanel = function () {
 
   const hBtns = document.createElement('div');
   hBtns.style.cssText = 'display:flex;gap:4px;';
+  if (typeof window._dsVisMin === 'undefined') window._dsVisMin = false;
+  const applyVisMin = () => {
+    const min = !!window._dsVisMin;
+    Array.from(wrap.children).forEach((ch, idx) => {
+      if (idx > 0) ch.style.display = min ? 'none' : '';
+    });
+    minBtn.textContent = min ? '[+]' : '[–]';
+    // Ajuste dynamiquement le padding-bottom du body pour zéro superposition
+    const h = min ? 96 : Math.min(390, Math.round(panel.getBoundingClientRect().height) + 64);
+    document.body.style.paddingBottom = h + 'px';
+  };
+  const minBtn = mkBtn(window._dsVisMin ? '[+]' : '[–]', false, () => {
+    window._dsVisMin = !window._dsVisMin;
+    applyVisMin();
+  });
   hBtns.append(
     mkBtn('PHOTO', false, () => fileIn.click()),
     mkBtn('CLEAR', false, () => { window._dsInlineVis.img = null; }),
-    ratioBtn
+    ratioBtn,
+    minBtn
   );
   hdr.append(ttl, hBtns, fileIn);
 
@@ -4275,8 +4291,8 @@ window.mountInlineVisInTermPanel = function () {
   panel.appendChild(wrap);
 
   function resizeInlineCv() {
-    if (window._dsInlineVis.ratio === '9:16') { cv.width = 240; cv.height = 426; cv.style.maxHeight = '240px'; }
-    else { cv.width = 480; cv.height = 270; cv.style.maxHeight = '195px'; }
+    if (window._dsInlineVis.ratio === '9:16') { cv.width = 240; cv.height = 426; cv.style.maxHeight = '180px'; }
+    else { cv.width = 480; cv.height = 270; cv.style.maxHeight = '148px'; }
   }
 
   function draw() {
@@ -4360,6 +4376,7 @@ window.mountInlineVisInTermPanel = function () {
 
   resizeInlineCv();
   refreshTracks();
+  if (typeof applyVisMin === 'function') setTimeout(applyVisMin, 60);
   if (window._dsInlineVis.raf) cancelAnimationFrame(window._dsInlineVis.raf);
   draw();
   return true;
@@ -4565,6 +4582,12 @@ window._dsSyncVisVisibility = function () {
     if (tag && tag !== 'MAIN' && tag !== 'MIX') onMain = false;
   }
   host.style.display = onMain ? 'flex' : 'none';
+  if (!onMain) {
+    document.body.style.paddingBottom = '66px';
+  } else {
+    const h = window._dsVisMin ? 96 : Math.min(390, Math.round(host.getBoundingClientRect().height) + 64);
+    document.body.style.paddingBottom = h + 'px';
+  }
 };
 setInterval(() => {
   if (window._dsSyncVisVisibility) window._dsSyncVisVisibility();
