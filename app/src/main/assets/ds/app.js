@@ -4183,235 +4183,6 @@ window.applyMafiosoBank = function () {
 
 
 
-// === LECTEUR VISUAL INLINE (PILOTÉ PAR VRAI ANALYSERNODE — ZÉRO FAUX EFFET) ===
-window._dsInlineVis = { img: null, ratio: '16:9', sub: 0, hi: 0, raf: 0, data: new Uint8Array(128) };
-
-window.mountInlineVisInTermPanel = function () {
-  if (document.getElementById('dsInlineVis') && document.getElementById('dsVisHost')) { const _d = document.querySelector('.dock'); const _h = document.getElementById('dsVisHost'); if (_d && _h.nextElementSibling !== _d) document.body.insertBefore(_h, _d); return true; }
-  let panel = document.getElementById('dsVisHost');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'dsVisHost';
-    // Placé proprement en bas de MAIN, juste au-dessus du dock
-    const dock = document.querySelector('.dock');
-    if (dock && dock.parentNode === document.body) {
-      document.body.insertBefore(panel, dock);
-    } else {
-      document.body.appendChild(panel);
-    }
-  }
-  panel.innerHTML = '';
-  panel.style.cssText = 'position:fixed;left:0;right:0;bottom:56px;z-index:950;display:flex;flex-direction:column;gap:5px;background:#050505;border-top:1px solid #2a1216;border-bottom:1px solid #1f0a0a;padding:6px 8px;margin:0;font-family:monospace;box-sizing:border-box;width:100%;max-height:56vh;overflow-y:auto;';
-
-  const wrap = document.createElement('div');
-  wrap.id = 'dsInlineVis';
-  wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;width:100%;flex:1;min-height:0;height:100%;';
-
-  const mkBtn = (txt, active, fn, extra) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = txt;
-    b.style.cssText = 'background:' + (active ? '#7f1d1d' : '#090909') + ';color:' + (active ? '#fff' : '#d4d4d8') +
-      ';border:1px solid ' + (active ? '#dc2626' : '#2a1216') + ';border-radius:0;padding:5px 6px;font-size:9px;font-family:monospace;font-weight:700;letter-spacing:0.06em;' + (extra || '');
-    b.onclick = (e) => { e.stopPropagation(); fn(); };
-    return b;
-  };
-
-  const hdr = document.createElement('div');
-  hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;';
-  const ttl = document.createElement('span');
-  ttl.style.cssText = 'font-size:10px;color:#dc2626;letter-spacing:0.12em;font-weight:700;';
-  ttl.textContent = 'VISUAL // LIVE';
-
-  const fileIn = document.createElement('input');
-  fileIn.type = 'file';
-  fileIn.accept = 'image/*';
-  fileIn.style.display = 'none';
-  fileIn.onchange = (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const url = URL.createObjectURL(f);
-    const im = new Image();
-    im.onload = () => { window._dsInlineVis.img = im; };
-    im.src = url;
-  };
-
-  const ratioBtn = mkBtn(window._dsInlineVis.ratio, false, () => {
-    window._dsInlineVis.ratio = window._dsInlineVis.ratio === '16:9' ? '9:16' : '16:9';
-    ratioBtn.textContent = window._dsInlineVis.ratio;
-    resizeInlineCv();
-  });
-
-  const hBtns = document.createElement('div');
-  hBtns.style.cssText = 'display:flex;gap:4px;';
-  window._dsVisMin = false;
-  const applyVisMin = () => {
-    const min = !!window._dsVisMin;
-    Array.from(wrap.children).forEach((ch, idx) => {
-      if (idx > 0) ch.style.display = min ? 'none' : '';
-    });
-    minBtn.textContent = min ? '[+]' : '[–]';
-    // Ajuste dynamiquement le padding-bottom du body pour zéro superposition
-    const h = min ? 96 : Math.min(390, Math.round(panel.getBoundingClientRect().height) + 64);
-    document.body.style.paddingBottom = h + 'px';
-  };
-  const minBtn = mkBtn(window._dsVisMin ? '[+]' : '[–]', false, () => {
-    window._dsVisMin = !window._dsVisMin;
-    applyVisMin();
-  });
-  hBtns.append(
-    mkBtn('PHOTO', false, () => fileIn.click()),
-    mkBtn('CLEAR', false, () => { window._dsInlineVis.img = null; }),
-    ratioBtn,
-    minBtn
-  );
-  hdr.append(ttl, hBtns, fileIn);
-
-  const stage = document.createElement('div');
-  stage.style.cssText = 'width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#020202;border:1px solid #1f0a0a;overflow:hidden;padding:4px;box-sizing:border-box;';
-  const cv = document.createElement('canvas');
-  cv.id = 'dsInlineVisCv';
-  cv.style.cssText = 'display:block;max-width:100%;max-height:100%;width:100%;height:auto;background:#020202;';
-  stage.appendChild(cv);
-
-  // 5 pistes ON/OFF
-  const trkBar = document.createElement('div');
-  trkBar.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:4px;';
-  function refreshTracks() {
-    trkBar.innerHTML = '';
-    if (typeof st !== 'undefined' && !(st.mute instanceof Set)) st.mute = new Set();
-    ['MEL', '808', 'BEAT', 'WAVE', 'FX'].forEach((ch) => {
-      const on = (typeof st !== 'undefined' && st.mute instanceof Set) ? !st.mute.has(ch) : true;
-      trkBar.appendChild(mkBtn((on ? '● ' : '○ ') + ch, on, () => {
-        if (typeof st === 'undefined') return;
-        if (!(st.mute instanceof Set)) st.mute = new Set();
-        if (st.mute.has(ch)) st.mute.delete(ch); else st.mute.add(ch);
-        refreshTracks();
-        try { if (typeof render === 'function') render(); } catch (_) {}
-      }, 'font-size:9px;padding:7px 2px;'));
-    });
-  }
-
-  const expRow = document.createElement('div');
-  expRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;';
-  expRow.append(
-    mkBtn('EXPORT MP3', false, () => {
-      if (typeof dsExportAudio === 'function') dsExportAudio();
-      else if (typeof showDsToast === 'function') showDsToast('Export MP3 indisponible');
-    }, 'padding:6px;'),
-    mkBtn('MP4 (BIENTÔT)', false, () => {
-      if (typeof showDsToast === 'function') showDsToast('MP4 natif Kotlin à venir');
-    }, 'padding:6px;color:#71717a;')
-  );
-
-  wrap.append(hdr, stage, trkBar, expRow);
-  panel.appendChild(wrap);
-
-  function resizeInlineCv() {
-    if (window._dsInlineVis.ratio === '9:16') { cv.width = 360; cv.height = 640; cv.style.maxHeight = '100%'; cv.style.maxWidth = '100%'; cv.style.width = '100%'; cv.style.height = 'auto'; }
-    else { cv.width = 640; cv.height = 360; cv.style.maxHeight = '100%'; cv.style.maxWidth = '100%'; cv.style.width = 'auto'; cv.style.height = '100%'; }
-  }
-
-  function draw() {
-    if (!document.getElementById('dsInlineVisCv')) {
-      window._dsInlineVis.raf = 0;
-      return;
-    }
-    try {
-      const c = cv.getContext('2d');
-      const w = cv.width, h = cv.height;
-
-      // Lecture directe de la vraie énergie audio (808 sub + clap/hat)
-      let subRaw = 0, hiRaw = 0;
-      const an = window._dsAnalyser;
-      if (an) {
-        const arr = window._dsInlineVis.data;
-        an.getByteFrequencyData(arr);
-        // Sub / 808 (bins 0..4)
-        let sSum = 0;
-        for (let i = 1; i < 6; i++) sSum += arr[i];
-        subRaw = (sSum / (5 * 255));
-        // Clap / Hat (bins 10..32)
-        let hSum = 0;
-        for (let i = 40; i < 128; i++) hSum += arr[i];
-        hiRaw = (hSum / (88 * 255));
-      }
-
-      // Réaction rapide à l'attaque, retombée fluide (zéro mouvement quand silence)
-      window._dsInlineVis.sub += (subRaw - window._dsInlineVis.sub) * (subRaw > window._dsInlineVis.sub ? 0.55 : 0.18);
-      window._dsInlineVis.hi += (hiRaw - window._dsInlineVis.hi) * (hiRaw > window._dsInlineVis.hi ? 0.50 : 0.22);
-      const pSub = Math.min(1, window._dsInlineVis.sub * 1.35);
-      const pHi = Math.min(1, window._dsInlineVis.hi * 1.8);
-
-      c.fillStyle = '#020202';
-      c.fillRect(0, 0, w, h);
-
-      if (window._dsInlineVis.img) {
-        const im = window._dsInlineVis.img;
-        const zoom = 1.0 + pSub * 0.065;
-        const ir = im.width / Math.max(1, im.height), cr = w / h;
-        let dw = w * zoom, dh = h * zoom;
-        if (ir > cr) dw = dh * ir; else dh = dw / ir;
-        c.globalAlpha = 0.92;
-        c.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
-        c.globalAlpha = 1.0;
-        c.fillStyle = 'rgba(2,2,2,' + Math.max(0.18, 0.48 - pSub * 0.22).toFixed(3) + ')';
-        c.fillRect(0, 0, w, h);
-      } else {
-        const baseR = Math.min(w, h) * 0.21;
-        const r = baseR * (1 + pSub * 0.36);
-        // Anneau externe réactif aux claps/hats
-        c.beginPath(); c.arc(w / 2, h / 2, r + 10 + pHi * 18, 0, Math.PI * 2);
-        c.strokeStyle = pHi > 0.22 ? '#991b1b' : '#2a0c0c';
-        c.lineWidth = 1.5 + pHi * 2;
-        c.stroke();
-        // Cercle principal réactif à la vraie 808
-        c.beginPath(); c.arc(w / 2, h / 2, r, 0, Math.PI * 2);
-        c.fillStyle = '#0a0303'; c.fill();
-        c.strokeStyle = pSub > 0.15 ? '#dc2626' : '#5f1515';
-        c.lineWidth = 2 + pSub * 3.5;
-        c.stroke();
-        // Noyau interne
-        c.beginPath(); c.arc(w / 2, h / 2, Math.max(5, baseR * (0.30 + pSub * 0.26)), 0, Math.PI * 2);
-        c.fillStyle = '#991b1b'; c.fill();
-      }
-
-      // Fine barre de spectre réelle (bas du canvas)
-      const barW = w * 0.68, bx = (w - barW) / 2;
-      c.fillStyle = '#1f0a0a'; c.fillRect(bx, h - 28, barW, 2);
-      c.fillStyle = '#dc2626';
-      const fillW = barW * Math.max(pSub, pHi * 0.8);
-      c.fillRect(bx + (barW - fillW) / 2, h - 28, fillW, 2);
-
-      c.fillStyle = '#e4e4e7'; c.font = 'bold 10px monospace'; c.textAlign = 'center';
-      const kn = (typeof st !== 'undefined' && st.key && st.key.name) ? st.key.name : 'Cm';
-      const bpm = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
-      c.fillText('D.S // MEMPHIS  ·  ' + kn + '  ·  ' + bpm + ' BPM', w / 2, h - 10);
-    } catch (_) {}
-    window._dsInlineVis.raf = requestAnimationFrame(draw);
-  }
-
-  resizeInlineCv();
-  refreshTracks();
-  if (typeof applyVisMin === 'function') setTimeout(applyVisMin, 60);
-  if (window._dsInlineVis.raf) cancelAnimationFrame(window._dsInlineVis.raf);
-  draw();
-  return true;
-};
-
-(function watchTermPanelForVis() {
-  let tries = 0;
-  const iv = setInterval(() => {
-    tries++;
-    if (window.mountInlineVisInTermPanel() || tries > 40) clearInterval(iv);
-  }, 250);
-  setInterval(() => {
-    const p = document.getElementById('dsTermPanel');
-    if (p && !document.getElementById('dsInlineVis')) window.mountInlineVisInTermPanel();
-  }, 1200);
-})();
-
-
 // === MOTEUR SAMPLE LOOP (VRAIES BOUCLES AUDIO .mp3 / .wav / .m4a) ===
 window._dsLoop = {
   buf: null, src: null, gain: null, lp: null, ctx: null,
@@ -4497,122 +4268,195 @@ window.dsLoopLoadFile = function (file) {
   }, 180);
 })();
 
-// Injecter la rangée LOOP dans #dsInlineVis dès qu'il est monté
-(function mountLoopBarInVis() {
+// === DS-VISU : visuel plein ecran ===
+(function () {
+  const V = { img: null, sub: 0, hi: 0, on: false, raf: 0, spin: 0, bars: new Float32Array(48), data: new Uint8Array(128), sparks: [], waves: [], last: 0 };
+  const host = document.createElement('div');
+  host.id = 'dsVisHost';
+  host.style.cssText = 'position:fixed;left:0;right:0;bottom:56px;z-index:950;display:none;background:#030102;';
+  const cv = document.createElement('canvas');
+  cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+  const ui = document.createElement('div');
+  ui.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;gap:5px;';
+  host.append(cv, ui);
+  document.body.appendChild(host);
+  const g = cv.getContext('2d');
+
+  function row() {
+    const r = document.createElement('div');
+    r.style.cssText = 'display:flex;gap:4px;';
+    ui.appendChild(r);
+    return r;
+  }
+  function btn(r, txt, fn) {
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = txt;
+    x.style.cssText = 'flex:1;min-width:0;padding:8px 2px;background:rgba(12,4,6,.75);color:#d4d4d8;border:1px solid #3a1418;font:700 9px monospace;letter-spacing:.06em;';
+    x.onclick = (e) => { e.stopPropagation(); fn(x); };
+    r.appendChild(x);
+    return x;
+  }
+  function file(accept, fn) {
+    const f = document.createElement('input');
+    f.type = 'file'; f.accept = accept; f.style.display = 'none';
+    f.onchange = () => { if (f.files[0]) fn(f.files[0]); f.value = ''; };
+    host.appendChild(f);
+    return f;
+  }
+  const photo = file('image/*', (f) => {
+    const im = new Image();
+    im.onload = () => { V.img = im; };
+    im.src = URL.createObjectURL(f);
+  });
+  const loop = file('audio/*', (f) => window.dsLoopLoadFile(f));
+
+  const tracks = row();
+  const chans = ['MEL', '808', 'BEAT', 'WAVE', 'FX'];
+  function paint() {
+    chans.forEach((ch, i) => {
+      const on = !(st.mute instanceof Set) || !st.mute.has(ch);
+      const x = tracks.children[i];
+      x.style.background = on ? 'rgba(127,29,29,.8)' : 'rgba(12,4,6,.75)';
+      x.style.color = on ? '#fff' : '#71717a';
+    });
+  }
+  chans.forEach((ch) => btn(tracks, ch, () => {
+    if (!(st.mute instanceof Set)) st.mute = new Set();
+    if (!st.mute.delete(ch)) st.mute.add(ch);
+    paint();
+    try { render(); } catch (_) {}
+  }));
+  const tools = row();
+  btn(tools, 'PHOTO', () => photo.click());
+  btn(tools, 'SANS PHOTO', () => { V.img = null; });
+  btn(tools, 'LOOP', () => loop.click());
+  btn(tools, 'STOP LOOP', () => { window.dsLoopStop(); window._dsLoop.buf = null; });
+  btn(tools, 'MP3', () => { if (typeof dsExportAudio === 'function') dsExportAudio(); });
+
+  function draw(now) {
+    if (!V.on) { V.raf = 0; return; }
+    V.raf = requestAnimationFrame(draw);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = host.clientWidth, H = host.clientHeight;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const d = V.data;
+    if (window._dsAnalyser) window._dsAnalyser.getByteFrequencyData(d); else d.fill(0);
+    let sub = 0, hi = 0;
+    for (let i = 1; i < 6; i++) sub += d[i] / 1275;
+    for (let i = 40; i < 128; i++) hi += d[i] / 22440;
+    const hit = hi - V.hi;
+    V.sub += (sub - V.sub) * (sub > V.sub ? 0.5 : 0.12);
+    V.hi += (hi - V.hi) * 0.35;
+    const cx = W / 2, cy = (H - 90) / 2, m = Math.min(W, H - 90);
+    const R = m * 0.23 * (1 + V.sub * 0.28);
+    V.spin += 0.002 + V.sub * 0.006;
+
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgba(3,1,2,.34)';
+    g.fillRect(0, 0, W, H);
+    const halo = g.createRadialGradient(cx, cy, R * 0.6, cx, cy, Math.max(W, H) * 0.6);
+    halo.addColorStop(0, 'rgba(150,12,28,' + (0.05 + V.sub * 0.22) + ')');
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'lighter';
+
+    if (hit > 0.035 && now - V.last > 110) {
+      V.last = now;
+      V.waves.push({ r: R * 1.15, a: 0.7 });
+      for (let i = 0; i < 12; i++) {
+        const t = Math.random() * 6.283;
+        V.sparks.push({ x: cx + Math.cos(t) * R, y: cy + Math.sin(t) * R, vx: Math.cos(t) * (1 + Math.random() * 3), vy: Math.sin(t) * (1 + Math.random() * 3), a: 1 });
+      }
+    }
+    V.waves = V.waves.filter((w) => w.a > 0.02);
+    V.waves.forEach((w) => {
+      g.strokeStyle = 'rgba(248,113,113,' + w.a + ')';
+      g.lineWidth = 1.5;
+      g.beginPath(); g.arc(cx, cy, w.r, 0, 6.283); g.stroke();
+      w.r += 5; w.a *= 0.92;
+    });
+
+    // Couronne de barres en miroir
+    g.lineCap = 'round';
+    g.lineWidth = Math.max(2, m * 0.011);
+    for (let i = 0; i < 48; i++) {
+      const v = d[1 + Math.floor(Math.pow(i / 48, 1.6) * 110)] / 255;
+      V.bars[i] += (v - V.bars[i]) * (v > V.bars[i] ? 0.6 : 0.15);
+      const len = 3 + Math.pow(V.bars[i], 1.7) * m * 0.2;
+      g.strokeStyle = 'hsl(' + (352 + i * 0.6) + ',85%,' + (32 + V.bars[i] * 38) + '%)';
+      [1, -1].forEach((side) => {
+        const t = 1.5708 + side * (i + 0.5) / 48 * 3.14159 + V.spin;
+        const x = Math.cos(t), y = Math.sin(t), r0 = R + 9;
+        g.beginPath(); g.moveTo(cx + x * r0, cy + y * r0); g.lineTo(cx + x * (r0 + len), cy + y * (r0 + len)); g.stroke();
+      });
+    }
+
+    V.sparks = V.sparks.filter((p) => p.a > 0.03);
+    V.sparks.forEach((p) => {
+      p.x += p.vx; p.y += p.vy; p.a *= 0.95;
+      g.fillStyle = 'rgba(252,165,165,' + p.a + ')';
+      g.fillRect(p.x, p.y, 2, 2);
+    });
+
+    // Coeur : photo ou orbe
+    g.globalCompositeOperation = 'source-over';
+    g.save();
+    g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.clip();
+    if (V.img) {
+      const k = Math.max(2 * R / V.img.width, 2 * R / V.img.height);
+      g.drawImage(V.img, cx - V.img.width * k / 2, cy - V.img.height * k / 2, V.img.width * k, V.img.height * k);
+    } else {
+      const orb = g.createRadialGradient(cx, cy - R * 0.35, R * 0.1, cx, cy, R);
+      orb.addColorStop(0, 'hsl(355,80%,' + (16 + V.sub * 30) + '%)');
+      orb.addColorStop(1, '#080203');
+      g.fillStyle = orb;
+      g.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+      g.fillStyle = '#f4f4f5';
+      g.font = '800 ' + Math.round(R * 0.55) + 'px monospace';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('D.S', cx, cy);
+    }
+    g.restore();
+    g.strokeStyle = '#dc2626';
+    g.lineWidth = 2 + V.sub * 4;
+    g.shadowColor = '#ef4444'; g.shadowBlur = 12 + V.sub * 30;
+    g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.stroke();
+    g.shadowBlur = 0;
+  }
+
+  function show(on) {
+    if (on) {
+      const rack = document.getElementById('termRack');
+      host.style.top = (rack ? rack.getBoundingClientRect().bottom + 8 : 0) + 'px';
+      paint();
+    }
+    host.style.display = on ? 'block' : 'none';
+    V.on = on;
+    if (on && !V.raf) V.raf = requestAnimationFrame(draw);
+  }
+
+  document.addEventListener('click', (ev) => {
+    const x = ev.target.closest ? ev.target.closest('#termRack .rbtn') : null;
+    if (!x) { if (V.on && ev.target.closest && ev.target.closest('.dock') && !ev.target.closest('#play')) show(false); return; }
+    const tag = (x.getAttribute('data-t') || '').toUpperCase();
+    if (tag === 'VIS' || tag === 'PAD') {
+      ev.preventDefault(); ev.stopPropagation();
+      document.querySelectorAll('#termRack .rbtn').forEach((q) => q.classList.toggle('on', q === x));
+      st.libOpen = st.songOpen = st.keyOpen = false;
+      show(true);
+    } else show(false);
+  }, true);
+
   setInterval(() => {
-    const wrap = document.getElementById('dsInlineVis');
-    if (!wrap || document.getElementById('dsLoopBar')) return;
-    const bar = document.createElement('div');
-    bar.id = 'dsLoopBar';
-    bar.style.cssText = 'display:flex;align-items:center;gap:4px;background:#090506;border:1px solid #1f0a0a;padding:5px 6px;font-family:monospace;';
-
-    const fIn = document.createElement('input');
-    fIn.type = 'file';
-    fIn.accept = 'audio/*';
-    fIn.style.display = 'none';
-    fIn.onchange = (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (f) window.dsLoopLoadFile(f);
-    };
-
-    const mkB = (txt, fn) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = txt;
-      b.style.cssText = 'background:#090909;color:#d4d4d8;border:1px solid #2a1216;border-radius:0;padding:4px 6px;font-size:9px;font-family:monospace;font-weight:700;flex-shrink:0;';
-      b.onclick = (e) => { e.stopPropagation(); fn(b); };
-      return b;
-    };
-
-    const loadBtn = mkB('LOOP', () => fIn.click());
-    const nameLbl = document.createElement('span');
-    nameLbl.style.cssText = 'font-size:9px;color:#a1a1aa;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-    nameLbl.textContent = 'AUCUNE LOOP';
-
-    const lpfBtn = mkB('LPF', (b) => {
-      window._dsLoop.dark = !window._dsLoop.dark;
-      if (window._dsLoop.lp && window._dsLoop.ctx) {
-        window._dsLoop.lp.frequency.setValueAtTime(window._dsLoop.dark ? 1400 : 3800, window._dsLoop.ctx.currentTime);
-      }
-      b.style.borderColor = window._dsLoop.dark ? '#dc2626' : '#2a1216';
-      b.style.color = window._dsLoop.dark ? '#fca5a5' : '#71717a';
-    });
-    lpfBtn.style.borderColor = '#dc2626';
-    lpfBtn.style.color = '#fca5a5';
-
-    const volSl = document.createElement('input');
-    volSl.type = 'range';
-    volSl.min = '0'; volSl.max = '1'; volSl.step = '0.02';
-    volSl.value = String(window._dsLoop.vol);
-    volSl.style.cssText = 'width:58px;accent-color:#dc2626;flex-shrink:0;';
-    volSl.oninput = () => {
-      window._dsLoop.vol = parseFloat(volSl.value);
-      if (window._dsLoop.gain && window._dsLoop.ctx) {
-        window._dsLoop.gain.gain.setValueAtTime(window._dsLoop.vol, window._dsLoop.ctx.currentTime);
-      }
-    };
-
-    const clrBtn = mkB('X', () => {
-      window.dsLoopStop();
-      window._dsLoop.buf = null;
-      window._dsLoop.name = '';
-      if (window._dsRefreshLoopUI) window._dsRefreshLoopUI();
-    });
-
-    window._dsRefreshLoopUI = () => {
-      nameLbl.textContent = window._dsLoop.name || 'AUCUNE LOOP';
-      loadBtn.style.background = window._dsLoop.buf ? '#7f1d1d' : '#090909';
-      loadBtn.style.color = window._dsLoop.buf ? '#fff' : '#d4d4d8';
-    };
-
-    bar.append(loadBtn, nameLbl, lpfBtn, volSl, clrBtn, fIn);
-    // Insérer juste au-dessus des boutons EXPORT MP3
-    wrap.insertBefore(bar, wrap.lastElementChild);
-  }, 500);
+    const old = document.getElementById('dsTermPanel');
+    if (old) old.style.setProperty('display', 'none', 'important');
+  }, 800);
 })();
-
-
-window._dsVisWatchdog = setInterval(() => {
-  const host = document.getElementById('dsVisHost');
-  const cv = document.getElementById('dsInlineVisCv');
-  if (!host || !cv) {
-    if (window.mountInlineVisInTermPanel) window.mountInlineVisInTermPanel();
-  }
-  const ot = document.getElementById('dsTermPanel');
-  if (ot && ot.style.display !== 'none') ot.style.setProperty('display', 'none', 'important');
-}, 800);
-
-setTimeout(() => { if (window.mountInlineVisInTermPanel) window.mountInlineVisInTermPanel(); }, 300);
-
-
-window._dsVisTabActive = !!window._dsVisTabActive;
-window._dsSyncVisVisibility = function () {
-  const host = document.getElementById('dsVisHost');
-  if (!host) return;
-  let onVis = !!window._dsVisTabActive;
-  if (typeof st !== 'undefined' && (st.libOpen || st.songOpen || st.keyOpen)) onVis = false;
-  host.style.display = onVis ? 'flex' : 'none';
-  document.body.style.paddingBottom = '66px';
-};
-// Intercepter les clics du rack supérieur en phase capture : VIS ouvre #dsVisHost, tout autre onglet le ferme
-document.addEventListener('click', function (ev) {
-  const btn = ev.target && ev.target.closest ? ev.target.closest('#termRack .rbtn') : null;
-  if (!btn) return;
-  const tag = (btn.getAttribute('data-t') || btn.textContent || '').trim().toUpperCase();
-  if (tag === 'VIS' || tag === 'PAD') {
-    ev.preventDefault();
-    ev.stopPropagation();
-    document.querySelectorAll('#termRack .rbtn').forEach((b) => b.classList.toggle('on', b === btn));
-    if (typeof st !== 'undefined') { st.libOpen = false; st.songOpen = false; st.keyOpen = false; }
-    window._dsVisTabActive = true;
-    if (window.mountInlineVisInTermPanel) window.mountInlineVisInTermPanel();
-    window._dsSyncVisVisibility();
-  } else {
-    window._dsVisTabActive = false;
-    window._dsSyncVisVisibility();
-  }
-}, true);
-setInterval(() => { if (window._dsSyncVisVisibility) window._dsSyncVisVisibility(); }, 250);
 
 // DS-FIX : reconstruit le panneau dans la meme image que le redessin (plus de flash)
 (function () {
