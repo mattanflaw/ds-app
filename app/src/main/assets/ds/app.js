@@ -496,7 +496,7 @@ function schedule(sIdx, t, bNum) {
   window._rtQueue.push({ t, sIdx, bar: (typeof bar !== 'undefined' ? bar : 0), secIdx: (typeof secIdx !== 'undefined' ? secIdx : 0), bNum });
   if (window._rtQueue.length > 96) window._rtQueue.splice(0, window._rtQueue.length - 96);
   const isBreakBar = (bNum >= 4 && bNum % 4 === 3);
-  const preDropCut = sIdx >= 14 && bar === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name);
+  const preDropCut = sIdx >= 12 && bar === sec.bars - 1 && /intro|bridge|break|cut|pre/i.test(sec.name);
 
   if (audible('808') && (full || light)) {
     const pos = cur8.st.indexOf(sIdx);
@@ -507,7 +507,7 @@ function schedule(sIdx, t, bNum) {
       const f = semi(st.key.root, _H8.semiShift + _octJump);
       const sl = (sIdx === cur8.sl && _H8.isTensionBar) ? semi(f, 12) : 0;
       eng.bass(t, f, sl, 0.72, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.35, st.vol['808']);
-      if ((sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
+      if (!isIntro && (sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
     }
   }
       /* alwaysDryTransHat */
@@ -557,7 +557,7 @@ function schedule(sIdx, t, bNum) {
       const mVel = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
       const pv = (freq, g, strum = 0) => {
         const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
-        const _melSecBoost = (isIntro || light || /outro/i.test(sec.name)) ? 1.45 : 1.0;
+        const _melSecBoost = (isIntro || light || /break|bridge|outro/i.test(sec.name)) ? 2.65 : 1.0;
         const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVel * _melSecBoost), 0.14);
         if (eng.melInst) eng.melInst((st.melCfg && ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'].includes(st.melCfg.inst)) ? st.melCfg.inst : 'FLUTE', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
       };
@@ -1031,12 +1031,12 @@ window.dsExportAudio = async function (customName) {
               const f = semi(st.key.root, c8.off.at(pos) + emoShiftE);
               const sl = (sIdx === c8.sl && emoShiftE === 0) ? semi(f, 12) : 0;
               oe.bass(t, f, sl, 0.72, fxOn ? cFx.drive : 0.30, st.vol['808']);
-              if ((sIdx === 0 || full) && !(sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name))) oe.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
+              if (!isIntroE && (sIdx === 0 || full) && !(sIdx >= 12 && bi === sec.bars - 1 && /intro|bridge|break|cut|pre/i.test(sec.name))) oe.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
             }
           }
           const _isTransExp = (bi === sec.bars - 1 && si < st.song.length - 1);
           const _isBreakExp = (bNum >= 4 && bNum % 4 === 3);
-          const _preCutExp = (sIdx >= 14 && bi === sec.bars - 1 && /intro|bridge|cut|pre/i.test(sec.name));
+          const _preCutExp = (sIdx >= 12 && bi === sec.bars - 1 && /intro|bridge|break|cut|pre/i.test(sec.name));
           if (_isTransExp && audible('BEAT') && oe.hat && (sIdx === 14 || sIdx === 15)) {
             if (sIdx === 14) oe.hat(Math.max(0, t), hVel(st.vol.BEAT * 0.68, 0.05));
             else {
@@ -1077,7 +1077,7 @@ window.dsExportAudio = async function (customName) {
                 const tm = Math.max(0, t + hJitter(8) + strum * hAmt());
                 const _melSecBoostE = (false || false || /outro/i.test('')) ? 1.45 : 1.0;
               const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVelE * _melSecBoostE), 0.14);
-                if (oe.melInst) oe.melInst((st.melCfg && st.melCfg.inst) || 'FLUTE', tm, freq, dark, vg); else oe.bell(tm, freq, dark, vg);
+                const _melExpBoost = (isIntroE || light || /break|bridge|outro/i.test(sec.name)) ? 2.65 : 1.0; if (oe.melInst) oe.melInst((st.melCfg && st.melCfg.inst) || 'FLUTE', tm, freq, dark, Math.min(1.65, vg * _melExpBoost)); else oe.bell(tm, freq, dark, vg);
               };
               pv(f, 1.0, 0);
               const playMode = st.melCfg ? st.melCfg.play : 'SEUL';

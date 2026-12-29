@@ -12,7 +12,7 @@ window.DSEngine = (function () {
     melBus.type = 'highpass';
     melBus.frequency.value = 145;
     const melGain = ctx.createGain();
-    melGain.gain.value = 0.92;
+    melGain.gain.value = 1.08;
     melBus.connect(melGain).connect(master);
 
     const padBus = ctx.createBiquadFilter();
@@ -168,7 +168,7 @@ window.DSEngine = (function () {
     clapPres.type = 'peaking';
     clapPres.frequency.value = 2800;
     clapPres.Q.value = 1.0;
-    clapPres.gain.value = 2.8;
+    clapPres.gain.value = 1.9;
     clapBP.connect(clapPres);
     clapPres.connect(master);
     const hatHP = ctx.createBiquadFilter();
@@ -181,7 +181,7 @@ window.DSEngine = (function () {
     hatHP.connect(hatBP).connect(master);
 
     function playClap(t, v) {
-      playSample(clapBuf, t, 0.48 * v, clapBP, 0.96 + Math.random() * 0.08);
+      playSample(clapBuf, t, 0.40 * v, clapBP, 0.96 + Math.random() * 0.08);
     }
 
     function playHat(t, v) {
