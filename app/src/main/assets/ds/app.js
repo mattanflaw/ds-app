@@ -787,6 +787,7 @@ function render() {
       tabs.appendChild(b);
     });
     if (st.libTab === 'FX') {
+      const root = lb; /* DS-FX */
       const note = document.createElement('div');
       note.style.cssText = 'font-size:10px;color:#71717a;padding:2px 0 4px;letter-spacing:0.06em;';
       note.textContent = 'CLAP / HAT / 808 : 100% SEC · ÉCHO UNIQUEMENT SUR MEL / WAVE';
