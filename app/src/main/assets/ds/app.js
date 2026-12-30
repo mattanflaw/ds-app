@@ -4532,3 +4532,91 @@ const dsMixPreset = (mode) => {
       if (typeof applyFxCfg === 'function') applyFxCfg();
       if (typeof render === 'function') render();
     };
+
+// DS-MAIN : mixeur = effets, boutons MF et grille 808 sur MAIN
+(function () {
+  const el = (tag, css, txt) => {
+    const e = document.createElement(tag);
+    e.style.cssText = css;
+    if (txt) e.textContent = txt;
+    return e;
+  };
+  const btn = (txt, fn) => {
+    const b = el('button', 'flex:1;min-width:0;padding:9px 2px;border:1px solid #8a0303;background:#1a0505;color:#fff;font:700 10px monospace;', txt);
+    b.type = 'button';
+    b.onclick = fn;
+    return b;
+  };
+
+  renderMixerPage = function (root) {
+    const wrap = el('div', 'display:flex;flex-direction:column;gap:6px;padding:4px 0 12px;');
+    const presets = el('div', 'display:flex;gap:4px;flex-wrap:wrap;');
+    PFX.forEach((fx) => presets.appendChild(btn(fx.name, () => {
+      st.fxCfg.drive = fx.drive;
+      st.fxCfg.rev = fx.rev;
+      st.banks.FX = [fx];
+      applyFxCfg();
+      openPage('MIXER');
+    })));
+    wrap.appendChild(presets);
+    const pct = (v) => Math.round(v * 100) + '%';
+    const hz = (v) => Math.round(v) + ' Hz';
+    const slider = (label, min, max, step, val, fmt, set) => {
+      const box = el('div', 'padding:8px 10px;border:1px solid #2a1216;background:#0b0506;');
+      const head = el('div', 'display:flex;justify-content:space-between;font:11px monospace;color:#e4e4e7;');
+      const out = el('span', 'color:#dc2626;', fmt(val));
+      head.append(el('span', '', label), out);
+      const inp = el('input', 'width:100%;accent-color:#8a0303;');
+      inp.type = 'range';
+      inp.min = min; inp.max = max; inp.step = step; inp.value = val;
+      inp.oninput = () => {
+        const v = parseFloat(inp.value);
+        out.textContent = fmt(v);
+        set(v);
+        applyFxCfg();
+      };
+      box.append(head, inp);
+      wrap.appendChild(box);
+    };
+    const c = st.fxCfg;
+    slider('DRIVE 808', 0, 1, 0.01, c.drive, pct, (v) => { c.drive = v; });
+    slider('SUB CUT 808', 90, 260, 1, c.subCut, hz, (v) => { c.subCut = v; });
+    slider('MIX ECHO (MEL/WAVE)', 0, 0.6, 0.01, c.rev, pct, (v) => { c.rev = v; });
+    slider('TEMPS ECHO', 0.06, 0.38, 0.01, c.dlyTime, (v) => Math.round(v * 1000) + ' ms', (v) => { c.dlyTime = v; });
+    slider('FEEDBACK ECHO', 0, 0.55, 0.01, c.dlyFb, pct, (v) => { c.dlyFb = v; });
+    slider('FILTRE ECHO', 500, 4000, 50, c.dlyLp, hz, (v) => { c.dlyLp = v; });
+    slider('HUMANIZE', 0, 1, 0.01, st.human, pct, (v) => { st.human = v; });
+    wrap.appendChild(btn('TEST FX', () => previewLibItem('FX', { drive: c.drive, rev: c.rev })));
+    root.appendChild(wrap);
+  };
+
+  const redraw = renderNowPlayingHome;
+  renderNowPlayingHome = function () {
+    redraw.apply(this, arguments);
+    const bar = document.getElementById('dsQuick808Bar');
+    if (!bar) return;
+    const old = document.getElementById('dsMfRow');
+    if (old) old.remove();
+    const box = el('div', 'display:flex;flex-direction:column;gap:5px;margin:6px 0;');
+    box.id = 'dsMfRow';
+    (st.banks['808'] || []).slice(0, 4).forEach((p, i) => {
+      const line = el('div', 'display:flex;gap:2px;align-items:center;');
+      line.appendChild(el('span', 'width:22px;font:9px monospace;color:#71717a;', 'M' + (i + 1)));
+      for (let n = 0; n < 16; n++) {
+        const on = (p.st || []).includes(n);
+        line.appendChild(el('span', 'flex:1;height:9px;background:' + (on ? '#8a0303' : '#160b0d') + ';'));
+      }
+      box.appendChild(line);
+    });
+    const row = el('div', 'display:flex;gap:4px;');
+    [['MF GEN', 'MF'], ['AUTO-MIX', 'AUTO'], ['808+', '808+'], ['MEL+', 'MEL+'], ['SEC', 'SEC']].forEach(([label, m]) => {
+      row.appendChild(btn(label, () => {
+        if (m === 'MF') window.applyMafiosoBank(); else dsMixPreset(m);
+        renderNowPlayingHome();
+      }));
+    });
+    box.appendChild(row);
+    bar.after(box);
+  };
+  setTimeout(() => renderNowPlayingHome(), 400);
+})();
