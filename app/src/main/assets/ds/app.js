@@ -546,7 +546,7 @@ function schedule(sIdx, t, bNum) {
       // Break/rebuild : sur la 4e mesure (isBreakBar), la wave coupe plus court et respire
       const _wDur = isBreakBar ? (60 / st.bpm) * 1.8 : (60 / st.bpm) * 3.6;
       const _wVol = isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE;
-      eng.pad(t, _wFreq, _wDur, _wVol, bNum);
+      eng.pad(t, _wFreq, _wDur, _wVol, bNum, window._dsChord(activeItem('WAVE', bNum), _HW.degIdx));
     }
   if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) eng.fxHit(t, st.vol.FX);
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
@@ -4678,7 +4678,7 @@ const dsMixPreset = (mode) => {
         steps.sort((x, y) => x - y);
       }
       const root = semis[bar], next = semis[(bar + 1) % 4];
-      const n = steps.map((x, i) => (i === 0 || chance(0.55)) ? root : low(chord + pick([4, 2, 6])));
+      const n = steps.map((x, i) => (i === 0 || chance(0.7)) ? root : low(chord + 4));
       const g = steps.map((x, i) => (i === steps.length - 1 && next !== n[i] && chance(0.3)) ? next : null);
       const d = steps.map((x, i) => (i + 1 < steps.length ? steps[i + 1] : 16) - x);
       // pic d'octave : un seul, bref, a la fin de la boucle
@@ -4689,7 +4689,7 @@ const dsMixPreset = (mode) => {
         g[g.length - 1] = null;
         steps.push(14); n.push(root + 12); g.push(null); d.push(1);
       }
-      return { name: 'Q 808 ' + (bar + 1), st: steps, off: steps.map(() => 0), sl: -1, prog: semis, pedal: false, matched: true, ds: { n, g, d } };
+      return { name: 'Q 808 ' + (bar + 1), st: steps, off: steps.map(() => 0), sl: -1, prog: semis, degProg: prog.slice(), pedal: false, matched: true, ds: { n, g, d } };
     });
   }
 
@@ -4699,11 +4699,11 @@ const dsMixPreset = (mode) => {
     st.banks.BEAT = [0, 1, 2, 3].map((bar) => {
       const b = bass.length ? bass[bar % bass.length] : { st: [0, 10] };
       const m = mel.length ? mel[bar % mel.length].deg : [];
-      const hats = base.filter((x) => x === 0 || chance(bar % 2 ? 0.95 : 0.85));
+      const hats = base.slice();
       const free = [3, 7, 11, 13, 15].filter((x) => !(m[x] >= 0) && !(m[x - 1] >= 0));
-      const rolls = (free.length && (bar % 2 === 1 || chance(0.25))) ? [pick(free)] : [];
+      const rolls = (free.length && bar === 3) ? [pick(free)] : [];
       rolls.forEach((r) => { if (!hats.includes(r)) hats.push(r); });
-      const kick = b.st.filter((x, i) => x !== 8 && (!b.ds || b.ds.d[i] > 1) && (x === 0 || chance(0.75)));
+      const kick = b.st.filter((x, i) => x !== 8 && (!b.ds || b.ds.d[i] > 1) && true);
       return { name: 'Q Drums ' + (bar + 1), mood: 'd', hats, rolls, kick };
     });
   }
@@ -4759,4 +4759,60 @@ const dsMixPreset = (mode) => {
   };
   window._dsGen = { mel: genMel, bass: () => gen808(), beat: genBeat };
   setTimeout(() => renderNowPlayingHome(), 500);
+})();
+
+// DS-PRO : MF GEN et GEN WAVE sur MAIN, auto-mix dans le mixeur, boutons egaux
+window._dsChord = function (wave, deg) {
+  const sc = st.key.sc, n = sc.length;
+  const up = (k) => (sc[(deg + k) % n] - sc[deg] + 12) % 12;
+  const notes = [0, up(2), up(4)];
+  if (wave && wave.inv) notes[2] -= 12;
+  return notes.map((x) => Math.pow(2, x / 12));
+};
+(function () {
+  let waveLock = false;
+  const el = (tag, css, txt) => {
+    const e = document.createElement(tag);
+    e.style.cssText = css;
+    if (txt) e.textContent = txt;
+    return e;
+  };
+  const button = (txt, css, fn) => {
+    const b = el('button', 'height:44px;box-sizing:border-box;padding:0 4px;border:1px solid #8a0303;background:#1a0505;color:#fff;font:700 11px monospace;' + css, txt);
+    b.type = 'button';
+    b.onclick = fn;
+    return b;
+  };
+  function genWave() {
+    if (waveLock) return;
+    st.banks.WAVE = [0, 1, 2, 3].map((i) => ({ name: 'Q Wave ' + (i + 1), mode: 'minor', q: true, inv: i % 2 }));
+    renderNowPlayingHome();
+  }
+  document.head.insertAdjacentHTML('beforeend', '<style>#dsOpenMixerBtn,#dsOpenLibBtn,#dsFavBtn,#dsUnifiedHub button{min-height:44px;box-sizing:border-box}</style>');
+
+  const redraw = renderNowPlayingHome;
+  renderNowPlayingHome = function () {
+    redraw.apply(this, arguments);
+    const box = document.getElementById('dsMfRow');
+    if (!box || !box.lastChild) return;
+    box.lastChild.remove(); // ancienne rangee auto-mix
+    const head = el('div', 'display:flex;gap:4px;');
+    head.appendChild(button('GEN WAVE', 'flex:1;', genWave));
+    head.appendChild(button(waveLock ? '🔒' : '🔓', 'width:44px;', () => { waveLock = !waveLock; renderNowPlayingHome(); }));
+    box.appendChild(head);
+    const mf = el('div', 'display:flex;gap:4px;');
+    mf.appendChild(button('MF GEN', 'flex:1;', () => { window.applyMafiosoBank(); renderNowPlayingHome(); }));
+    mf.appendChild(el('span', 'width:44px;'));
+    box.appendChild(mf);
+  };
+  const mixer = renderMixerPage;
+  renderMixerPage = function (root) {
+    const row = el('div', 'display:flex;gap:4px;margin:4px 0;');
+    [['AUTO-MIX', 'AUTO'], ['808+', '808+'], ['MEL+', 'MEL+'], ['SEC', 'SEC']].forEach(([label, m]) => {
+      row.appendChild(button(label, 'flex:1;', () => { dsMixPreset(m); openPage('MIXER'); }));
+    });
+    root.appendChild(row);
+    mixer(root);
+  };
+  setTimeout(() => renderNowPlayingHome(), 700);
 })();
