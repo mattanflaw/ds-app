@@ -504,10 +504,12 @@ function schedule(sIdx, t, bNum) {
       const _H8 = window.getBarHarmony(cur8, bNum);
       const _rawOff = cur8.off.at(pos) || 0;
       const _octJump = (_rawOff >= 10) ? 12 : (_rawOff <= -10 ? -12 : 0);
-      const f = semi(st.key.root, _H8.semiShift + _octJump);
-      const sl = (sIdx === cur8.sl && _H8.isTensionBar) ? semi(f, 12) : 0;
-      eng.bass(t, f, sl, 0.72, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.35, st.vol['808']);
-      if (!isIntro && (sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
+      const D = cur8.ds;
+      const f = semi(st.key.root, D ? D.n[pos] : _H8.semiShift + _octJump);
+      const sl = D ? (D.g[pos] === null ? 0 : semi(st.key.root, D.g[pos])) : ((sIdx === cur8.sl && _H8.isTensionBar) ? semi(f, 12) : 0);
+      const len = D ? D.d[pos] * (60 / st.bpm / 4) * (sl ? 1 : Math.max(0.5, Math.min(2.5, f / 55))) : 0.72;
+      eng.bass(t, f, sl, len, fxOn ? (st.fxCfg ? st.fxCfg.drive : curF.drive) : 0.35, st.vol['808']);
+      if (!curB.kick && !isIntro && (sIdx === 0 || full) && !preDropCut) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
     }
   }
       /* alwaysDryTransHat */
@@ -526,6 +528,7 @@ function schedule(sIdx, t, bNum) {
       if (!isIntro && !preDropCut && bNum >= 7 && bNum % 8 === 7 && sIdx === 15) {
         eng.clap(Math.max(0, t), hVel(st.vol.BEAT * 0.34, 0.06)); // ghostClapBreak
       }
+    if (curB.kick && !isIntro && !preDropCut && curB.kick.includes(sIdx)) eng.kick(Math.max(0, t + hJitter(2.0)), hVel(st.vol.BEAT, 0.06));
     const hats = (light || isIntro) ? PBEAT.at(0).hats : curB.hats;
     if (hats.includes(sIdx) && !preDropCut) eng.hat(Math.max(0, t + hSwing(sIdx) + hJitter(4)), hVel(st.vol.BEAT * (sIdx % 4 === 0 ? 1.0 : (sIdx % 2 === 0 ? 0.78 : 0.56)), 0.14));
     if (full && curB.rolls.includes(sIdx)) {
@@ -4619,4 +4622,141 @@ const dsMixPreset = (mode) => {
     bar.after(box);
   };
   setTimeout(() => renderNowPlayingHome(), 400);
+})();
+
+// DS-GEN : trois generateurs sur MAIN
+(function () {
+  const lock = { MEL: false, '808': false, BEAT: false };
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const chance = (p) => Math.random() < p;
+  // progressions mineures, en degres de la gamme
+  const PROGS = [[0, 0, 5, 6], [0, 5, 3, 4], [0, 0, 3, 4], [0, 6, 5, 4], [0, 5, 2, 6]];
+  let prog = PROGS[0];
+  const scale = () => (st.key && st.key.sc && st.key.sc.length ? st.key.sc : [0, 2, 3, 5, 7, 8, 10]);
+  const low = (deg) => {
+    const x = scale()[((deg % 7) + 7) % scale().length];
+    return x > 5 ? x - 12 : x;
+  };
+
+  function genMel() {
+    if (!lock['808']) prog = pick(PROGS);
+    const cells = [[0, 6, 8], [0, 4, 10], [0, 3, 6, 12], [0, 8, 12, 14], [0, 6, 10, 12]];
+    const phrase = (chord, cell, end) => {
+      const d = Array(16).fill(-1);
+      const tones = [chord, chord + 2, chord + 4].map((x) => x % 7);
+      let cur = pick(tones);
+      cell.forEach((step, i) => {
+        if (i) cur = (step % 8 === 0 || chance(0.35)) ? pick(tones) : (cur + pick([-1, -1, 1, 2, -2]) + 7) % 7;
+        d[step] = cur;
+      });
+      if (end !== undefined) d[cell[cell.length - 1]] = end;
+      return d;
+    };
+    const a = pick(cells), b = pick(cells);
+    const m1 = phrase(prog[0], a);
+    const m3 = m1.slice();
+    a.slice(-2).forEach((step) => { if (chance(0.7)) m3[step] = (m3[step] + pick([1, 6, 2])) % 7; });
+    const bars = [m1, phrase(prog[1], b), m3, phrase(prog[3], pick(cells), 0)];
+    st.banks.MEL = bars.map((deg, i) => ({ name: 'Q Melo ' + (i + 1), style: 'MEMPHIS', mode: 'Mineur', deg }));
+    st.melChord = false;
+    if (!lock['808']) gen808(st.banks['808'] && st.banks['808'][0] && st.banks['808'][0].ds ? st.banks['808'] : null);
+  }
+
+  // keep : garde le rythme existant et suit la nouvelle progression
+  function gen808(keep) {
+    const peak = chance(0.7);
+    const semis = prog.map(low);
+    st.banks['808'] = prog.map((chord, bar) => {
+      let steps = keep ? keep[bar % keep.length].st.filter((x, i) => keep[bar % keep.length].ds.d[i] > 1) : [0];
+      if (!keep) {
+        const pool = [3, 6, 7, 10, 11, 14].sort(() => Math.random() - 0.5);
+        const count = pick([2, 2, 3]);
+        for (const p of pool) {
+          if (steps.length >= count) break;
+          if (steps.every((x) => Math.abs(x - p) >= 3)) steps.push(p);
+        }
+        steps.sort((x, y) => x - y);
+      }
+      const root = semis[bar], next = semis[(bar + 1) % 4];
+      const n = steps.map((x, i) => (i === 0 || chance(0.55)) ? root : low(chord + pick([4, 2, 6])));
+      const g = steps.map((x, i) => (i === steps.length - 1 && next !== n[i] && chance(0.3)) ? next : null);
+      const d = steps.map((x, i) => (i + 1 < steps.length ? steps[i + 1] : 16) - x);
+      // pic d'octave : un seul, bref, a la fin de la boucle
+      if (bar === 3 && peak) {
+        const last = steps.length - 1;
+        if (steps[last] >= 14) { steps.pop(); n.pop(); g.pop(); d.pop(); }
+        d[d.length - 1] = 14 - steps[steps.length - 1];
+        g[g.length - 1] = null;
+        steps.push(14); n.push(root + 12); g.push(null); d.push(1);
+      }
+      return { name: 'Q 808 ' + (bar + 1), st: steps, off: steps.map(() => 0), sl: -1, prog: semis, pedal: false, matched: true, ds: { n, g, d } };
+    });
+  }
+
+  function genBeat() {
+    const bass = st.banks['808'] || [], mel = st.banks.MEL || [];
+    const base = pick([[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 6, 8, 10, 11, 12, 14], [0, 2, 4, 7, 8, 10, 12, 14]]);
+    st.banks.BEAT = [0, 1, 2, 3].map((bar) => {
+      const b = bass.length ? bass[bar % bass.length] : { st: [0, 10] };
+      const m = mel.length ? mel[bar % mel.length].deg : [];
+      const hats = base.filter((x) => x === 0 || chance(bar % 2 ? 0.95 : 0.85));
+      const free = [3, 7, 11, 13, 15].filter((x) => !(m[x] >= 0) && !(m[x - 1] >= 0));
+      const rolls = (free.length && (bar % 2 === 1 || chance(0.25))) ? [pick(free)] : [];
+      rolls.forEach((r) => { if (!hats.includes(r)) hats.push(r); });
+      const kick = b.st.filter((x, i) => x !== 8 && (!b.ds || b.ds.d[i] > 1) && (x === 0 || chance(0.75)));
+      return { name: 'Q Drums ' + (bar + 1), mood: 'd', hats, rolls, kick };
+    });
+  }
+
+  const el = (tag, css, txt) => {
+    const e = document.createElement(tag);
+    e.style.cssText = css;
+    if (txt) e.textContent = txt;
+    return e;
+  };
+  const button = (txt, css, fn) => {
+    const b = el('button', 'padding:10px 4px;border:1px solid #8a0303;background:#1a0505;color:#fff;font:700 11px monospace;' + css, txt);
+    b.type = 'button';
+    b.onclick = fn;
+    return b;
+  };
+  function run(kind) {
+    if (lock[kind]) return;
+    if (kind === 'MEL') genMel(); else if (kind === '808') gen808(); else genBeat();
+    renderNowPlayingHome();
+  }
+  function cells(kind, p) {
+    return Array.from({ length: 16 }, (_, i) => {
+      if (kind === 'MEL') return p.deg && p.deg[i] >= 0 ? 0.45 + p.deg[i] * 0.09 : 0;
+      if (kind === 'BEAT') return (p.kick || []).includes(i) ? 1 : ((p.hats || []).includes(i) ? 0.45 : 0);
+      return (p.st || []).includes(i) ? 1 : 0;
+    });
+  }
+
+  const redraw = renderNowPlayingHome;
+  renderNowPlayingHome = function () {
+    redraw.apply(this, arguments);
+    const bar = document.getElementById('dsQuick808Bar'), box = document.getElementById('dsMfRow');
+    if (!bar || !box) return;
+    bar.style.display = 'none';
+    box.textContent = '';
+    [['MEL', 'GEN MELO'], ['808', 'GEN 808'], ['BEAT', 'GEN DRUMS']].forEach(([kind, label]) => {
+      const head = el('div', 'display:flex;gap:4px;');
+      head.appendChild(button(label, 'flex:1;', () => run(kind)));
+      head.appendChild(button(lock[kind] ? '🔒' : '🔓', 'width:44px;', () => { lock[kind] = !lock[kind]; renderNowPlayingHome(); }));
+      box.appendChild(head);
+      (st.banks[kind] || []).slice(0, 4).forEach((p) => {
+        const line = el('div', 'display:flex;gap:2px;');
+        cells(kind, p).forEach((v) => line.appendChild(el('span', 'flex:1;height:6px;background:' + (v ? 'rgba(160,6,6,' + Math.min(1, v) + ')' : '#160b0d') + ';')));
+        box.appendChild(line);
+      });
+    });
+    const row = el('div', 'display:flex;gap:4px;margin-top:4px;');
+    [['AUTO-MIX', 'AUTO'], ['808+', '808+'], ['MEL+', 'MEL+'], ['SEC', 'SEC']].forEach(([label, m]) => {
+      row.appendChild(button(label, 'flex:1;', () => { dsMixPreset(m); renderNowPlayingHome(); }));
+    });
+    box.appendChild(row);
+  };
+  window._dsGen = { mel: genMel, bass: () => gen808(), beat: genBeat };
+  setTimeout(() => renderNowPlayingHome(), 500);
 })();
