@@ -546,7 +546,7 @@ function schedule(sIdx, t, bNum) {
       // Break/rebuild : sur la 4e mesure (isBreakBar), la wave coupe plus court et respire
       const _wDur = isBreakBar ? (60 / st.bpm) * 1.8 : (60 / st.bpm) * 3.6;
       const _wVol = isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE;
-      eng.pad(t, _wFreq, _wDur, _wVol, bNum);
+      eng.pad(t, _wFreq, _wDur, _wVol, bNum, window._dsChord(activeItem('WAVE', bNum), _HW.semiShift));
     }
   if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) eng.fxHit(t, st.vol.FX);
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
@@ -4759,4 +4759,74 @@ const dsMixPreset = (mode) => {
   };
   window._dsGen = { mel: genMel, bass: () => gen808(), beat: genBeat };
   setTimeout(() => renderNowPlayingHome(), 500);
+})();
+
+// DS-HOME : MAIN epure, GEN WAVE, MF GEN ; auto-mix dans le mixeur
+window._dsChord = function (wave, shift) {
+  if (!wave || !wave.q) return null;
+  const sc = st.key.sc, n = sc.length, pc = ((shift % 12) + 12) % 12;
+  let deg = sc.findIndex((x) => x % 12 === pc);
+  if (deg < 0) deg = 0;
+  const up = (k) => (sc[(deg + k) % n] - sc[deg] + 12) % 12;
+  const notes = [0, up(2), up(4)];
+  if (wave.inv) notes[2] -= 12;
+  if (wave.add) notes.push(12 + up(wave.add));
+  return notes.map((x) => Math.pow(2, x / 12));
+};
+(function () {
+  let waveLock = false;
+  const el = (tag, css, txt) => {
+    const e = document.createElement(tag);
+    e.style.cssText = css;
+    if (txt) e.textContent = txt;
+    return e;
+  };
+  const button = (txt, css, fn) => {
+    const b = el('button', 'padding:10px 4px;border:1px solid #8a0303;background:#1a0505;color:#fff;font:700 11px monospace;' + css, txt);
+    b.type = 'button';
+    b.onclick = fn;
+    return b;
+  };
+  function genWave() {
+    if (waveLock) return;
+    st.banks.WAVE = [0, 1, 2, 3].map((i) => ({
+      name: 'Q Wave ' + (i + 1), mode: 'minor', q: true,
+      inv: Math.random() < 0.5, add: Math.random() < 0.35 ? (Math.random() < 0.5 ? 6 : 1) : 0
+    }));
+    renderNowPlayingHome();
+  }
+  document.head.insertAdjacentHTML('beforeend', '<style>#dsUnifiedHub{display:none!important}</style>');
+
+  const redraw = renderNowPlayingHome;
+  renderNowPlayingHome = function () {
+    redraw.apply(this, arguments);
+    const home = document.getElementById('dsNowPlaying'), box = document.getElementById('dsMfRow');
+    if (!home || !box || !box.lastChild) return;
+    box.lastChild.remove(); // ancienne rangee auto-mix
+    const head = el('div', 'display:flex;gap:4px;');
+    head.appendChild(button('GEN WAVE', 'flex:1;', genWave));
+    head.appendChild(button(waveLock ? '🔒' : '🔓', 'width:44px;', () => { waveLock = !waveLock; renderNowPlayingHome(); }));
+    box.appendChild(head);
+    const names = (st.banks.WAVE || []).map((w) => w.name).join(' · ');
+    box.appendChild(el('div', 'font:10px monospace;color:#8b8b93;text-align:center;', names));
+    const last = el('div', 'display:flex;gap:4px;margin-top:4px;');
+    last.appendChild(button('MF GEN', 'flex:1;', () => { window.applyMafiosoBank(); renderNowPlayingHome(); }));
+    last.appendChild(button('★ FAVORIS', 'width:110px;', () => { const f = document.getElementById('dsFavBtn'); if (f) f.click(); }));
+    box.appendChild(last);
+    home.appendChild(box);
+    Array.from(home.children).forEach((c) => {
+      if (c !== box && c.id !== 'dsRtMonitor' && !c.querySelector('#dsRtMonitor')) c.style.display = 'none';
+    });
+  };
+
+  const mixer = renderMixerPage;
+  renderMixerPage = function (root) {
+    const row = el('div', 'display:flex;gap:4px;margin:4px 0;');
+    [['AUTO-MIX', 'AUTO'], ['808+', '808+'], ['MEL+', 'MEL+'], ['SEC', 'SEC']].forEach(([label, m]) => {
+      row.appendChild(button(label, 'flex:1;', () => { dsMixPreset(m); openPage('MIXER'); }));
+    });
+    root.appendChild(row);
+    mixer(root);
+  };
+  setTimeout(() => renderNowPlayingHome(), 700);
 })();
