@@ -95,7 +95,7 @@ window.DSEngine = (function () {
       kickPh += (2 * Math.PI * f) / sr;
       const att = Math.min(1, t / 0.003);
       const click = Math.exp(-t * 240) * 0.12 * Math.sin(2 * Math.PI * 1900 * t);
-      return (Math.tanh(1.18 * Math.sin(kickPh)) + click) * att * Math.exp(-t * 13.5);
+      return (Math.tanh(1.18 * Math.sin(kickPh)) + click) * att * Math.exp(-t * 13.5) * Math.min(1, (0.24 - t) / 0.04); /* DS-CLIC */
     });
 
     const clapBuf = makeBuf(0.18, (t) => {
@@ -137,7 +137,7 @@ window.DSEngine = (function () {
         const gritRaw = 0.42 * Math.sin(ph * 2) + 0.22 * Math.sin(ph * 3) + 0.09 * Math.sin(ph * 4);
         const k = 1.35 + Math.min(1.5, drive * 1.4);
         const grit = Math.tanh(k * gritRaw) / Math.tanh(k);
-        const env = Math.min(1, sec / 0.0022) * Math.exp(-sec * (1.35 / dur));
+        const env = Math.min(1, sec / 0.0022) * Math.exp(-sec * (1.35 / dur)) * Math.min(1, (dur - sec) / 0.03);
         return Math.tanh(1.18 * (sub * 0.78 + grit * 0.46)) * env;
       });
       if (cache808.size > 96) cache808.clear();
@@ -863,8 +863,8 @@ function playSampleInst(inst, t, freq, dark, vol) {
         if (typeof bassDuck !== 'undefined') {
           bassDuck.gain.cancelScheduledValues(t);
           bassDuck.gain.setValueAtTime(1.0, t);
-          bassDuck.gain.linearRampToValueAtTime(0.32, t + 0.004);
-          bassDuck.gain.exponentialRampToValueAtTime(1.0, t + 0.048);
+          bassDuck.gain.linearRampToValueAtTime(0.5, t + 0.012);
+          bassDuck.gain.exponentialRampToValueAtTime(1.0, t + 0.09);
         }
         playSample(kickBuf, t, 0.68 * v);
       },
