@@ -254,11 +254,11 @@ window.DSEngine = (function () {
       o1.stop(t + 0.95); o2.stop(t + 0.95); o3.stop(t + 0.95);
     }
 
-    function playPad(t, freq, dur, vol, barNum, chord) {
+    function playPad(t, freq, dur, vol, barNum) {
       const isShift = (barNum || 0) % 4 >= 2;
-      const ratios = chord || (isShift
+      const ratios = isShift
         ? Array.of(0.7937, 1.0, 1.1892)
-        : Array.of(1.0, 1.1892, 1.4983));
+        : Array.of(1.0, 1.1892, 1.4983);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.setValueAtTime(420, t);
