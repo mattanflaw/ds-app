@@ -359,11 +359,11 @@ function genAll() {
   // 2. MEL (si non verrouillée)
   if (!keepMel) {
     if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'FLUTE', play: 'SEUL', inv: 0 };
-    const soloInsts = ['PIANO', 'FLUTE', 'CELLO'];
+    const soloInsts = ['PIANO', 'FLUTE'];
     const otherInsts = soloInsts.filter((x) => x !== st.melCfg.inst);
     st.melCfg.inst = pick(otherInsts.length ? otherInsts : soloInsts);
     st.melInst = st.melCfg.inst;
-    st.melCfg.play = pick(['SEUL', 'ARP', 'HOLD', 'CHORD']);
+    st.melCfg.play = pick(['SEUL', 'CHORD']);
     st.melChord = st.melCfg.play === 'CHORD';
     st.melCfg.inv = pick([0, 1, 2]);
     st.melCfg.style = pick(['NOIR', 'DRILL', 'TRAP', 'CLOUD']);
@@ -559,7 +559,7 @@ function schedule(sIdx, t, bNum) {
         const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
         const _melSecBoost = (isIntro || light || /break|bridge|outro/i.test(sec.name)) ? 2.65 : 1.0;
         const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVel * _melSecBoost), 0.14);
-        if (eng.melInst) eng.melInst((st.melCfg && ['PIANO', 'FLUTE', 'CELLO'].includes(st.melCfg.inst)) ? st.melCfg.inst : 'FLUTE', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
+        if (eng.melInst) eng.melInst((st.melCfg && ['PIANO', 'FLUTE'].includes(st.melCfg.inst)) ? st.melCfg.inst : 'FLUTE', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
       };
       pv(f, 1.0, 0);
       if (sIdx === 0 && f > 180) pv(f * 0.5, 0.22, 0.012); // ombre octave grave
@@ -1356,8 +1356,8 @@ function renderFullPages() {
     }
     if (st.libTab === 'MEL') {
       
-      root.appendChild(chipRow('INST', Array.of('PIANO', 'FLUTE', 'CELLO'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
-      root.appendChild(chipRow('JEU', Array.of('SEUL', 'ARP', 'HOLD', 'CHORD'), st.melCfg.play, (v) => {
+      root.appendChild(chipRow('INST', Array.of('PIANO', 'FLUTE'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('JEU', Array.of('SEUL', 'CHORD'), st.melCfg.play, (v) => {
         st.melCfg.play = v;
         st.melChord = v === 'CHORD';
       }));
@@ -2235,6 +2235,20 @@ function renderMixerPage(root) {
   expMix.textContent = '⬇ EXPORT MP3 (192 KBPS)';
   expMix.style.cssText = 'width:100%;margin-top:4px;padding:10px;border:1px solid #dc2626;border-radius:4px;background:#7f1d1d;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;';
   expMix.onclick = () => triggerDsExport();
+  const am = document.createElement('div');
+  am.style.cssText = 'display:flex;gap:4px;';
+  [['MF GEN', 'MF'], ['AUTO-MIX', 'AUTO'], ['808+', '808+'], ['MEL+', 'MEL+'], ['SEC', 'SEC']].forEach(([lbl, m]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = lbl;
+    b.style.cssText = 'flex:1;padding:10px 2px;border:1px solid #8a0303;background:#1a0505;color:#fff;font:700 10px monospace;';
+    b.onclick = () => {
+      if (m === 'MF') window.applyMafiosoBank(); else dsMixPreset(m);
+      openPage('MIXER');
+    };
+    am.appendChild(b);
+  });
+  wrap.appendChild(am);
   wrap.appendChild(expMix);
   root.appendChild(wrap);
 }
@@ -2967,11 +2981,11 @@ setInterval(() => {
 })();
 
 window.DS_HIT_PROFILES = [
-  { id: 'PYRAMIDE', bpm: 125, insts: ['PIANO', 'FLUTE', 'CELLO'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
-  { id: 'OMEGA', bpm: 120, insts: ['PIANO', 'FLUTE', 'CELLO'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
-  { id: 'SUPERHERO', bpm: 117, insts: ['PIANO', 'FLUTE', 'CELLO'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
-  { id: 'VOID', bpm: 130, insts: ['PIANO', 'FLUTE', 'CELLO'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
-  { id: 'MEMPHIS 130', bpm: 130, insts: ['PIANO', 'FLUTE', 'CELLO'], plays: ['SEUL', 'SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
+  { id: 'PYRAMIDE', bpm: 125, insts: ['PIANO', 'FLUTE'], plays: ['SEUL'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
+  { id: 'OMEGA', bpm: 120, insts: ['PIANO', 'FLUTE'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'SUPERHERO', bpm: 117, insts: ['PIANO', 'FLUTE'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
+  { id: 'VOID', bpm: 130, insts: ['PIANO', 'FLUTE'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'MEMPHIS 130', bpm: 130, insts: ['PIANO', 'FLUTE'], plays: ['SEUL'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
 ];
 
 function applyHitProfileOnGenAll() {
@@ -3361,9 +3375,9 @@ setInterval(() => {
 
 // Ajoute le mode MAJESTY séparé (144 / 160 BPM) dans applyHitProfileOnGenAll()
 window._dsMajestyProfiles = [
-  { id: 'MAJESTY 144', bpm: 144, insts: ['PIANO', 'FLUTE', 'CELLO'], plays: ['SEUL', 'HOLD'], mode: 'Harmonique', beatName: 'Cathedral Roll', b808Name: 'Imperial Drop', melName: 'Requiem Ostinato' },
-  { id: 'MAJESTY 160', bpm: 160, insts: ['PIANO', 'FLUTE', 'CELLO'], plays: ['SEUL', 'HOLD'], mode: 'Mineur', beatName: 'Imperial March', b808Name: 'Majesty Pulse', melName: 'Majesty Fanfare' },
-  { id: 'CROWN 144', bpm: 144, insts: ['PIANO', 'FLUTE', 'CELLO'], plays: ['SEUL', 'HOLD'], mode: 'Phrygien', beatName: 'Cathedral Roll', b808Name: 'Majesty Pulse', melName: 'Crown March' }
+  { id: 'MAJESTY 144', bpm: 144, insts: ['PIANO', 'FLUTE'], plays: ['SEUL'], mode: 'Harmonique', beatName: 'Cathedral Roll', b808Name: 'Imperial Drop', melName: 'Requiem Ostinato' },
+  { id: 'MAJESTY 160', bpm: 160, insts: ['PIANO', 'FLUTE'], plays: ['SEUL'], mode: 'Mineur', beatName: 'Imperial March', b808Name: 'Majesty Pulse', melName: 'Majesty Fanfare' },
+  { id: 'CROWN 144', bpm: 144, insts: ['PIANO', 'FLUTE'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Cathedral Roll', b808Name: 'Majesty Pulse', melName: 'Crown March' }
 ];
 
 (function hookMajestyIntoProfiles() {
@@ -3645,7 +3659,7 @@ setInterval(() => {
           }
         }
         if (!L.MEL && st.melCfg) {
-          const insts = ['PIANO', 'FLUTE', 'CELLO'];
+          const insts = ['PIANO', 'FLUTE'];
           const inst = insts[Math.floor(Math.random() * insts.length)];
           st.melCfg.inst = inst; st.melInst = inst;
           st.melCfg.play = 'SEUL'; st.melChord = false;
@@ -3663,7 +3677,7 @@ setInterval(() => {
           }
         }
         if (!L.MEL && st.melCfg) {
-          const insts = ['PIANO', 'FLUTE', 'CELLO'];
+          const insts = ['PIANO', 'FLUTE'];
           const inst = insts[Math.floor(Math.random() * insts.length)];
           st.melCfg.inst = inst; st.melInst = inst;
           st.melCfg.play = 'SEUL'; st.melChord = false;
@@ -3989,7 +4003,7 @@ window.generateMemphis100 = function generateMemphis100() {
       else PMEL.unshift(melBank[0]);
     }
 
-    const inst = pick(['PIANO', 'FLUTE', 'CELLO']);
+    const inst = pick(['PIANO', 'FLUTE']);
     if (!st.melCfg) st.melCfg = {};
     st.melCfg.inst = inst;
     st.melInst = inst;
@@ -4183,7 +4197,7 @@ window.applyMafiosoBank = function () {
   st.bpm = [118, 120, 124, 128][Math.floor(Math.random() * 4)];
   if (st.melCfg) {
     st.melCfg.play = 'SEUL';
-    if (!['PIANO', 'FLUTE', 'CELLO'].includes(st.melCfg.inst)) st.melCfg.inst = 'FLUTE';
+    if (!['PIANO', 'FLUTE'].includes(st.melCfg.inst)) st.melCfg.inst = 'FLUTE';
   }
   st.melChord = false;
   if (typeof render === 'function') render();
@@ -4482,3 +4496,39 @@ document.head.insertAdjacentHTML('beforeend', '<style>#dsStyleSplitRow,#dsMainGe
 
 // DS-LIB : les 6 melodies mafieuses dans la bibliotheque
 for (let i = 0; i < 6; i++) PMEL.push(window.generateMafiosoMel(i));
+
+// DS-MIX : l'onglet FX ouvre le mixeur (les effets restent dans LIB > FX)
+window.addEventListener('click', (e) => {
+  const tab = e.target.closest && e.target.closest('#termRack [data-t="FX"]');
+  if (!tab) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  document.querySelectorAll('#termRack .rbtn').forEach((q) => q.classList.toggle('on', q === tab));
+  openPage('MIXER');
+}, true);
+
+const dsMixPreset = (mode) => {
+      if (!st.vol) st.vol = {};
+      const styleName = String(st.style || st.activeStyle || 'MEMPHIS').toUpperCase();
+      let pset;
+      if (mode === '808+') {
+        pset = { '808': 0.84, BEAT: 0.90, MEL: 0.82, WAVE: 0.34, FX: 0.28 };
+      } else if (mode === 'MEL+') {
+        pset = { '808': 0.66, BEAT: 0.78, MEL: 1.04, WAVE: 0.54, FX: 0.40 };
+      } else if (mode === 'SEC') {
+        pset = { '808': 0.74, BEAT: 0.88, MEL: 0.90, WAVE: 0.30, FX: 0.14 };
+      } else {
+        if (styleName.includes('MAJESTY')) pset = { '808': 0.76, BEAT: 0.88, MEL: 1.00, WAVE: 0.56, FX: 0.45 };
+        else if (styleName.includes('GLACIAL')) pset = { '808': 0.68, BEAT: 0.78, MEL: 0.96, WAVE: 0.62, FX: 0.55 };
+        else if (styleName.includes('DRILL')) pset = { '808': 0.80, BEAT: 0.92, MEL: 0.86, WAVE: 0.36, FX: 0.30 };
+        else pset = { '808': 0.72, BEAT: 0.86, MEL: 0.94, WAVE: 0.44, FX: 0.34 };
+      }
+      // Headroom anti-clip
+      const sum = pset['808'] + pset.BEAT + pset.MEL + pset.WAVE;
+      const scale = sum > 3.15 ? (3.15 / sum) : 1.0;
+      Object.keys(pset).forEach((k) => {
+        st.vol[k] = Math.round(pset[k] * (k === 'FX' ? 1.0 : scale) * 100) / 100;
+      });
+      if (typeof applyFxCfg === 'function') applyFxCfg();
+      if (typeof render === 'function') render();
+    };
