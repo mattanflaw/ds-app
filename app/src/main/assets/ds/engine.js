@@ -476,6 +476,7 @@ window.DSEngine = (function () {
 
         // === MULTISAMPLING STUDIO (Salamander C3..C5 : max ±3 demi-tons) ===
     const MULTI_DEFS = {
+      PIANO: [{ base: 130.81, file: 'p_c3.mp3' }, { base: 185.0, file: 'p_fs3.mp3' }, { base: 261.63, file: 'p_c4.mp3' }, { base: 369.99, file: 'p_fs4.mp3' }, { base: 523.25, file: 'p_c5.mp3' }],
       ORGAN: [{ base: 130.81, file: 'o_c3.mp3' }, { base: 155.56, file: 'o_ds3.mp3' }, { base: 185.0, file: 'o_fs3.mp3' }, { base: 261.63, file: 'o_c4.mp3' }, { base: 311.13, file: 'o_ds4.mp3' }],
       CELLO: [{ base: 130.81, file: 'c_c3.mp3' }, { base: 155.56, file: 'c_ds3.mp3' }, { base: 196.0, file: 'c_g3.mp3' }, { base: 261.63, file: 'c_c4.mp3' }, { base: 311.13, file: 'c_ds4.mp3' }],
       HORN: [{ base: 77.78, file: 'h_ds2.mp3' }, { base: 146.83, file: 'h_d3.mp3' }, { base: 174.61, file: 'h_f3.mp3' }, { base: 220.0, file: 'h_a3.mp3' }, { base: 261.63, file: 'h_c4.mp3' }],
@@ -535,7 +536,7 @@ window.DSEngine = (function () {
 function playSampleInst(inst, t, freq, dark, vol) {
       /* DS-PIANO : micro-variations de timing et de force */
       t += Math.random() * 0.008; vol *= 0.9 + Math.random() * 0.18;
-      if ((inst === 'ORGAN' || inst === 'CELLO' || inst === 'HORN' || inst === 'HARP') && playMultiSample(inst, t, freq, dark, vol)) return true;
+      if ((inst === 'PIANO' || inst === 'ORGAN' || inst === 'CELLO' || inst === 'HORN' || inst === 'HARP') && playMultiSample(inst, t, freq, dark, vol)) return true;
       const buf = sampleBufs[inst];
       const def = SAMPLE_DEFS[inst];
       if (!buf || !def) return false;
@@ -808,7 +809,7 @@ function playSampleInst(inst, t, freq, dark, vol) {
 
     function playMelInst(inst, t, freq, dark, vol) {
       /* eliteOnlyMemphis */
-      const _allowed = ['FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'];
+      const _allowed = ['PIANO', 'FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'];
       if (!_allowed.includes(inst)) inst = 'FLUTE';
       if (inst === 'FLUTE') return playSampleInst('FLUTE', t, freq, dark, vol * 0.96) || playFlute(t, freq, dark, vol);
       if (playMultiSample(inst, t, freq, dark, vol * 0.98)) return true;
