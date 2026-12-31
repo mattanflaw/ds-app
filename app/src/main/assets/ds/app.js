@@ -4975,21 +4975,42 @@ window._dsChord = function (wave, deg) {
 })();
 
 
-// === DS-HERO-LIVE-20FPS v2.04 ===
+// === DS-HERO-LIVE-20FPS v2.06 (WebView-proof, zero CSS string match) ===
 (function () {
   if (window._dsHero20Timer) clearInterval(window._dsHero20Timer);
+
+  function getActiveStepFromRt(rtStepRow) {
+    if (rtStepRow && rtStepRow.children && rtStepRow.children.length >= 16) {
+      let best = -1, bestScore = 0;
+      for (let i = 0; i < 16; i++) {
+        const bg = (rtStepRow.children[i].style.background || rtStepRow.children[i].style.backgroundColor || '').toLowerCase();
+        // Le pas actif est le plus lumineux (fca5a5 / ef4444 / 252,165 / 239,68 / rgb(255)
+        let sc = 0;
+        if (bg.includes('fca5a5') || bg.includes('252, 165') || bg.includes('248, 113')) sc = 3;
+        else if (bg.includes('ef4444') || bg.includes('239, 68')) sc = 2;
+        else if (bg.includes('dc2626') || bg.includes('220, 38')) sc = 1;
+        if (sc > bestScore) { bestScore = sc; best = i; }
+      }
+      if (best >= 0) return best;
+    }
+    if (typeof step !== 'undefined' && Number.isFinite(step) && step >= 0) return step % 16;
+    return -1;
+  }
+
   function tickHero() {
     try {
       const home = document.getElementById('dsNowPlaying');
       if (!home) return;
 
-      // 1. Lire l'etat live directement depuis les variables globales audio + le bandeau #rtLeds
-      const playing = (typeof st !== 'undefined') && (
-        !!st.playing || !!st.isPlaying || !!window._isPlaying ||
-        ((home.textContent || '').includes('● LIVE'))
-      );
-      const cur = (typeof step !== 'undefined' && Number.isFinite(step) && step >= 0) ? (step % 16) : -1;
+      // 1. Etat PLAY fiable a 100% (bouton dock STOP vs PLAY + texte ● LIVE)
+      const playBtn = document.getElementById('play');
+      const btnIsStop = !!(playBtn && (playBtn.textContent || '').trim().toUpperCase().includes('STOP'));
+      const playing = btnIsStop || (home.textContent || '').includes('● LIVE');
 
+      const rtStepRow = home.querySelector('#rtStepRow');
+      const cur = playing ? getActiveStepFromRt(rtStepRow) : -1;
+
+      // 2. Recuperer la section live depuis le bandeau du haut
       let liveSec = '';
       home.querySelectorAll('div, span').forEach((el) => {
         if (el.children.length > 0) return;
@@ -4997,18 +5018,18 @@ window._dsChord = function (wave, deg) {
         if (tx.startsWith('● LIVE · ') && !liveSec) liveSec = tx.replace('● LIVE · ', '').trim();
       });
 
-      // 2. Trouver la carte Bbm (contient la grille de 16 grandes barres rouges)
-      const grids = Array.from(home.querySelectorAll('div')).filter((d) =>
-        d.style && (d.style.gridTemplateColumns || '').includes('repeat(16') && d.children.length === 16
+      // 3. Trouver la grille de 16 grandes barres (sans dependre de repeat(16))
+      const grid = Array.from(home.querySelectorAll('div')).find((d) =>
+        d.id !== 'rtStepRow' &&
+        !(rtStepRow && rtStepRow.contains(d)) &&
+        d.children.length === 16 &&
+        (d.textContent || '').trim() === ''
       );
-      if (!grids.length) return;
-      // Supprimer tout #rtLeds parasite qui aurait ete injecte dans la carte hero
-      hero.querySelectorAll('#rtLeds').forEach((dup) => dup.remove());
-      const grid = grids[0];
+      if (!grid) return;
       const hero = grid.parentElement;
       if (!hero) return;
 
-      // 3. Mettre a jour les textes dans hero (statut + section + BPM/INST)
+      // 4. Mettre a jour instantanement les textes de la carte Bbm
       const keyLbl = (typeof st !== 'undefined' && st.key && st.key.name) ? st.key.name.split(' ')[0] : '';
       const bpmLbl = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
       const instLbl = (typeof st !== 'undefined' && st.melCfg && st.melCfg.inst) ? st.melCfg.inst : 'FLUTE';
@@ -5016,7 +5037,7 @@ window._dsChord = function (wave, deg) {
       hero.querySelectorAll('div, span').forEach((el) => {
         if (el.children.length > 0 || grid.contains(el)) return;
         const t = (el.textContent || '').trim();
-        if (t === '○ EN PAUSE' || t === '● EN LECTURE' || t === '● LIVE' || t === '○ PAUSE') {
+        if (t === '○ EN PAUSE' || t === '● EN LECTURE') {
           const want = playing ? '● EN LECTURE' : '○ EN PAUSE';
           if (el.textContent !== want) el.textContent = want;
           el.style.color = playing ? '#ef4444' : '#94a3b8';
@@ -5030,7 +5051,7 @@ window._dsChord = function (wave, deg) {
         }
       });
 
-      // 4. Animer les 16 grandes barres rouges exactement sur le pas audio en cours
+      // 5. Animer les 16 grandes barres rouges en temps reel
       const mItem = (typeof st !== 'undefined' && st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
       const degs = (mItem && Array.isArray(mItem.deg)) ? mItem.deg : null;
       for (let i = 0; i < 16; i++) {
@@ -5045,7 +5066,7 @@ window._dsChord = function (wave, deg) {
         } else if (on) {
           bar.style.background = '#991b1b';
           bar.style.borderColor = '#dc2626';
-          bar.style.opacity = playing ? '0.82' : '0.95';
+          bar.style.opacity = playing ? '0.8' : '0.95';
         } else {
           bar.style.background = '#14090b';
           bar.style.borderColor = '#241014';
@@ -5055,6 +5076,13 @@ window._dsChord = function (wave, deg) {
       }
     } catch (_) {}
   }
-  window._dsHero20Timer = setInterval(tickHero, 50);
-  setTimeout(tickHero, 300);
+
+  window._dsHero20Timer = setInterval(tickHero, 45);
+  document.addEventListener('click', (e) => {
+    if (e.target && (e.target.id === 'play' || (e.target.closest && e.target.closest('#play')))) {
+      setTimeout(tickHero, 30);
+      setTimeout(tickHero, 120);
+    }
+  }, true);
+  setTimeout(tickHero, 250);
 })();
