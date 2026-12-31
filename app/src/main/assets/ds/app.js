@@ -1,3 +1,9 @@
+window._dsLkSvg = function (on) {
+  return on
+    ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8" style="display:block;margin:auto"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+    : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#52525b" stroke-width="1.6" style="display:block;margin:auto"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>';
+};
+
 
 window._dsLocks = window._dsLocks || { KEY: false, MEL: false, '808': false, BEAT: false, WAVE: false, FX: false };
 function toggleDsLock(k) {
@@ -646,7 +652,7 @@ function render() {
     rn.onclick = () => { rndTrack(d.id); render(); };
     const lk = document.createElement('button');
     lk.type = 'button'; lk.className = 'mini lk' + (st.lock.has(d.id) ? ' on' : '');
-    lk.textContent = st.lock.has(d.id) ? '🔒' : '🔓';
+    lk.innerHTML = window._dsLkSvg(st.lock.has(d.id));
     lk.onclick = () => {
       if (st.lock.has(d.id)) st.lock.delete(d.id);
       else st.lock.add(d.id);
@@ -2056,7 +2062,7 @@ function renderNowPlayingHome() {
       '</div>' +
       '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:4px;">' +
         '<span style="color:#fca5a5;font-size:8px;letter-spacing:0.05em;">' + badge + '</span>' +
-        '<button type="button" data-lock="' + code + '" style="padding:2px 5px;border-radius:3px;font-size:9px;border:1px solid ' + (lk ? '#dc2626' : '#2a1216') + ';background:' + (lk ? '#7f1d1d' : '#090506') + ';color:' + (lk ? '#fff' : '#64748b') + ';">' + (lk ? '🔒' : '🔓') + '</button>' +
+        '<button type="button" data-lock="' + code + '" style="padding:2px 5px;border-radius:3px;font-size:9px;border:1px solid ' + (lk ? '#dc2626' : '#2a1216') + ';background:' + (lk ? '#7f1d1d' : '#090506') + ';color:' + (lk ? '#fff' : '#64748b') + ';">' + window._dsLkSvg(!!lk) + '</button>' +
       '</div>' +
     '</div>';
   };
@@ -3797,7 +3803,7 @@ function renderUnifiedHub() {
     const lk = document.createElement('button');
     lk.type = 'button';
     lk.className = 'uh-act' + (L[tid] ? ' lk' : '');
-    lk.textContent = L[tid] ? '🔒' : '🔓';
+    lk.innerHTML = window._dsLkSvg(!!L[tid]);
     lk.onclick = () => {
       window._dsLocks = window._dsLocks || {};
       window._dsLocks[tid] = !window._dsLocks[tid];
@@ -4833,4 +4839,77 @@ window._dsChord = function (wave, deg) {
     mixer(root);
   };
   setTimeout(() => renderNowPlayingHome(), 700);
+})();
+
+
+// === DS-LAYOUT v2.00 : hiérarchie compacte MAIN (sans toucher à ds_favorites_v1) ===
+(function () {
+  if (!document.getElementById('dsLayoutV2Css')) {
+    const stEl = document.createElement('style');
+    stEl.id = 'dsLayoutV2Css';
+    stEl.textContent =
+      '#dsUnifiedHub, #dsUnifiedHub * { border-radius: 0 !important; }' +
+      '#dsUnifiedHub .uh-gen { height: 36px !important; min-height: 36px !important; padding: 0 10px !important; border: 1px solid #991b1b !important; background: #120406 !important; color: #f8fafc !important; font: 700 10px monospace !important; letter-spacing: 0.14em !important; }' +
+      '#dsUnifiedHub .uh-gen:active { background: #3b0a0e !important; }' +
+      '#dsUnifiedHub button { border-color: #3b0e12 !important; }' +
+      '#dsMfRow { margin: 5px 0 !important; }';
+    document.head.appendChild(stEl);
+  }
+
+  function reorganizeMain() {
+    try {
+      const mfRow = document.getElementById('dsMfRow');
+      const hub = document.getElementById('dsUnifiedHub');
+      const mixBtn = document.getElementById('dsOpenMixerBtn');
+      const mixRow = mixBtn ? mixBtn.parentElement : null;
+      if (!mfRow || !hub) return;
+      const parent = mfRow.parentElement;
+      if (!parent) return;
+
+      parent.querySelectorAll('[data-lock]').forEach((btn) => {
+        if (hub.contains(btn) || mfRow.contains(btn)) return;
+        const row = btn.closest('div');
+        if (row && row.parentElement && !row.querySelector('[data-reload]')) {
+          row.style.display = 'none';
+        }
+      });
+
+      const genBtn = hub.querySelector('.uh-gen');
+      const styleRow = hub.querySelector('.uh-styles, [data-style-row]') || (genBtn ? genBtn.previousElementSibling : null);
+
+      let genDock = document.getElementById('dsGenDockV2');
+      if (!genDock) {
+        genDock = document.createElement('div');
+        genDock.id = 'dsGenDockV2';
+        genDock.style.cssText = 'display:flex;flex-direction:column;gap:5px;margin:4px 0 6px;';
+        parent.insertBefore(genDock, mfRow);
+      } else if (genDock.nextElementSibling !== mfRow) {
+        parent.insertBefore(genDock, mfRow);
+      }
+
+      if (styleRow && styleRow !== genBtn && styleRow.parentElement !== genDock && !styleRow.classList.contains('uh-list')) {
+        genDock.appendChild(styleRow);
+      }
+      if (genBtn && genBtn.parentElement !== genDock) {
+        genDock.appendChild(genBtn);
+      }
+      if (mixRow && mixRow.previousElementSibling !== mfRow && mfRow.parentElement === parent) {
+        mfRow.after(mixRow);
+      }
+      if (mixRow && mixRow.parentElement === parent && hub.previousElementSibling !== mixRow) {
+        mixRow.after(hub);
+      }
+    } catch (_) {}
+  }
+
+  if (typeof renderNowPlayingHome === 'function' && !window._dsLayoutV2Hooked) {
+    window._dsLayoutV2Hooked = true;
+    const _origR = renderNowPlayingHome;
+    renderNowPlayingHome = function () {
+      _origR.apply(this, arguments);
+      reorganizeMain();
+    };
+  }
+  setTimeout(reorganizeMain, 900);
+  setTimeout(reorganizeMain, 1800);
 })();
