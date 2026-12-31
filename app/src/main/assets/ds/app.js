@@ -5289,9 +5289,8 @@ window._dsChord = function (wave, deg) {
 })();
 
 
-// === DS-VIS-EYE-4STATE v2.12 (60fps crossfade INTRO->DROP->BREAK->OUTRO, zero neon) ===
+// === DS-VIS-EYE-BLINK v2.13 (Blink -> Hypnotic -> Blink -> Normal + fixed VIS click) ===
 (function () {
-  const STATES = ['INTRO', 'DROP', 'BREAK', 'OUTRO'];
   const SRCS = {
     INTRO: 'vis/vis_intro.jpg',
     DROP:  'vis/vis_drop.jpg',
@@ -5299,15 +5298,24 @@ window._dsChord = function (wave, deg) {
     OUTRO: 'vis/vis_outro.jpg'
   };
   const imgs = {};
-  STATES.forEach((k) => {
-    const im = new Image();
-    im.src = SRCS[k];
-    imgs[k] = im;
-  });
+  Object.keys(SRCS).forEach((k) => { const im = new Image(); im.src = SRCS[k]; imgs[k] = im; });
 
   window._dsVisMode = window._dsVisMode || 'AUTO';
-  let curState = 'INTRO', prevState = 'INTRO', fadeStart = 0, smoothSub = 0, smoothMid = 0, glitchAmp = 0, rotAngle = 0;
+  let displayState = 'DROP';   // etat actuellement affiche a l'ecran
+  let targetState = 'DROP';    // etat cible apres clignotement
+  let blinkPhase = 0;          // 0=idle, 1=closing(INTRO->OUTRO), 2=opening(OUTRO->INTRO->target)
+  let blinkT = 0;
+  let lastAutoCycle = performance.now();
+  let hypnoCycleOn = false;
+  let smoothSub = 0, smoothMid = 0, glitchAmp = 0, rotAngle = 0;
   let freqData = null;
+
+  function triggerBlinkTo(nextState, now) {
+    if (blinkPhase !== 0) return;
+    targetState = nextState;
+    blinkPhase = 1;
+    blinkT = now;
+  }
 
   function detectSectionState() {
     if (window._dsVisMode && window._dsVisMode !== 'AUTO') return window._dsVisMode;
@@ -5319,31 +5327,66 @@ window._dsChord = function (wave, deg) {
       if (/BREAK|BRIDGE|CUT|PRE/.test(txt)) return 'BREAK';
       if (/HOOK|DROP/.test(txt)) return 'DROP';
       return 'INTRO';
-    } catch (_) { return 'INTRO'; }
+    } catch (_) { return 'DROP'; }
+  }
+
+  function ensureHostVisible() {
+    const isVisPage = (typeof st !== 'undefined' && (st.page === 'PAD' || st.page === 'VIS'));
+    let host = document.getElementById('dsVisHost');
+    if (isVisPage && !host) {
+      host = document.createElement('div');
+      host.id = 'dsVisHost';
+      document.body.appendChild(host);
+    }
+    if (!host) return null;
+    if (isVisPage) {
+      host.style.position = 'fixed';
+      host.style.top = '122px';
+      host.style.left = '0';
+      host.style.right = '0';
+      host.style.bottom = '66px';
+      host.style.zIndex = '960';
+      host.style.display = 'flex';
+    } else if (host.style.position === 'fixed') {
+      host.style.display = 'none';
+    }
+    return host;
   }
 
   function mountEyeVis() {
-    const host = document.getElementById('dsVisHost');
-    if (!host || host.dataset.dsEyeMounted === '1') return;
-    host.dataset.dsEyeMounted = '1';
-    host.style.cssText = 'position:relative;width:100%;min-height:calc(100vh - 196px);background:#000;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;border:1px solid #1f0a0a;box-sizing:border-box;';
+    const host = ensureHostVisible();
+    if (!host || host.dataset.dsBlinkMounted === '1') return;
+    host.dataset.dsBlinkMounted = '1';
+    host.style.cssText = (host.style.cssText || '') + ';background:#000;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;border-top:1px solid #1f0a0a;border-bottom:1px solid #1f0a0a;box-sizing:border-box;';
     host.innerHTML = '';
 
     const cv = document.createElement('canvas');
     cv.id = 'dsEyeCanvas';
-    cv.style.cssText = 'width:100%;flex:1;display:block;background:#000;';
+    cv.style.cssText = 'width:100%;flex:1;display:block;background:#000;cursor:pointer;';
+    cv.onclick = () => {
+      // Tap direct sur l'oeil : clignotement -> spirale hypnotique -> retour normal
+      hypnoCycleOn = !hypnoCycleOn;
+      triggerBlinkTo(hypnoCycleOn ? 'BREAK' : 'DROP', performance.now());
+      lastAutoCycle = performance.now();
+    };
     host.appendChild(cv);
 
     const bar = document.createElement('div');
     bar.style.cssText = 'display:flex;width:100%;border-top:1px solid #2a0d10;background:#050304;font-family:monospace;';
-    ['AUTO', 'INTRO', 'DROP', 'BREAK', 'OUTRO'].forEach((m) => {
+    ['AUTO', 'BLINK', 'INTRO', 'DROP', 'BREAK', 'OUTRO'].forEach((m) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = m;
       b.dataset.vm = m;
-      b.style.cssText = 'flex:1;height:34px;border:0;border-right:1px solid #1f0a0a;background:transparent;color:#94a3b8;font:700 9px monospace;letter-spacing:0.12em;';
+      b.style.cssText = 'flex:1;height:36px;border:0;border-right:1px solid #1f0a0a;background:transparent;color:#94a3b8;font:700 9px monospace;letter-spacing:0.10em;';
       b.onclick = () => {
+        if (m === 'BLINK') {
+          hypnoCycleOn = !hypnoCycleOn;
+          triggerBlinkTo(hypnoCycleOn ? 'BREAK' : 'DROP', performance.now());
+          return;
+        }
         window._dsVisMode = m;
+        triggerBlinkTo(m === 'AUTO' ? detectSectionState() : m, performance.now());
         paintBar();
       };
       bar.appendChild(b);
@@ -5367,16 +5410,15 @@ window._dsChord = function (wave, deg) {
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     }
 
-    function drawImgState(key, alpha, scale, cx, cy, size, rot, glitch) {
+    function drawFrame(key, scale, cx, cy, size, rot, glitch, squeezeY) {
       const im = imgs[key];
-      if (!im || !im.complete || !im.naturalWidth || alpha <= 0.01) return;
+      if (!im || !im.complete || !im.naturalWidth) return;
       ctx2d.save();
-      ctx2d.globalAlpha = Math.max(0, Math.min(1, alpha));
       ctx2d.translate(cx, cy);
       if (rot) ctx2d.rotate(rot);
-      const w = size * scale, h = size * scale;
-      if (glitch > 0.15) {
-        // Fine horizontal pixel-slice glitch on clap/snare transient
+      const w = size * scale;
+      const h = size * scale * Math.max(0.08, squeezeY || 1);
+      if (glitch > 0.16 && squeezeY > 0.7) {
         const slices = 5;
         const sh = im.naturalHeight / slices;
         const dh = h / slices;
@@ -5390,14 +5432,15 @@ window._dsChord = function (wave, deg) {
       ctx2d.restore();
     }
 
-    function frame(now) {
-      if (host.offsetParent !== null) {
+    function loop(now) {
+      const curHost = ensureHostVisible();
+      if (curHost && curHost.offsetParent !== null) {
         resize();
         const W = cv.width, H = cv.height;
         const cx = W / 2, cy = H / 2;
-        const baseSize = Math.min(W, H) * 0.9;
+        const baseSize = Math.min(W, H) * 0.92;
 
-        // Audio analysis (sub 20-80Hz, mid 300-1.5k, hi-mid 1.5-4k clap)
+        // Audio analysis
         let sub = 0, mid = 0, hi = 0;
         const an = window._dsAnalyser;
         if (an && an.frequencyBinCount) {
@@ -5405,64 +5448,99 @@ window._dsChord = function (wave, deg) {
           an.getByteFrequencyData(freqData);
           const n = freqData.length;
           for (let i = 0; i < Math.min(8, n); i++) sub += freqData[i];
-          sub = sub / (Math.min(8, n) * 255);
+          sub /= (Math.min(8, n) * 255);
           for (let i = 12; i < Math.min(64, n); i++) mid += freqData[i];
-          mid = mid / (Math.max(1, Math.min(64, n) - 12) * 255);
+          mid /= (Math.max(1, Math.min(64, n) - 12) * 255);
           for (let i = 64; i < Math.min(180, n); i++) hi += freqData[i];
-          hi = hi / (Math.max(1, Math.min(180, n) - 64) * 255);
+          hi /= (Math.max(1, Math.min(180, n) - 64) * 255);
         }
-
-        smoothSub += (sub - smoothSub) * 0.24;
+        smoothSub += (sub - smoothSub) * 0.25;
         smoothMid += (mid - smoothMid) * 0.18;
         if (hi > 0.36) glitchAmp = Math.min(1.0, hi * 1.45);
-        glitchAmp *= 0.78;
+        glitchAmp *= 0.76;
 
-        // Section transition with smooth 600ms crossfade
-        const next = detectSectionState();
-        if (next !== curState) {
-          prevState = curState;
-          curState = next;
-          fadeStart = now;
+        // Cycle AUTO : normal -> blink -> hypnotique (2.6s) -> blink -> normal (4.4s)
+        if ((window._dsVisMode || 'AUTO') === 'AUTO' && blinkPhase === 0) {
+          const secState = detectSectionState();
+          const elapsed = now - lastAutoCycle;
+          if (secState === 'BREAK' || secState === 'OUTRO') {
+            if (displayState !== secState) triggerBlinkTo(secState, now);
+          } else {
+            if (!hypnoCycleOn && elapsed > 4200) {
+              hypnoCycleOn = true;
+              lastAutoCycle = now;
+              triggerBlinkTo('BREAK', now);
+            } else if (hypnoCycleOn && elapsed > 2600) {
+              hypnoCycleOn = false;
+              lastAutoCycle = now;
+              triggerBlinkTo(secState === 'INTRO' ? 'INTRO' : 'DROP', now);
+            }
+          }
         }
-        const tFade = fadeStart ? Math.min(1, (now - fadeStart) / 600) : 1;
 
-        // Subtle rotation only during hypnotic BREAK
-        if (curState === 'BREAK') rotAngle += 0.0022 + smoothMid * 0.006;
-        else rotAngle *= 0.92;
+        // Animation de clignotement fluide (95ms fermeture + 95ms ouverture)
+        let drawKey = displayState;
+        let squeezeY = 1.0;
+        if (blinkPhase === 1) {
+          const p = Math.min(1, (now - blinkT) / 95);
+          squeezeY = 1 - p * 0.92;
+          drawKey = p < 0.55 ? displayState : (p < 0.85 ? 'INTRO' : 'OUTRO');
+          if (p >= 1) {
+            displayState = targetState;
+            blinkPhase = 2;
+            blinkT = now;
+          }
+        } else if (blinkPhase === 2) {
+          const p = Math.min(1, (now - blinkT) / 95);
+          squeezeY = 0.08 + p * 0.92;
+          drawKey = p < 0.2 ? 'OUTRO' : (p < 0.5 ? 'INTRO' : displayState);
+          if (p >= 1) {
+            blinkPhase = 0;
+            squeezeY = 1.0;
+          }
+        }
 
-        const breath = 1.0 + Math.sin(now * 0.0018) * 0.015;
-        const scale = breath + smoothSub * (curState === 'DROP' ? 0.13 : 0.065);
+        if (drawKey === 'BREAK') rotAngle += 0.0045 + smoothMid * 0.015;
+        else rotAngle *= 0.88;
+
+        const breath = 1.0 + Math.sin(now * 0.002) * 0.016;
+        const scale = breath + smoothSub * (drawKey === 'DROP' ? 0.14 : 0.075);
 
         ctx2d.fillStyle = '#000';
         ctx2d.fillRect(0, 0, W, H);
 
-        // Minimalist matte blood-red outer hairline circle pulsing with sub
+        // Cercle fin rouge sang mat qui pulse sur la 808
         ctx2d.save();
-        ctx2d.strokeStyle = curState === 'DROP' ? 'rgba(185,28,28,0.65)' : 'rgba(127,29,29,0.38)';
-        ctx2d.lineWidth = Math.max(1, W * 0.0022);
+        ctx2d.strokeStyle = drawKey === 'BREAK' ? 'rgba(220,38,38,0.72)' : (drawKey === 'DROP' ? 'rgba(185,28,28,0.62)' : 'rgba(127,29,29,0.35)');
+        ctx2d.lineWidth = Math.max(1, W * 0.0024);
         ctx2d.beginPath();
-        ctx2d.arc(cx, cy, baseSize * (0.44 + smoothSub * 0.075), 0, Math.PI * 2);
+        ctx2d.arc(cx, cy, baseSize * (0.45 + smoothSub * 0.08), 0, Math.PI * 2);
         ctx2d.stroke();
         ctx2d.restore();
 
-        // Crossfade previous -> current eye frame
-        if (tFade < 1 && prevState !== curState) {
-          drawImgState(prevState, 1 - tFade, scale, cx, cy, baseSize, prevState === 'BREAK' ? rotAngle : 0, 0);
-        }
-        drawImgState(curState, tFade, scale, cx, cy, baseSize, curState === 'BREAK' ? rotAngle : 0, curState === 'OUTRO' ? 0 : glitchAmp);
+        drawFrame(drawKey, scale, cx, cy, baseSize, drawKey === 'BREAK' ? rotAngle : 0, drawKey === 'OUTRO' ? 0 : glitchAmp, squeezeY);
 
-        // Discrete section corner tag (fine terminal style)
         ctx2d.save();
-        ctx2d.fillStyle = curState === 'DROP' ? '#dc2626' : '#64748b';
-        ctx2d.font = '700 ' + Math.max(10, Math.floor(W * 0.024)) + 'px monospace';
-        ctx2d.fillText('VIS // ' + curState, 14, 24);
+        ctx2d.fillStyle = drawKey === 'BREAK' ? '#ef4444' : '#64748b';
+        ctx2d.font = '700 ' + Math.max(10, Math.floor(W * 0.025)) + 'px monospace';
+        ctx2d.fillText('VIS // ' + (drawKey === 'BREAK' ? 'HYPNO' : drawKey), 14, 24);
         ctx2d.restore();
       }
-      requestAnimationFrame(frame);
+      requestAnimationFrame(loop);
     }
-    requestAnimationFrame(frame);
+    requestAnimationFrame(loop);
   }
 
+  // Reagir immediatement au clic sur le bouton VIS en haut
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-t="VIS"], [data-t="PAD"]') : null;
+    if (btn) {
+      setTimeout(() => { mountEyeVis(); ensureHostVisible(); }, 30);
+    } else {
+      setTimeout(ensureHostVisible, 30);
+    }
+  }, true);
+
   setInterval(mountEyeVis, 500);
-  setTimeout(mountEyeVis, 300);
+  setTimeout(mountEyeVis, 250);
 })();

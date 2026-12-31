@@ -188,7 +188,7 @@ button:active{transform:scale(.97);background:#1a0b0e}
         if (typeof openPage === 'function') openPage('STR');
       }
         document.getElementById('songBtn').click();
-      } else if (t === 'PAD') {
+      } else if (t === 'VIS' || t === 'PAD') {
         if (typeof openPage === 'function') {
           st.libOpen = false; st.keyOpen = false; st.songOpen = false;
           st.page = 'PAD';
