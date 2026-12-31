@@ -4973,3 +4973,86 @@ window._dsChord = function (wave, deg) {
   if (!window._dsHeroCleanTimer) window._dsHeroCleanTimer = setInterval(syncHeroLive, 65);
   setTimeout(() => { arrangeMain(); syncHeroLive(); }, 700);
 })();
+
+
+// === DS-HERO-LIVE-20FPS v2.04 ===
+(function () {
+  if (window._dsHero20Timer) clearInterval(window._dsHero20Timer);
+  function tickHero() {
+    try {
+      const home = document.getElementById('dsNowPlaying');
+      if (!home) return;
+
+      // 1. Lire l'etat live directement depuis les variables globales audio + le bandeau #rtLeds
+      const playing = (typeof st !== 'undefined') && (
+        !!st.playing || !!st.isPlaying || !!window._isPlaying ||
+        ((home.textContent || '').includes('● LIVE'))
+      );
+      const cur = (typeof step !== 'undefined' && Number.isFinite(step) && step >= 0) ? (step % 16) : -1;
+
+      let liveSec = '';
+      home.querySelectorAll('div, span').forEach((el) => {
+        if (el.children.length > 0) return;
+        const tx = (el.textContent || '').trim();
+        if (tx.startsWith('● LIVE · ') && !liveSec) liveSec = tx.replace('● LIVE · ', '').trim();
+      });
+
+      // 2. Trouver la carte Bbm (contient la grille de 16 grandes barres rouges)
+      const grids = Array.from(home.querySelectorAll('div')).filter((d) =>
+        d.style && (d.style.gridTemplateColumns || '').includes('repeat(16') && d.children.length === 16
+      );
+      if (!grids.length) return;
+      const grid = grids[0];
+      const hero = grid.parentElement;
+      if (!hero) return;
+
+      // 3. Mettre a jour les textes dans hero (statut + section + BPM/INST)
+      const keyLbl = (typeof st !== 'undefined' && st.key && st.key.name) ? st.key.name.split(' ')[0] : '';
+      const bpmLbl = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
+      const instLbl = (typeof st !== 'undefined' && st.melCfg && st.melCfg.inst) ? st.melCfg.inst : 'FLUTE';
+
+      hero.querySelectorAll('div, span').forEach((el) => {
+        if (el.children.length > 0 || grid.contains(el)) return;
+        const t = (el.textContent || '').trim();
+        if (t === '○ EN PAUSE' || t === '● EN LECTURE' || t === '● LIVE' || t === '○ PAUSE') {
+          const want = playing ? '● EN LECTURE' : '○ EN PAUSE';
+          if (el.textContent !== want) el.textContent = want;
+          el.style.color = playing ? '#ef4444' : '#94a3b8';
+        } else if (liveSec && /INTRO|HOOK|VERSE|DROP|BREAK|OUTRO|BRIDGE/i.test(t) && t.includes('/')) {
+          if (el.textContent !== liveSec) el.textContent = liveSec;
+        } else if (keyLbl && t.length <= 4 && /^[A-G][#b]?m?$/.test(t)) {
+          if (el.textContent !== keyLbl) el.textContent = keyLbl;
+        } else if (t.includes('BPM') && !t.includes('808:')) {
+          const wantM = bpmLbl + ' BPM · ' + instLbl;
+          if (el.textContent !== wantM) el.textContent = wantM;
+        }
+      });
+
+      // 4. Animer les 16 grandes barres rouges exactement sur le pas audio en cours
+      const mItem = (typeof st !== 'undefined' && st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+      const degs = (mItem && Array.isArray(mItem.deg)) ? mItem.deg : null;
+      for (let i = 0; i < 16; i++) {
+        const cell = grid.children[i];
+        const bar = cell.firstElementChild || cell;
+        const on = degs ? (degs[i] >= 0) : false;
+        const isNow = playing && cur === i;
+        if (isNow) {
+          bar.style.background = '#ef4444';
+          bar.style.borderColor = '#fca5a5';
+          bar.style.opacity = '1';
+        } else if (on) {
+          bar.style.background = '#991b1b';
+          bar.style.borderColor = '#dc2626';
+          bar.style.opacity = playing ? '0.82' : '0.95';
+        } else {
+          bar.style.background = '#14090b';
+          bar.style.borderColor = '#241014';
+          bar.style.opacity = '1';
+        }
+        if (degs) bar.style.height = (on ? (10 + (degs[i] % 6) * 4) : 6) + 'px';
+      }
+    } catch (_) {}
+  }
+  window._dsHero20Timer = setInterval(tickHero, 50);
+  setTimeout(tickHero, 300);
+})();
