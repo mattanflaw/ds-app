@@ -4494,8 +4494,11 @@ window.dsLoopLoadFile = function (file) {
       ev.preventDefault(); ev.stopPropagation();
       document.querySelectorAll('#termRack .rbtn').forEach((q) => q.classList.toggle('on', q === x));
       st.libOpen = st.songOpen = st.keyOpen = false;
+      st.page = 'VIS';
       show(true);
-    } else show(false);
+    } else {
+      show(false);
+    }
   }, true);
 
   setInterval(() => {
@@ -5434,7 +5437,7 @@ window._dsChord = function (wave, deg) {
 
     function loop(now) {
       const curHost = ensureHostVisible();
-      if (curHost && curHost.offsetParent !== null) {
+      if (curHost && curHost.style.display !== 'none') {
         resize();
         const W = cv.width, H = cv.height;
         const cx = W / 2, cy = H / 2;
