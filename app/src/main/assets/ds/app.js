@@ -2115,8 +2115,8 @@ function renderNowPlayingHome() {
       '</div>' +
     '</div>' +
     '<div style="display:flex;gap:6px;margin-top:auto;">' +
-      '<button type="button" id="dsOpenMixerBtn" style="flex:1;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#1a070a;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">🎛 OUVRIR MIXER</button>' +
-      '<button type="button" id="dsOpenLibBtn" style="flex:1;padding:9px;border:1px solid #3b181f;border-radius:4px;background:#0d0608;color:#fca5a5;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">📚 BIBLIOTHÈQUE</button>' +
+      '<button type="button" id="dsOpenMixerBtn" style="flex:1;height:34px;padding:0 8px;border:1px solid #7f1d1d;border-radius:0;background:#120406;color:#f1f5f9;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.12em;display:flex;align-items:center;justify-content:center;gap:6px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.6"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>MIXER</button>' +
+      '<button type="button" id="dsOpenLibBtn" style="flex:1;height:34px;padding:0 8px;border:1px solid #3b1216;border-radius:0;background:#070304;color:#cbd5e1;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.12em;display:flex;align-items:center;justify-content:center;gap:6px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#991b1b" stroke-width="1.6"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>LIB</button>' +
       '<button type="button" id="dsFavBtn" style="padding:9px 11px;border:1px solid #dc2626;border-radius:4px;background:#2b0b10;color:#fca5a5;font-family:monospace;font-size:10px;font-weight:700;">★ ' + (typeof getFavs === 'function' ? getFavs().length : 0) + '</button>' +
     '</div>';
     '<button type="button" id="dsExportHomeBtn" style="width:100%;padding:9px;border:1px solid #dc2626;border-radius:4px;background:#7f1d1d;color:#fff;font-family:monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;">⬇ EXPORT MP3 (192 KBPS)</button>';
@@ -4740,16 +4740,25 @@ const dsMixPreset = (mode) => {
     if (!bar || !box) return;
     bar.style.display = 'none';
     box.textContent = '';
-    [['MEL', 'GEN MELO'], ['808', 'GEN 808'], ['BEAT', 'GEN DRUMS']].forEach(([kind, label]) => {
-      const head = el('div', 'display:flex;gap:4px;');
-      head.appendChild(button(label, 'flex:1;', () => run(kind)));
-      head.appendChild(button(lock[kind] ? '🔒' : '🔓', 'width:44px;', () => { lock[kind] = !lock[kind]; renderNowPlayingHome(); }));
-      box.appendChild(head);
-      (st.banks[kind] || []).slice(0, 4).forEach((p) => {
-        const line = el('div', 'display:flex;gap:2px;');
-        cells(kind, p).forEach((v) => line.appendChild(el('span', 'flex:1;height:6px;background:' + (v ? 'rgba(160,6,6,' + Math.min(1, v) + ')' : '#160b0d') + ';')));
-        box.appendChild(line);
-      });
+    box.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:2px 0;';
+    const _lkSvg = (on) => on
+      ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+      : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#52525b" stroke-width="1.6"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>';
+    [['MEL', 'MEL'], ['808', '808'], ['BEAT', 'DRUMS']].forEach(([kind, label]) => {
+      const card = el('div', 'display:flex;flex-direction:column;gap:0;border:1px solid ' + (lock[kind] ? '#991b1b' : '#3b0e12') + ';background:#070304;');
+      const head = el('div', 'display:flex;height:32px;align-items:stretch;');
+      const gb = el('button', 'flex:1;background:transparent;border:0;color:#e2e8f0;font:700 10px monospace;letter-spacing:0.14em;padding:0 6px;text-align:left;cursor:pointer;', label);
+      gb.type = 'button'; gb.onclick = () => run(kind);
+      const lb = el('button', 'width:28px;background:' + (lock[kind] ? '#1a0507' : 'transparent') + ';border:0;border-left:1px solid #2a0d10;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;');
+      lb.type = 'button'; lb.innerHTML = _lkSvg(lock[kind]); lb.onclick = () => { lock[kind] = !lock[kind]; renderNowPlayingHome(); };
+      head.appendChild(gb); head.appendChild(lb); card.appendChild(head);
+      const p0 = (st.banks[kind] || [])[0];
+      if (p0) {
+        const line = el('div', 'display:flex;gap:1px;padding:0 0 1px;');
+        cells(kind, p0).forEach((v) => line.appendChild(el('span', 'flex:1;height:2px;background:' + (v ? 'rgba(185,28,28,' + Math.min(1, v) + ')' : '#12080a') + ';')));
+        card.appendChild(line);
+      }
+      box.appendChild(card);
     });
     const row = el('div', 'display:flex;gap:4px;margin-top:4px;');
     [['AUTO-MIX', 'AUTO'], ['808+', '808+'], ['MEL+', 'MEL+'], ['SEC', 'SEC']].forEach(([label, m]) => {
@@ -4788,7 +4797,7 @@ window._dsChord = function (wave, deg) {
     st.banks.WAVE = [0, 1, 2, 3].map((i) => ({ name: 'Q Wave ' + (i + 1), mode: 'minor', q: true, inv: i % 2 }));
     renderNowPlayingHome();
   }
-  document.head.insertAdjacentHTML('beforeend', '<style>#dsOpenMixerBtn,#dsOpenLibBtn,#dsFavBtn,#dsUnifiedHub button{min-height:44px;box-sizing:border-box}</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>#dsOpenMixerBtn,#dsOpenLibBtn,#dsFavBtn,#dsUnifiedHub button{min-height:32px;height:34px;border-radius:0!important;box-sizing:border-box}#dsMfRow button:active{background:#3b0a0e!important;color:#fff!important}</style>');
 
   const redraw = renderNowPlayingHome;
   renderNowPlayingHome = function () {
@@ -4796,13 +4805,22 @@ window._dsChord = function (wave, deg) {
     const box = document.getElementById('dsMfRow');
     if (!box || !box.lastChild) return;
     box.lastChild.remove(); // ancienne rangee auto-mix
-    const head = el('div', 'display:flex;gap:4px;');
-    head.appendChild(button('GEN WAVE', 'flex:1;', genWave));
-    head.appendChild(button(waveLock ? '🔒' : '🔓', 'width:44px;', () => { waveLock = !waveLock; renderNowPlayingHome(); }));
-    box.appendChild(head);
-    const mf = el('div', 'display:flex;gap:4px;');
-    mf.appendChild(button('MF GEN', 'flex:1;', () => { window.applyMafiosoBank(); renderNowPlayingHome(); }));
-    mf.appendChild(el('span', 'width:44px;'));
+    const _wSvg = (on) => on
+      ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+      : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#52525b" stroke-width="1.6"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>';
+    const wCard = el('div', 'display:flex;flex-direction:column;gap:0;border:1px solid ' + (waveLock ? '#991b1b' : '#3b0e12') + ';background:#070304;');
+    const wHead = el('div', 'display:flex;height:32px;align-items:stretch;');
+    const wb = el('button', 'flex:1;background:transparent;border:0;color:#e2e8f0;font:700 10px monospace;letter-spacing:0.14em;padding:0 6px;text-align:left;cursor:pointer;', 'WAVE');
+    wb.type = 'button'; wb.onclick = genWave;
+    const wlb = el('button', 'width:28px;background:' + (waveLock ? '#1a0507' : 'transparent') + ';border:0;border-left:1px solid #2a0d10;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;');
+    wlb.type = 'button'; wlb.innerHTML = _wSvg(waveLock); wlb.onclick = () => { waveLock = !waveLock; renderNowPlayingHome(); };
+    wHead.appendChild(wb); wHead.appendChild(wlb); wCard.appendChild(wHead);
+    const wLine = el('div', 'display:flex;gap:1px;padding:0 0 1px;');
+    for (let i = 0; i < 16; i++) wLine.appendChild(el('span', 'flex:1;height:2px;background:' + (i % 4 === 0 ? 'rgba(185,28,28,0.85)' : '#1a080b') + ';'));
+    wCard.appendChild(wLine);
+    box.appendChild(wCard);
+    const mf = el('button', 'grid-column:1 / -1;height:34px;width:100%;box-sizing:border-box;border:1px solid #991b1b;border-radius:0;background:#120406;color:#f8fafc;font:700 10px monospace;letter-spacing:0.22em;cursor:pointer;', 'MF GEN');
+    mf.type = 'button'; mf.onclick = () => { window.applyMafiosoBank(); renderNowPlayingHome(); };
     box.appendChild(mf);
   };
   const mixer = renderMixerPage;
