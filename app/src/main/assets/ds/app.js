@@ -1,3 +1,11 @@
+window._dsAutoOctFactor = function (inst) {
+  if (window._dsAutoOct === false) return 1.0;
+  if (inst === 'CELLO') return 0.5;
+  if (inst === 'BASS_PRO') return 0.5;
+  if (inst === 'BASS_GTR') return 0.5;
+  return 1.0;
+};
+
 window._dsLkSvg = function (on) {
   return on
     ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8" style="display:block;margin:auto"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
@@ -365,7 +373,7 @@ function genAll() {
   // 2. MEL (si non verrouillée)
   if (!keepMel) {
     if (!st.melCfg) st.melCfg = { style: 'NOIR', inst: 'FLUTE', play: 'SEUL', inv: 0 };
-    const soloInsts = ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'];
+    const soloInsts = ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'];
     const otherInsts = soloInsts.filter((x) => x !== st.melCfg.inst);
     st.melCfg.inst = pick(otherInsts.length ? otherInsts : soloInsts);
     st.melInst = st.melCfg.inst;
@@ -561,8 +569,9 @@ function schedule(sIdx, t, bNum) {
       const mul = half ? 2 : 4, sc = st.key.sc;
       const _HM = window.getBarHarmony(cur8, bNum);
       const d = (sIdx === 0 || sIdx === 8) ? window.snapDegToChord(_dRaw, _HM.chordDegs, sc.length) : _dRaw;
-      const f = semi(st.key.root * mul, sc.at(d % sc.length));
-      const inst = 'FLUTE';
+      const _curI = (st.melCfg && st.melCfg.inst) || 'FLUTE';
+      const f = semi(st.key.root * mul, sc.at(d % sc.length)) * (window._dsAutoOctFactor ? window._dsAutoOctFactor(_curI) : 1.0);
+      const inst = _curI;
       const mVel = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
       const pv = (freq, g, strum = 0) => {
         const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
@@ -1082,8 +1091,8 @@ window.dsExportAudio = async function (customName) {
               const mul = half ? 2 : 4, sc = st.key.sc;
               const _HME = window.getBarHarmony(c8, bNum);
               const d = (sIdx === 0 || sIdx === 8) ? window.snapDegToChord(_dRawE, _HME.chordDegs, sc.length) : _dRawE;
-              const f = semi(st.key.root * mul, sc.at(d % sc.length));
               const inst = (st.melCfg && st.melCfg.inst) || 'FLUTE';
+              const f = semi(st.key.root * mul, sc.at(d % sc.length)) * (window._dsAutoOctFactor ? window._dsAutoOctFactor(inst) : 1.0);
               const mVelE = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
               const pv = (freq, g, strum = 0) => {
                 const tm = Math.max(0, t + hJitter(8) + strum * hAmt());
@@ -1368,7 +1377,7 @@ function renderFullPages() {
     }
     if (st.libTab === 'MEL') {
       
-      root.appendChild(chipRow('INST', Array.of('PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
+      root.appendChild(chipRow('INST', Array.of('PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'), st.melCfg.inst, (v) => { st.melCfg.inst = v; st.melInst = v; }));
       root.appendChild(chipRow('JEU', Array.of('SEUL', 'CHORD'), st.melCfg.play, (v) => {
         st.melCfg.play = v;
         st.melChord = v === 'CHORD';
@@ -2994,11 +3003,11 @@ setInterval(() => {
 })();
 
 window.DS_HIT_PROFILES = [
-  { id: 'PYRAMIDE', bpm: 125, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'], plays: ['SEUL'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
-  { id: 'OMEGA', bpm: 120, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
-  { id: 'SUPERHERO', bpm: 117, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
-  { id: 'VOID', bpm: 130, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
-  { id: 'MEMPHIS 130', bpm: 130, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'], plays: ['SEUL'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
+  { id: 'PYRAMIDE', bpm: 125, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'], plays: ['SEUL'], mode: 'Mineur', beatName: 'Pyramide Tight', b808Name: 'Pyramide Pulse', melName: 'Pyramide Loop' },
+  { id: 'OMEGA', bpm: 120, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'SUPERHERO', bpm: 117, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Superhero Pocket', b808Name: 'Superhero Drop', melName: 'Superhero Motif' },
+  { id: 'VOID', bpm: 130, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Void Dry', b808Name: 'Void Crush', melName: 'Void Drone' },
+  { id: 'MEMPHIS 130', bpm: 130, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'], plays: ['SEUL'], mode: 'Harmonique', beatName: 'Glacial Roll', b808Name: 'Nocturne Bounce', melName: 'Midnight 11A' }
 ];
 
 function applyHitProfileOnGenAll() {
@@ -3388,9 +3397,9 @@ setInterval(() => {
 
 // Ajoute le mode MAJESTY séparé (144 / 160 BPM) dans applyHitProfileOnGenAll()
 window._dsMajestyProfiles = [
-  { id: 'MAJESTY 144', bpm: 144, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'], plays: ['SEUL'], mode: 'Harmonique', beatName: 'Cathedral Roll', b808Name: 'Imperial Drop', melName: 'Requiem Ostinato' },
-  { id: 'MAJESTY 160', bpm: 160, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'], plays: ['SEUL'], mode: 'Mineur', beatName: 'Imperial March', b808Name: 'Majesty Pulse', melName: 'Majesty Fanfare' },
-  { id: 'CROWN 144', bpm: 144, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Cathedral Roll', b808Name: 'Majesty Pulse', melName: 'Crown March' }
+  { id: 'MAJESTY 144', bpm: 144, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'], plays: ['SEUL'], mode: 'Harmonique', beatName: 'Cathedral Roll', b808Name: 'Imperial Drop', melName: 'Requiem Ostinato' },
+  { id: 'MAJESTY 160', bpm: 160, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'], plays: ['SEUL'], mode: 'Mineur', beatName: 'Imperial March', b808Name: 'Majesty Pulse', melName: 'Majesty Fanfare' },
+  { id: 'CROWN 144', bpm: 144, insts: ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'], plays: ['SEUL'], mode: 'Phrygien', beatName: 'Cathedral Roll', b808Name: 'Majesty Pulse', melName: 'Crown March' }
 ];
 
 (function hookMajestyIntoProfiles() {
@@ -3672,7 +3681,7 @@ setInterval(() => {
           }
         }
         if (!L.MEL && st.melCfg) {
-          const insts = ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'];
+          const insts = ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'];
           const inst = insts[Math.floor(Math.random() * insts.length)];
           st.melCfg.inst = inst; st.melInst = inst;
           st.melCfg.play = 'SEUL'; st.melChord = false;
@@ -3690,7 +3699,7 @@ setInterval(() => {
           }
         }
         if (!L.MEL && st.melCfg) {
-          const insts = ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'];
+          const insts = ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'];
           const inst = insts[Math.floor(Math.random() * insts.length)];
           st.melCfg.inst = inst; st.melInst = inst;
           st.melCfg.play = 'SEUL'; st.melChord = false;
@@ -4016,7 +4025,7 @@ window.generateMemphis100 = function generateMemphis100() {
       else PMEL.unshift(melBank[0]);
     }
 
-    const inst = pick(['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR']);
+    const inst = pick(['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO']);
     if (!st.melCfg) st.melCfg = {};
     st.melCfg.inst = inst;
     st.melInst = inst;
@@ -4210,7 +4219,7 @@ window.applyMafiosoBank = function () {
   st.bpm = [118, 120, 124, 128][Math.floor(Math.random() * 4)];
   if (st.melCfg) {
     st.melCfg.play = 'SEUL';
-    if (!['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'].includes(st.melCfg.inst)) st.melCfg.inst = 'FLUTE';
+    if (!['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'].includes(st.melCfg.inst)) st.melCfg.inst = 'FLUTE';
   }
   st.melChord = false;
   if (typeof render === 'function') render();
@@ -5237,6 +5246,44 @@ window._dsChord = function (wave, deg) {
       box.appendChild(lbl); box.appendChild(sl); box.appendChild(val);
       root.appendChild(box);
       _prevMix(root);
+    };
+  }
+})();
+
+
+// === DS-OCTAVE-AUTO-SWITCH v2.09 ===
+(function () {
+  try {
+    const s = localStorage.getItem('ds_auto_oct_v1');
+    if (typeof window._dsAutoOct !== 'boolean') window._dsAutoOct = (s === null ? true : s === '1');
+  } catch (_) {
+    if (typeof window._dsAutoOct !== 'boolean') window._dsAutoOct = true;
+  }
+  if (typeof renderMixerPage === 'function' && !window._dsOctMixerHooked) {
+    window._dsOctMixerHooked = true;
+    const _prev = renderMixerPage;
+    renderMixerPage = function (root) {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:7px 10px;margin:0 0 6px;border:1px solid #4a0e12;background:#070304;font-family:monospace;';
+      const lbl = document.createElement('span');
+      lbl.textContent = 'OCTAVE AUTO (CELLO / BASS)';
+      lbl.style.cssText = 'font-size:10px;font-weight:700;letter-spacing:0.10em;color:#f1f5f9;';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const paint = () => {
+        const on = window._dsAutoOct !== false;
+        btn.textContent = on ? 'ON' : 'OFF';
+        btn.style.cssText = 'min-width:54px;height:26px;border:1px solid ' + (on ? '#dc2626' : '#3f3f46') + ';background:' + (on ? '#2a0709' : '#0b0b0c') + ';color:' + (on ? '#fca5a5' : '#94a3b8') + ';font:700 10px monospace;letter-spacing:0.12em;';
+      };
+      btn.onclick = () => {
+        window._dsAutoOct = !(window._dsAutoOct !== false);
+        try { localStorage.setItem('ds_auto_oct_v1', window._dsAutoOct ? '1' : '0'); } catch (_) {}
+        paint();
+      };
+      paint();
+      row.appendChild(lbl); row.appendChild(btn);
+      root.appendChild(row);
+      _prev(root);
     };
   }
 })();

@@ -235,7 +235,7 @@ window.DSEngine = (function () {
 
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(dark ? 680 : 1550, t);
+      lp.frequency.setValueAtTime(inst === 'CELLO' ? (dark ? 1150 : 1750) : (inst === 'VIOLIN' ? (dark ? 1500 : 2300) : (inst === 'BASS_PRO' ? (dark ? 650 : 1200) : (inst === 'BASS_GTR' ? (dark ? 750 : 1400) : (dark ? 2100 : 5200)))), t);
       lp.frequency.exponentialRampToValueAtTime(dark ? 280 : 420, t + 0.42);
       lp.Q.setValueAtTime(0.9, t);
 
@@ -485,6 +485,7 @@ window.DSEngine = (function () {
       CELLO: [{ base: 130.81, file: 'c_c3.mp3' }, { base: 155.56, file: 'c_ds3.mp3' }, { base: 196.0, file: 'c_g3.mp3' }, { base: 261.63, file: 'c_c4.mp3' }, { base: 311.13, file: 'c_ds4.mp3' }],
       VIOLIN: [{ base: 220.0, file: 'v_a3.mp3' }, { base: 261.63, file: 'v_c4.mp3' }, { base: 329.63, file: 'v_e4.mp3' }, { base: 392.0, file: 'v_g4.mp3' }, { base: 440.0, file: 'v_a4.mp3' }],
       BASS_GTR: [{ base: 58.27, file: 'b_as1.mp3' }, { base: 69.3, file: 'b_cs2.mp3' }, { base: 82.41, file: 'b_e2.mp3' }, { base: 98.0, file: 'b_g2.mp3' }, { base: 116.54, file: 'b_as2.mp3' }],
+      BASS_PRO: [{ base: 65.41, file: 'cb_c2.mp3' }, { base: 73.42, file: 'cb_d2.mp3' }, { base: 82.41, file: 'cb_e2.mp3' }, { base: 110.0, file: 'cb_a2.mp3' }, { base: 164.81, file: 'cb_e3.mp3' }],
     };
     const multiBufs = (window._dsMultiBufs = window._dsMultiBufs || {});
     function loadMultiSamples() {
@@ -515,7 +516,7 @@ window.DSEngine = (function () {
         if (r < bestRatio) { bestRatio = r; best = zones[i]; }
       }
       const _safeBase = (best && Number.isFinite(best.base) && best.base > 0) ? best.base : 261.63;
-      const rate = Math.max(0.5, Math.min(2.0, (Number.isFinite(freq) ? freq : _safeBase) / _safeBase));
+      const rate = Math.max(0.35, Math.min(2.8, (Number.isFinite(freq) ? freq : _safeBase) / _safeBase));
       const s = ctx.createBufferSource();
       s.buffer = best.buf;
       s.playbackRate.setValueAtTime(rate, t);
@@ -540,7 +541,7 @@ window.DSEngine = (function () {
 function playSampleInst(inst, t, freq, dark, vol) {
       /* DS-PIANO : micro-variations de timing et de force */
       t += Math.random() * 0.008; vol *= 0.9 + Math.random() * 0.18;
-      if (['PIANO','CELLO','VIOLIN','BASS_GTR'].includes(inst) && playMultiSample(inst, t, freq, dark, vol)) return true;
+      if (['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'].includes(inst) && inst !== 'FLUTE' && playMultiSample(inst, t, freq, dark, vol)) return true;
       const buf = sampleBufs[inst];
       const def = SAMPLE_DEFS[inst];
       if (!buf || !def) return false;
@@ -813,7 +814,7 @@ function playSampleInst(inst, t, freq, dark, vol) {
 
     function playMelInst(inst, t, freq, dark, vol) {
       /* eliteOnlyMemphis */
-      const _allowed = ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'];
+      const _allowed = ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR', 'BASS_PRO'];
       if (!_allowed.includes(inst)) inst = 'FLUTE';
       if (inst === 'FLUTE') return playSampleInst('FLUTE', t, freq, dark, vol * 0.96) || playFlute(t, freq, dark, vol);
       if (playMultiSample(inst, t, freq, dark, vol * 0.98)) return true;
