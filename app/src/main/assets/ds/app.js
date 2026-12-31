@@ -5287,3 +5287,182 @@ window._dsChord = function (wave, deg) {
     };
   }
 })();
+
+
+// === DS-VIS-EYE-4STATE v2.12 (60fps crossfade INTRO->DROP->BREAK->OUTRO, zero neon) ===
+(function () {
+  const STATES = ['INTRO', 'DROP', 'BREAK', 'OUTRO'];
+  const SRCS = {
+    INTRO: 'vis/vis_intro.jpg',
+    DROP:  'vis/vis_drop.jpg',
+    BREAK: 'vis/vis_break.jpg',
+    OUTRO: 'vis/vis_outro.jpg'
+  };
+  const imgs = {};
+  STATES.forEach((k) => {
+    const im = new Image();
+    im.src = SRCS[k];
+    imgs[k] = im;
+  });
+
+  window._dsVisMode = window._dsVisMode || 'AUTO';
+  let curState = 'INTRO', prevState = 'INTRO', fadeStart = 0, smoothSub = 0, smoothMid = 0, glitchAmp = 0, rotAngle = 0;
+  let freqData = null;
+
+  function detectSectionState() {
+    if (window._dsVisMode && window._dsVisMode !== 'AUTO') return window._dsVisMode;
+    try {
+      const top = document.querySelector('.term-top');
+      const home = document.getElementById('dsNowPlaying');
+      const txt = ((top ? top.textContent : '') + ' ' + (home ? home.textContent : '')).toUpperCase();
+      if (/OUTRO/.test(txt)) return 'OUTRO';
+      if (/BREAK|BRIDGE|CUT|PRE/.test(txt)) return 'BREAK';
+      if (/HOOK|DROP/.test(txt)) return 'DROP';
+      return 'INTRO';
+    } catch (_) { return 'INTRO'; }
+  }
+
+  function mountEyeVis() {
+    const host = document.getElementById('dsVisHost');
+    if (!host || host.dataset.dsEyeMounted === '1') return;
+    host.dataset.dsEyeMounted = '1';
+    host.style.cssText = 'position:relative;width:100%;min-height:calc(100vh - 196px);background:#000;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;border:1px solid #1f0a0a;box-sizing:border-box;';
+    host.innerHTML = '';
+
+    const cv = document.createElement('canvas');
+    cv.id = 'dsEyeCanvas';
+    cv.style.cssText = 'width:100%;flex:1;display:block;background:#000;';
+    host.appendChild(cv);
+
+    const bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;width:100%;border-top:1px solid #2a0d10;background:#050304;font-family:monospace;';
+    ['AUTO', 'INTRO', 'DROP', 'BREAK', 'OUTRO'].forEach((m) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = m;
+      b.dataset.vm = m;
+      b.style.cssText = 'flex:1;height:34px;border:0;border-right:1px solid #1f0a0a;background:transparent;color:#94a3b8;font:700 9px monospace;letter-spacing:0.12em;';
+      b.onclick = () => {
+        window._dsVisMode = m;
+        paintBar();
+      };
+      bar.appendChild(b);
+    });
+    function paintBar() {
+      bar.querySelectorAll('button').forEach((b) => {
+        const on = b.dataset.vm === (window._dsVisMode || 'AUTO');
+        b.style.background = on ? '#1a0507' : 'transparent';
+        b.style.color = on ? '#ef4444' : '#64748b';
+      });
+    }
+    paintBar();
+    host.appendChild(bar);
+
+    const ctx2d = cv.getContext('2d');
+    function resize() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const r = cv.getBoundingClientRect();
+      const w = Math.max(200, Math.floor(r.width * dpr));
+      const h = Math.max(200, Math.floor(r.height * dpr));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    }
+
+    function drawImgState(key, alpha, scale, cx, cy, size, rot, glitch) {
+      const im = imgs[key];
+      if (!im || !im.complete || !im.naturalWidth || alpha <= 0.01) return;
+      ctx2d.save();
+      ctx2d.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx2d.translate(cx, cy);
+      if (rot) ctx2d.rotate(rot);
+      const w = size * scale, h = size * scale;
+      if (glitch > 0.15) {
+        // Fine horizontal pixel-slice glitch on clap/snare transient
+        const slices = 5;
+        const sh = im.naturalHeight / slices;
+        const dh = h / slices;
+        for (let i = 0; i < slices; i++) {
+          const shift = (i % 2 === 0 ? 1 : -1) * glitch * 12 * (Math.random() * 0.9 + 0.1);
+          ctx2d.drawImage(im, 0, i * sh, im.naturalWidth, sh, -w / 2 + shift, -h / 2 + i * dh, w, dh + 0.5);
+        }
+      } else {
+        ctx2d.drawImage(im, -w / 2, -h / 2, w, h);
+      }
+      ctx2d.restore();
+    }
+
+    function frame(now) {
+      if (host.offsetParent !== null) {
+        resize();
+        const W = cv.width, H = cv.height;
+        const cx = W / 2, cy = H / 2;
+        const baseSize = Math.min(W, H) * 0.9;
+
+        // Audio analysis (sub 20-80Hz, mid 300-1.5k, hi-mid 1.5-4k clap)
+        let sub = 0, mid = 0, hi = 0;
+        const an = window._dsAnalyser;
+        if (an && an.frequencyBinCount) {
+          if (!freqData || freqData.length !== an.frequencyBinCount) freqData = new Uint8Array(an.frequencyBinCount);
+          an.getByteFrequencyData(freqData);
+          const n = freqData.length;
+          for (let i = 0; i < Math.min(8, n); i++) sub += freqData[i];
+          sub = sub / (Math.min(8, n) * 255);
+          for (let i = 12; i < Math.min(64, n); i++) mid += freqData[i];
+          mid = mid / (Math.max(1, Math.min(64, n) - 12) * 255);
+          for (let i = 64; i < Math.min(180, n); i++) hi += freqData[i];
+          hi = hi / (Math.max(1, Math.min(180, n) - 64) * 255);
+        }
+
+        smoothSub += (sub - smoothSub) * 0.24;
+        smoothMid += (mid - smoothMid) * 0.18;
+        if (hi > 0.36) glitchAmp = Math.min(1.0, hi * 1.45);
+        glitchAmp *= 0.78;
+
+        // Section transition with smooth 600ms crossfade
+        const next = detectSectionState();
+        if (next !== curState) {
+          prevState = curState;
+          curState = next;
+          fadeStart = now;
+        }
+        const tFade = fadeStart ? Math.min(1, (now - fadeStart) / 600) : 1;
+
+        // Subtle rotation only during hypnotic BREAK
+        if (curState === 'BREAK') rotAngle += 0.0022 + smoothMid * 0.006;
+        else rotAngle *= 0.92;
+
+        const breath = 1.0 + Math.sin(now * 0.0018) * 0.015;
+        const scale = breath + smoothSub * (curState === 'DROP' ? 0.13 : 0.065);
+
+        ctx2d.fillStyle = '#000';
+        ctx2d.fillRect(0, 0, W, H);
+
+        // Minimalist matte blood-red outer hairline circle pulsing with sub
+        ctx2d.save();
+        ctx2d.strokeStyle = curState === 'DROP' ? 'rgba(185,28,28,0.65)' : 'rgba(127,29,29,0.38)';
+        ctx2d.lineWidth = Math.max(1, W * 0.0022);
+        ctx2d.beginPath();
+        ctx2d.arc(cx, cy, baseSize * (0.44 + smoothSub * 0.075), 0, Math.PI * 2);
+        ctx2d.stroke();
+        ctx2d.restore();
+
+        // Crossfade previous -> current eye frame
+        if (tFade < 1 && prevState !== curState) {
+          drawImgState(prevState, 1 - tFade, scale, cx, cy, baseSize, prevState === 'BREAK' ? rotAngle : 0, 0);
+        }
+        drawImgState(curState, tFade, scale, cx, cy, baseSize, curState === 'BREAK' ? rotAngle : 0, curState === 'OUTRO' ? 0 : glitchAmp);
+
+        // Discrete section corner tag (fine terminal style)
+        ctx2d.save();
+        ctx2d.fillStyle = curState === 'DROP' ? '#dc2626' : '#64748b';
+        ctx2d.font = '700 ' + Math.max(10, Math.floor(W * 0.024)) + 'px monospace';
+        ctx2d.fillText('VIS // ' + curState, 14, 24);
+        ctx2d.restore();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  setInterval(mountEyeVis, 500);
+  setTimeout(mountEyeVis, 300);
+})();

@@ -79,7 +79,7 @@ window.DSEngine = (function () {
       an.fftSize = 1024;
       an.smoothingTimeConstant = 0.6;
       comp.connect(an);
-      window._dsAnalyser = an;
+      if (!ctx.constructor || ctx.constructor.name !== 'OfflineAudioContext') window._dsAnalyser = an;
     }
 
     function makeBuf(sec, fn) {
