@@ -5641,3 +5641,48 @@ window._dsChord = function (wave, deg) {
 
   setInterval(mountEyeVis, 300);
 })();
+
+
+// === DS-VIS-MUTE-BAR v2.19 (MEL | 808 | BEAT | WAVE | FX en haut de VIS) ===
+(function () {
+  const TRACKS = ['MEL', '808', 'BEAT', 'WAVE', 'FX'];
+  function syncBar() {
+    const host = document.getElementById('dsVisHost');
+    if (!host) return;
+    let bar = document.getElementById('dsVisMuteBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'dsVisMuteBar';
+      bar.style.cssText = 'display:flex;width:100%;background:#050304;border-bottom:1px solid #2a0d10;flex-shrink:0;z-index:2;';
+      TRACKS.forEach((id) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = id;
+        b.dataset.trk = id;
+        b.style.cssText = 'flex:1;height:36px;border:0;border-right:1px solid #1f0a0a;background:transparent;font:700 10px monospace;letter-spacing:.08em;';
+        b.onclick = (ev) => {
+          ev.stopPropagation();
+          if (typeof st === 'undefined' || !st.mute) return;
+          if (st.mute.has(id)) st.mute.delete(id);
+          else st.mute.add(id);
+          if (typeof render === 'function') render();
+          paint(bar);
+        };
+        bar.appendChild(b);
+      });
+      host.insertBefore(bar, host.firstChild);
+    }
+    paint(bar);
+  }
+  function paint(bar) {
+    bar.querySelectorAll('button').forEach((b) => {
+      const id = b.dataset.trk;
+      const on = (typeof audible === 'function') ? audible(id) : true;
+      b.style.color = on ? '#ef4444' : '#475569';
+      b.style.background = on ? '#1a0507' : 'transparent';
+      b.style.textDecoration = on ? 'none' : 'line-through';
+    });
+  }
+  setInterval(syncBar, 220);
+  syncBar();
+})();
