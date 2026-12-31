@@ -5292,45 +5292,68 @@ window._dsChord = function (wave, deg) {
 })();
 
 
-// === DS-VIS-EYE-BLINK v2.13 (Blink -> Hypnotic -> Blink -> Normal + fixed VIS click) ===
+// === DS-VIS-PIXEL-EYE v2.18 (100% Canvas 2D noir & rouge, pixel-art net) ===
 (function () {
-  const SRCS = {
-    INTRO: 'vis/vis_intro.jpg',
-    DROP:  'vis/vis_drop.jpg',
-    BREAK: 'vis/vis_break.jpg',
-    OUTRO: 'vis/vis_outro.jpg'
-  };
-  const imgs = {};
-  Object.keys(SRCS).forEach((k) => { const im = new Image(); im.src = SRCS[k]; imgs[k] = im; });
-
   window._dsVisMode = window._dsVisMode || 'AUTO';
-  let displayState = 'DROP';   // etat actuellement affiche a l'ecran
-  let targetState = 'DROP';    // etat cible apres clignotement
-  let blinkPhase = 0;          // 0=idle, 1=closing(INTRO->OUTRO), 2=opening(OUTRO->INTRO->target)
-  let blinkT = 0;
-  let lastAutoCycle = performance.now();
-  let hypnoCycleOn = false;
-  let smoothSub = 0, smoothMid = 0, glitchAmp = 0, rotAngle = 0;
+
+  // Résolution interne basse pour un vrai rendu pixel-art net
+  const GW = 160, GH = 160;
+  const off = document.createElement('canvas');
+  off.width = GW; off.height = GH;
+  const octx = off.getContext('2d', { alpha: false });
+  octx.imageSmoothingEnabled = false;
+
+  // Palette stricte noir & rouge
+  const COL_BG   = '#000000';
+  const COL_DARK = '#2a0609';
+  const COL_MID  = '#5c0f14';
+  const COL_RED  = '#b91c1c';
+  const COL_HI   = '#dc2626';
+
+  let openCur = 0.0;        // 0 = fermé, 1 = grand ouvert
+  let openTarget = 0.0;
+  let blinkPhase = 0;       // 0=idle, 1=closing, 2=opening
+  let blinkStart = 0;
+  let blinkCloseMs = 85;
+  let blinkOpenMs = 140;
+  let doubleBlinkQueued = false;
+  let nextBlinkAt = performance.now() + 2600;
+
+  let cycleStep = 0;        // nb d'effets hypnotiques joués dans ce cycle (max 3)
+  let maxCycleEffects = 2 + Math.floor(Math.random() * 2); // 2 ou 3
+  let hypnoType = 0;        // 0=spirale, 1=anneaux, 2=losange fendu
+  let nextEffectAt = performance.now() + 4000;
+
+  let smoothSub = 0, smoothMid = 0, glitchAmp = 0;
+  let spiralPhase = 0, ringPhase = 0;
   let freqData = null;
 
-  function triggerBlinkTo(nextState, now) {
-    if (blinkPhase !== 0) return;
-    targetState = nextState;
-    blinkPhase = 1;
-    blinkT = now;
-  }
-
-  function detectSectionState() {
+  function detectSection() {
     if (window._dsVisMode && window._dsVisMode !== 'AUTO') return window._dsVisMode;
     try {
       const top = document.querySelector('.term-top');
       const home = document.getElementById('dsNowPlaying');
       const txt = ((top ? top.textContent : '') + ' ' + (home ? home.textContent : '')).toUpperCase();
-      if (/OUTRO/.test(txt)) return 'OUTRO';
-      if (/BREAK|BRIDGE|CUT|PRE/.test(txt)) return 'BREAK';
-      if (/HOOK|DROP/.test(txt)) return 'DROP';
-      return 'INTRO';
-    } catch (_) { return 'DROP'; }
+      if (/OUTRO/.test(txt)) return 'CLOSE';
+      if (/INTRO/.test(txt)) return 'CLOSE';
+      return 'OPEN';
+    } catch (_) { return 'CLOSE'; }
+  }
+
+  function pickNextHypno(now) {
+    let next = Math.floor(Math.random() * 3);
+    if (next === hypnoType) next = (next + 1) % 3;
+    hypnoType = next;
+    nextEffectAt = now + 2600 + Math.random() * 1800;
+  }
+
+  function triggerHumanBlink(now, allowDouble) {
+    if (blinkPhase !== 0) return;
+    blinkPhase = 1;
+    blinkStart = now;
+    blinkCloseMs = 75 + Math.random() * 35;
+    blinkOpenMs = 120 + Math.random() * 65;
+    doubleBlinkQueued = allowDouble && Math.random() < 0.24;
   }
 
   function ensureHostVisible() {
@@ -5360,40 +5383,148 @@ window._dsChord = function (wave, deg) {
     return host;
   }
 
+  function drawPixelCircle(ctx, cx, cy, r, col, thick) {
+    const ri = Math.round(r);
+    const t = Math.max(1, thick || 1);
+    ctx.fillStyle = col;
+    for (let y = -ri - t; y <= ri + t; y++) {
+      for (let x = -ri - t; x <= ri + t; x++) {
+        const d = Math.sqrt(x * x + y * y);
+        if (d >= ri - t * 0.5 && d <= ri + t * 0.5) {
+          ctx.fillRect(cx + x, cy + y, 1, 1);
+        }
+      }
+    }
+  }
+
+  function drawEyePixel(now) {
+    const cx = GW >> 1;
+    const cy = GH >> 1;
+
+    // 1) Fond noir pur
+    octx.fillStyle = COL_BG;
+    octx.fillRect(0, 0, GW, GH);
+
+    // 2) Cercle pixel rouge autour qui suit le flow de la 808
+    const outerR = 64 + smoothSub * 7;
+    const ringCol = openCur < 0.08 ? COL_MID : (smoothSub > 0.35 ? COL_HI : COL_RED);
+    drawPixelCircle(octx, cx, cy, outerR, ringCol, 1);
+    if (smoothSub > 0.25) {
+      drawPixelCircle(octx, cx, cy, outerR + 3, COL_DARK, 1);
+    }
+
+    // 3) Géométrie des paupières (même œil du début à la fin)
+    const halfW = 46;
+    const maxOpenH = 21 + smoothSub * 3;
+    const curOpenH = maxOpenH * Math.max(0, Math.min(1, openCur));
+
+    // Effet glitch horizontal discret sur les hats/claps
+    const gx = glitchAmp > 0.22 ? Math.round((Math.random() - 0.5) * glitchAmp * 4) : 0;
+
+    // 4) Si l'œil est assez ouvert : dessiner l'iris hypnotique CLIPPÉ à l'intérieur des paupières
+    if (curOpenH > 1.2) {
+      for (let x = -halfW; x <= halfW; x++) {
+        const nx = x / halfW; // -1..1
+        const arch = Math.pow(Math.max(0, 1 - nx * nx), 0.72);
+        const topY = -curOpenH * arch;
+        const botY = curOpenH * arch * 0.88;
+        const y0 = Math.ceil(topY);
+        const y1 = Math.floor(botY);
+
+        for (let y = y0; y <= y1; y++) {
+          const d = Math.sqrt(x * x + y * y);
+          const ang = Math.atan2(y, x);
+          let col = COL_DARK;
+
+          if (d < 20 + smoothSub * 3) {
+            if (hypnoType === 0) {
+              // Spirale hypnotique
+              const v = Math.sin(d * 0.55 - spiralPhase + ang * 2);
+              col = v > 0.45 ? COL_HI : (v > -0.15 ? COL_RED : COL_BG);
+            } else if (hypnoType === 1) {
+              // Anneaux concentriques qui pulsent
+              const v = Math.sin(d * 0.65 - ringPhase);
+              col = v > 0.5 ? COL_HI : (v > 0 ? COL_RED : COL_BG);
+            } else {
+              // Losange / pupille fendue réactive
+              const diamond = Math.abs(x) * 1.9 + Math.abs(y) * 0.75;
+              const slit = 7 + smoothSub * 7;
+              if (diamond < slit * 0.45) col = COL_BG;
+              else if (diamond < slit) col = COL_HI;
+              else if (diamond < slit + 5) col = COL_RED;
+              else col = COL_DARK;
+            }
+          } else if (d < 25 + smoothSub * 3) {
+            col = COL_MID;
+          }
+
+          octx.fillStyle = col;
+          octx.fillRect(cx + x + gx, cy + y, 1, 1);
+        }
+      }
+    }
+
+    // 5) Contour des paupières pixelisées (ne tourne jamais)
+    for (let x = -halfW; x <= halfW; x++) {
+      const nx = x / halfW;
+      const arch = Math.pow(Math.max(0, 1 - nx * nx), 0.72);
+      const topY = Math.round(-curOpenH * arch);
+      const botY = Math.round(curOpenH * arch * 0.88);
+
+      // Paupière supérieure (plus épaisse)
+      octx.fillStyle = COL_HI;
+      octx.fillRect(cx + x + gx, cy + topY, 1, 1);
+      octx.fillStyle = COL_RED;
+      octx.fillRect(cx + x + gx, cy + topY - 1, 1, 1);
+
+      // Paupière inférieure
+      if (curOpenH > 1.2) {
+        octx.fillStyle = COL_RED;
+        octx.fillRect(cx + x + gx, cy + botY, 1, 1);
+      }
+
+      // Petits cils pixelisés espacés sur la paupière haute
+      if (Math.abs(x) > 8 && Math.abs(x) < halfW - 6 && (Math.abs(x) % 9 === 0)) {
+        const dir = x < 0 ? -1 : 1;
+        octx.fillStyle = COL_MID;
+        octx.fillRect(cx + x + gx, cy + topY - 2, 1, 1);
+        if (Math.abs(x) % 18 === 0) {
+          octx.fillRect(cx + x + dir + gx, cy + topY - 3, 1, 1);
+        }
+      }
+    }
+  }
+
   function mountEyeVis() {
     const host = ensureHostVisible();
-    if (!host || host.dataset.dsBlinkMounted === '1') return;
-    host.dataset.dsBlinkMounted = '1';
+    if (!host || host.dataset.dsPixelEye === '1') return;
+    host.dataset.dsPixelEye = '1';
     host.style.cssText = (host.style.cssText || '') + ';background:#000;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;border-top:1px solid #1f0a0a;border-bottom:1px solid #1f0a0a;box-sizing:border-box;';
     host.innerHTML = '';
 
     const cv = document.createElement('canvas');
     cv.id = 'dsEyeCanvas';
-    cv.style.cssText = 'width:100%;flex:1;display:block;background:#000;cursor:pointer;';
+    cv.style.cssText = 'width:100%;flex:1;display:block;background:#000;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer;';
     cv.onclick = () => {
-      // Tap direct sur l'oeil : clignotement -> spirale hypnotique -> retour normal
-      hypnoCycleOn = !hypnoCycleOn;
-      triggerBlinkTo(hypnoCycleOn ? 'BREAK' : 'DROP', performance.now());
-      lastAutoCycle = performance.now();
+      const now = performance.now();
+      triggerHumanBlink(now, false);
+      pickNextHypno(now);
     };
     host.appendChild(cv);
 
     const bar = document.createElement('div');
     bar.style.cssText = 'display:flex;width:100%;border-top:1px solid #2a0d10;background:#050304;font-family:monospace;';
-    ['AUTO', 'BLINK', 'INTRO', 'DROP', 'BREAK', 'OUTRO'].forEach((m) => {
+    ['AUTO', 'BLINK', 'CLOSE', 'OPEN', 'HYPNO'].forEach((m) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = m;
       b.dataset.vm = m;
       b.style.cssText = 'flex:1;height:36px;border:0;border-right:1px solid #1f0a0a;background:transparent;color:#94a3b8;font:700 9px monospace;letter-spacing:0.10em;';
       b.onclick = () => {
-        if (m === 'BLINK') {
-          hypnoCycleOn = !hypnoCycleOn;
-          triggerBlinkTo(hypnoCycleOn ? 'BREAK' : 'DROP', performance.now());
-          return;
-        }
+        const now = performance.now();
+        if (m === 'BLINK') { triggerHumanBlink(now, true); return; }
+        if (m === 'HYPNO') { pickNextHypno(now); openTarget = 1.0; return; }
         window._dsVisMode = m;
-        triggerBlinkTo(m === 'AUTO' ? detectSectionState() : m, performance.now());
         paintBar();
       };
       bar.appendChild(b);
@@ -5417,37 +5548,12 @@ window._dsChord = function (wave, deg) {
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     }
 
-    function drawFrame(key, scale, cx, cy, size, rot, glitch, squeezeY) {
-      const im = imgs[key];
-      if (!im || !im.complete || !im.naturalWidth) return;
-      ctx2d.save();
-      ctx2d.translate(cx, cy);
-      if (rot) ctx2d.rotate(rot);
-      const w = size * scale;
-      const h = size * scale * Math.max(0.08, squeezeY || 1);
-      if (glitch > 0.16 && squeezeY > 0.7) {
-        const slices = 5;
-        const sh = im.naturalHeight / slices;
-        const dh = h / slices;
-        for (let i = 0; i < slices; i++) {
-          const shift = (i % 2 === 0 ? 1 : -1) * glitch * 12 * (Math.random() * 0.9 + 0.1);
-          ctx2d.drawImage(im, 0, i * sh, im.naturalWidth, sh, -w / 2 + shift, -h / 2 + i * dh, w, dh + 0.5);
-        }
-      } else {
-        ctx2d.drawImage(im, -w / 2, -h / 2, w, h);
-      }
-      ctx2d.restore();
-    }
-
     function loop(now) {
       const curHost = ensureHostVisible();
       if (curHost && curHost.style.display !== 'none') {
         resize();
-        const W = cv.width, H = cv.height;
-        const cx = W / 2, cy = H / 2;
-        const baseSize = Math.min(W, H) * 0.92;
 
-        // Audio analysis
+        // Analyse audio (sub 808, médiums, hats/claps)
         let sub = 0, mid = 0, hi = 0;
         const an = window._dsAnalyser;
         if (an && an.frequencyBinCount) {
@@ -5461,93 +5567,77 @@ window._dsChord = function (wave, deg) {
           for (let i = 64; i < Math.min(180, n); i++) hi += freqData[i];
           hi /= (Math.max(1, Math.min(180, n) - 64) * 255);
         }
-        smoothSub += (sub - smoothSub) * 0.25;
-        smoothMid += (mid - smoothMid) * 0.18;
-        if (hi > 0.36) glitchAmp = Math.min(1.0, hi * 1.45);
-        glitchAmp *= 0.76;
+        smoothSub += (sub - smoothSub) * 0.28;
+        smoothMid += (mid - smoothMid) * 0.20;
+        if (hi > 0.34) glitchAmp = Math.min(1.0, hi * 1.4);
+        glitchAmp *= 0.78;
 
-        // Cycle AUTO : normal -> blink -> hypnotique (2.6s) -> blink -> normal (4.4s)
-        if ((window._dsVisMode || 'AUTO') === 'AUTO' && blinkPhase === 0) {
-          const secState = detectSectionState();
-          const elapsed = now - lastAutoCycle;
-          if (secState === 'BREAK' || secState === 'OUTRO') {
-            if (displayState !== secState) triggerBlinkTo(secState, now);
-          } else {
-            if (!hypnoCycleOn && elapsed > 4200) {
-              hypnoCycleOn = true;
-              lastAutoCycle = now;
-              triggerBlinkTo('BREAK', now);
-            } else if (hypnoCycleOn && elapsed > 2600) {
-              hypnoCycleOn = false;
-              lastAutoCycle = now;
-              triggerBlinkTo(secState === 'INTRO' ? 'INTRO' : 'DROP', now);
+        // Vitesse des effets hypnotiques liée au son
+        spiralPhase += 0.08 + smoothMid * 0.22;
+        ringPhase += 0.10 + smoothSub * 0.28;
+
+        // État cible : fermé en INTRO/OUTRO, ouvert sinon
+        const sec = detectSection();
+        openTarget = sec === 'CLOSE' ? 0.0 : 1.0;
+
+        // Cycle aléatoire de 2 à 3 effets hypnotiques puis fermeture/reprise
+        if (openTarget > 0.5 && now > nextEffectAt) {
+          cycleStep++;
+          if (cycleStep >= maxCycleEffects) {
+            cycleStep = 0;
+            maxCycleEffects = 2 + Math.floor(Math.random() * 2);
+            triggerHumanBlink(now, false);
+          }
+          pickNextHypno(now);
+        }
+
+        // Clignotements humains irréguliers
+        if (openTarget > 0.5 && blinkPhase === 0 && now > nextBlinkAt) {
+          triggerHumanBlink(now, true);
+          nextBlinkAt = now + 1800 + Math.random() * 2700;
+        }
+
+        // Enveloppe d'ouverture/fermeture
+        let blinkMul = 1.0;
+        if (blinkPhase === 1) {
+          const p = Math.min(1, (now - blinkStart) / blinkCloseMs);
+          blinkMul = 1 - p;
+          if (p >= 1) { blinkPhase = 2; blinkStart = now; }
+        } else if (blinkPhase === 2) {
+          const p = Math.min(1, (now - blinkStart) / blinkOpenMs);
+          blinkMul = p;
+          if (p >= 1) {
+            blinkPhase = 0;
+            if (doubleBlinkQueued) {
+              doubleBlinkQueued = false;
+              setTimeout(() => triggerHumanBlink(performance.now(), false), 90);
             }
           }
         }
 
-        // Animation de clignotement fluide (95ms fermeture + 95ms ouverture)
-        let drawKey = displayState;
-        let squeezeY = 1.0;
-        if (blinkPhase === 1) {
-          const p = Math.min(1, (now - blinkT) / 95);
-          squeezeY = 1 - p * 0.92;
-          drawKey = p < 0.55 ? displayState : (p < 0.85 ? 'INTRO' : 'OUTRO');
-          if (p >= 1) {
-            displayState = targetState;
-            blinkPhase = 2;
-            blinkT = now;
-          }
-        } else if (blinkPhase === 2) {
-          const p = Math.min(1, (now - blinkT) / 95);
-          squeezeY = 0.08 + p * 0.92;
-          drawKey = p < 0.2 ? 'OUTRO' : (p < 0.5 ? 'INTRO' : displayState);
-          if (p >= 1) {
-            blinkPhase = 0;
-            squeezeY = 1.0;
-          }
-        }
+        openCur += (openTarget * blinkMul - openCur) * (blinkPhase > 0 ? 0.48 : 0.10);
 
-        if (drawKey === 'BREAK') rotAngle += 0.0045 + smoothMid * 0.015;
-        else rotAngle *= 0.88;
+        drawEyePixel(now);
 
-        const breath = 1.0 + Math.sin(now * 0.002) * 0.016;
-        const scale = breath + smoothSub * (drawKey === 'DROP' ? 0.14 : 0.075);
-
-        ctx2d.fillStyle = '#000';
+        // Rendu agrandi sans flou (pixel-art pur)
+        const W = cv.width, H = cv.height;
+        ctx2d.imageSmoothingEnabled = false;
+        ctx2d.fillStyle = COL_BG;
         ctx2d.fillRect(0, 0, W, H);
+        const side = Math.min(W, H) * 0.94;
+        ctx2d.drawImage(off, 0, 0, GW, GH, (W - side) / 2, (H - side) / 2, side, side);
 
-        // Cercle fin rouge sang mat qui pulse sur la 808
-        ctx2d.save();
-        ctx2d.strokeStyle = drawKey === 'BREAK' ? 'rgba(220,38,38,0.72)' : (drawKey === 'DROP' ? 'rgba(185,28,28,0.62)' : 'rgba(127,29,29,0.35)');
-        ctx2d.lineWidth = Math.max(1, W * 0.0024);
-        ctx2d.beginPath();
-        ctx2d.arc(cx, cy, baseSize * (0.45 + smoothSub * 0.08), 0, Math.PI * 2);
-        ctx2d.stroke();
-        ctx2d.restore();
-
-        drawFrame(drawKey, scale, cx, cy, baseSize, drawKey === 'BREAK' ? rotAngle : 0, drawKey === 'OUTRO' ? 0 : glitchAmp, squeezeY);
-
-        ctx2d.save();
-        ctx2d.fillStyle = drawKey === 'BREAK' ? '#ef4444' : '#64748b';
-        ctx2d.font = '700 ' + Math.max(10, Math.floor(W * 0.025)) + 'px monospace';
-        ctx2d.fillText('VIS // ' + (drawKey === 'BREAK' ? 'HYPNO' : drawKey), 14, 24);
-        ctx2d.restore();
+        // Étiquette HUD minimaliste
+        ctx2d.fillStyle = '#dc2626';
+        ctx2d.font = 'bold ' + Math.max(11, Math.round(W * 0.024)) + 'px monospace';
+        const names = ['SPIRAL', 'RINGS', 'SLIT'];
+        const lbl = openCur < 0.08 ? 'VIS // CLOSED' : 'VIS // ' + names[hypnoType];
+        ctx2d.fillText(lbl, 14, 24);
       }
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
   }
 
-  // Reagir immediatement au clic sur le bouton VIS en haut
-  document.addEventListener('click', (e) => {
-    const btn = e.target && e.target.closest ? e.target.closest('[data-t="VIS"], [data-t="PAD"]') : null;
-    if (btn) {
-      setTimeout(() => { mountEyeVis(); ensureHostVisible(); }, 30);
-    } else {
-      setTimeout(ensureHostVisible, 30);
-    }
-  }, true);
-
-  setInterval(mountEyeVis, 500);
-  setTimeout(mountEyeVis, 250);
+  setInterval(mountEyeVis, 300);
 })();
