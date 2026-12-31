@@ -4478,7 +4478,7 @@ window.dsLoopLoadFile = function (file) {
   function show(on) {
     if (on) {
       const rack = document.getElementById('termRack');
-      host.style.top = (rack ? rack.getBoundingClientRect().bottom + 8 : 0) + 'px';
+      host.style.zIndex = '9990';
       paint();
     }
     host.style.display = on ? 'block' : 'none';
@@ -5343,12 +5343,16 @@ window._dsChord = function (wave, deg) {
     }
     if (!host) return null;
     if (isVisPage) {
+      const tb = document.querySelector('.term-top');
+      const dk = document.querySelector('.dock');
+      const topY = tb ? Math.ceil(tb.getBoundingClientRect().bottom) : 112;
+      const botH = dk ? Math.max(56, Math.ceil(window.innerHeight - dk.getBoundingClientRect().top)) : 66;
       host.style.position = 'fixed';
-      host.style.top = '122px';
+      host.style.top = topY + 'px';
       host.style.left = '0';
       host.style.right = '0';
-      host.style.bottom = '66px';
-      host.style.zIndex = '960';
+      host.style.bottom = botH + 'px';
+      host.style.zIndex = '9990';
       host.style.display = 'flex';
     } else if (host.style.position === 'fixed') {
       host.style.display = 'none';
