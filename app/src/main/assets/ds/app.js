@@ -4917,8 +4917,8 @@ window._dsChord = function (wave, deg) {
           if (/808:|BPM/.test(tx) && tx.length < 64 && !liveMeta) liveMeta = tx;
         });
         rtLeds.style.cssText = (rtLeds.style.cssText || '') + ';margin-top:8px;padding-top:6px;border-top:1px solid #2a0d10;';
-        hero.appendChild(rtLeds);
-        if (src.id !== 'dsNowPlaying') src.remove();
+        /* removed duplicate rtLeds append */
+        /* keep original single rtLeds box */
       }
 
       if (liveStatus) {
@@ -4967,11 +4967,11 @@ window._dsChord = function (wave, deg) {
     renderNowPlayingHome = function () {
       _orig.apply(this, arguments);
       arrangeMain();
-      syncHeroLive();
+      /* clean */
     };
   }
-  if (!window._dsHeroCleanTimer) window._dsHeroCleanTimer = setInterval(syncHeroLive, 65);
-  setTimeout(() => { arrangeMain(); syncHeroLive(); }, 700);
+  if (window._dsHeroCleanTimer) { clearInterval(window._dsHeroCleanTimer); window._dsHeroCleanTimer = null; }
+  setTimeout(() => { arrangeMain(); /* clean */ }, 700);
 })();
 
 
@@ -5002,6 +5002,8 @@ window._dsChord = function (wave, deg) {
         d.style && (d.style.gridTemplateColumns || '').includes('repeat(16') && d.children.length === 16
       );
       if (!grids.length) return;
+      // Supprimer tout #rtLeds parasite qui aurait ete injecte dans la carte hero
+      hero.querySelectorAll('#rtLeds').forEach((dup) => dup.remove());
       const grid = grids[0];
       const hero = grid.parentElement;
       if (!hero) return;
@@ -5022,7 +5024,7 @@ window._dsChord = function (wave, deg) {
           if (el.textContent !== liveSec) el.textContent = liveSec;
         } else if (keyLbl && t.length <= 4 && /^[A-G][#b]?m?$/.test(t)) {
           if (el.textContent !== keyLbl) el.textContent = keyLbl;
-        } else if (t.includes('BPM') && !t.includes('808:')) {
+        } else if (t.includes('BPM')) {
           const wantM = bpmLbl + ' BPM · ' + instLbl;
           if (el.textContent !== wantM) el.textContent = wantM;
         }
