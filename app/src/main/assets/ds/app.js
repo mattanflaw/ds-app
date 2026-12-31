@@ -5719,12 +5719,12 @@ window._dsChord = function (wave, deg) {
           if (p >= 1) { stage = 'GAZE'; stageStart = now; }
         } else if (stage === 'GAZE') {
           openCur = 1; fxBlend += (0 - fxBlend) * 0.08;
-          if (el > 1900 + Math.random() * 1000) {
+          if (el > 4600 + Math.random() * 1800) {
             pickNextFx(); stage = 'HYPNO'; stageStart = now;
           }
         } else if (stage === 'HYPNO') {
           openCur = 1; fxBlend += (1 - fxBlend) * 0.09;
-          if (el > 2800) {
+          if (el > 5600) {
             hypnoCount++;
             if (hypnoCount >= maxHypno) {
               stage = 'CLOSING'; stageStart = now;
