@@ -5292,88 +5292,62 @@ window._dsChord = function (wave, deg) {
 })();
 
 
-// === DS-VIS-PIXEL-EYE v2.18 (100% Canvas 2D noir & rouge, pixel-art net) ===
+// === DS-VIS-FINE-EYE v2.20 (HD DPR noir & rouge fin & fluide + barre mute) ===
 (function () {
   window._dsVisMode = window._dsVisMode || 'AUTO';
+  const BG='#000000', DK='#2a0609', MD='#5c0f14', RD='#b91c1c', HI='#dc2626';
+  const TRACKS = ['MEL', '808', 'BEAT', 'WAVE', 'FX'];
 
-  // Résolution interne basse pour un vrai rendu pixel-art net
-  const GW = 160, GH = 160;
-  const off = document.createElement('canvas');
-  off.width = GW; off.height = GH;
-  const octx = off.getContext('2d', { alpha: false });
-  octx.imageSmoothingEnabled = false;
-
-  // Palette stricte noir & rouge
-  const COL_BG   = '#000000';
-  const COL_DARK = '#2a0609';
-  const COL_MID  = '#5c0f14';
-  const COL_RED  = '#b91c1c';
-  const COL_HI   = '#dc2626';
-
-  let openCur = 0.0;        // 0 = fermé, 1 = grand ouvert
-  let openTarget = 0.0;
-  let blinkPhase = 0;       // 0=idle, 1=closing, 2=opening
-  let blinkStart = 0;
-  let blinkCloseMs = 85;
-  let blinkOpenMs = 140;
-  let doubleBlinkQueued = false;
-  let nextBlinkAt = performance.now() + 2600;
-
-  let cycleStep = 0;        // nb d'effets hypnotiques joués dans ce cycle (max 3)
-  let maxCycleEffects = 2 + Math.floor(Math.random() * 2); // 2 ou 3
-  let hypnoType = 0;        // 0=spirale, 1=anneaux, 2=losange fendu
-  let nextEffectAt = performance.now() + 4000;
-
-  let smoothSub = 0, smoothMid = 0, glitchAmp = 0;
-  let spiralPhase = 0, ringPhase = 0;
-  let freqData = null;
+  let openCur = 0, openTarget = 0;
+  let blinkPhase = 0, blinkStart = 0, closeMs = 78, openMs = 135, dblBlink = false;
+  let nextBlinkAt = performance.now() + 2400;
+  let cycleStep = 0, maxFx = 2 + (Math.random() < 0.5 ? 1 : 0);
+  let fxType = 0, nextFxAt = performance.now() + 3400;
+  let subS = 0, midS = 0, glitch = 0, spPh = 0, rgPh = 0, freqData = null;
 
   function detectSection() {
     if (window._dsVisMode && window._dsVisMode !== 'AUTO') return window._dsVisMode;
     try {
       const top = document.querySelector('.term-top');
       const home = document.getElementById('dsNowPlaying');
-      const txt = ((top ? top.textContent : '') + ' ' + (home ? home.textContent : '')).toUpperCase();
-      if (/OUTRO/.test(txt)) return 'CLOSE';
-      if (/INTRO/.test(txt)) return 'CLOSE';
+      const t = ((top ? top.textContent : '') + ' ' + (home ? home.textContent : '')).toUpperCase();
+      if (/INTRO|OUTRO/.test(t)) return 'CLOSE';
       return 'OPEN';
     } catch (_) { return 'CLOSE'; }
   }
 
-  function pickNextHypno(now) {
-    let next = Math.floor(Math.random() * 3);
-    if (next === hypnoType) next = (next + 1) % 3;
-    hypnoType = next;
-    nextEffectAt = now + 2600 + Math.random() * 1800;
+  function nextHypno(now) {
+    let n = Math.floor(Math.random() * 3);
+    if (n === fxType) n = (n + 1) % 3;
+    fxType = n;
+    nextFxAt = now + 2600 + Math.random() * 1700;
   }
 
-  function triggerHumanBlink(now, allowDouble) {
+  function blink(now, allowDbl) {
     if (blinkPhase !== 0) return;
-    blinkPhase = 1;
-    blinkStart = now;
-    blinkCloseMs = 75 + Math.random() * 35;
-    blinkOpenMs = 120 + Math.random() * 65;
-    doubleBlinkQueued = allowDouble && Math.random() < 0.24;
+    blinkPhase = 1; blinkStart = now;
+    closeMs = 68 + Math.random() * 28;
+    openMs = 115 + Math.random() * 55;
+    dblBlink = !!allowDbl && Math.random() < 0.26;
   }
 
-  function ensureHostVisible() {
-    const isVisPage = (typeof st !== 'undefined' && (st.page === 'PAD' || st.page === 'VIS'));
+  function ensureHost() {
+    const isVis = (typeof st !== 'undefined' && (st.page === 'PAD' || st.page === 'VIS'));
     let host = document.getElementById('dsVisHost');
-    if (isVisPage && !host) {
+    if (isVis && !host) {
       host = document.createElement('div');
       host.id = 'dsVisHost';
       document.body.appendChild(host);
     }
     if (!host) return null;
-    if (isVisPage) {
+    if (isVis) {
       const tb = document.querySelector('.term-top');
       const dk = document.querySelector('.dock');
       const topY = tb ? Math.ceil(tb.getBoundingClientRect().bottom) : 112;
       const botH = dk ? Math.max(56, Math.ceil(window.innerHeight - dk.getBoundingClientRect().top)) : 66;
       host.style.position = 'fixed';
       host.style.top = topY + 'px';
-      host.style.left = '0';
-      host.style.right = '0';
+      host.style.left = '0'; host.style.right = '0';
       host.style.bottom = botH + 'px';
       host.style.zIndex = '9990';
       host.style.display = 'flex';
@@ -5383,177 +5357,258 @@ window._dsChord = function (wave, deg) {
     return host;
   }
 
-  function drawPixelCircle(ctx, cx, cy, r, col, thick) {
-    const ri = Math.round(r);
-    const t = Math.max(1, thick || 1);
-    ctx.fillStyle = col;
-    for (let y = -ri - t; y <= ri + t; y++) {
-      for (let x = -ri - t; x <= ri + t; x++) {
-        const d = Math.sqrt(x * x + y * y);
-        if (d >= ri - t * 0.5 && d <= ri + t * 0.5) {
-          ctx.fillRect(cx + x, cy + y, 1, 1);
-        }
-      }
-    }
+  function eyePath(ctx, cx, cy, halfW, openH) {
+    ctx.beginPath();
+    ctx.moveTo(cx - halfW, cy);
+    ctx.bezierCurveTo(cx - halfW * 0.45, cy - openH * 1.18, cx + halfW * 0.45, cy - openH * 1.18, cx + halfW, cy);
+    ctx.bezierCurveTo(cx + halfW * 0.45, cy + openH * 1.02, cx - halfW * 0.45, cy + openH * 1.02, cx - halfW, cy);
+    ctx.closePath();
   }
 
-  function drawEyePixel(now) {
-    const cx = GW >> 1;
-    const cy = GH >> 1;
+  function drawEye(ctx, W, H, dpr) {
+    const cx = W / 2, cy = H / 2;
+    const S = Math.min(W, H);
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, W, H);
 
-    // 1) Fond noir pur
-    octx.fillStyle = COL_BG;
-    octx.fillRect(0, 0, GW, GH);
+    // 1) Cercle fin extérieur qui suit le flow 808
+    const outerR = S * (0.38 + subS * 0.045);
+    ctx.save();
+    ctx.strokeStyle = openCur < 0.06 ? MD : (subS > 0.34 ? HI : RD);
+    ctx.lineWidth = Math.max(1, 1.35 * dpr);
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctx.stroke();
 
-    // 2) Cercle pixel rouge autour qui suit le flow de la 808
-    const outerR = 64 + smoothSub * 7;
-    const ringCol = openCur < 0.08 ? COL_MID : (smoothSub > 0.35 ? COL_HI : COL_RED);
-    drawPixelCircle(octx, cx, cy, outerR, ringCol, 1);
-    if (smoothSub > 0.25) {
-      drawPixelCircle(octx, cx, cy, outerR + 3, COL_DARK, 1);
+    // Fines graduations radiales subtiles sur les impacts
+    if (subS > 0.08) {
+      ctx.strokeStyle = DK;
+      ctx.lineWidth = Math.max(1, 0.9 * dpr);
+      const ticks = 48;
+      for (let i = 0; i < ticks; i++) {
+        const a = (i / ticks) * Math.PI * 2 + spPh * 0.08;
+        const len = (i % 4 === 0 ? 0.024 : 0.012) * S * (0.4 + subS * 1.4);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * (outerR + 4 * dpr), cy + Math.sin(a) * (outerR + 4 * dpr));
+        ctx.lineTo(cx + Math.cos(a) * (outerR + 4 * dpr + len), cy + Math.sin(a) * (outerR + 4 * dpr + len));
+        ctx.stroke();
+      }
     }
+    ctx.restore();
 
-    // 3) Géométrie des paupières (même œil du début à la fin)
-    const halfW = 46;
-    const maxOpenH = 21 + smoothSub * 3;
+    const halfW = S * 0.295;
+    const maxOpenH = S * (0.145 + subS * 0.022);
     const curOpenH = maxOpenH * Math.max(0, Math.min(1, openCur));
+    const gx = glitch > 0.24 ? (Math.random() - 0.5) * glitch * 10 * dpr : 0;
 
-    // Effet glitch horizontal discret sur les hats/claps
-    const gx = glitchAmp > 0.22 ? Math.round((Math.random() - 0.5) * glitchAmp * 4) : 0;
+    // 2) Iris hypnotique fin découpé proprement à l'intérieur des paupières
+    if (curOpenH > 2 * dpr) {
+      ctx.save();
+      eyePath(ctx, cx, cy, halfW, curOpenH);
+      ctx.clip();
 
-    // 4) Si l'œil est assez ouvert : dessiner l'iris hypnotique CLIPPÉ à l'intérieur des paupières
-    if (curOpenH > 1.2) {
-      for (let x = -halfW; x <= halfW; x++) {
-        const nx = x / halfW; // -1..1
-        const arch = Math.pow(Math.max(0, 1 - nx * nx), 0.72);
-        const topY = -curOpenH * arch;
-        const botY = curOpenH * arch * 0.88;
-        const y0 = Math.ceil(topY);
-        const y1 = Math.floor(botY);
+      const irisR = S * (0.132 + subS * 0.018);
+      // Fond sombre intérieur + fines fibres radiales
+      ctx.fillStyle = '#090203';
+      ctx.fillRect(cx - halfW, cy - maxOpenH * 1.3, halfW * 2, maxOpenH * 2.6);
 
-        for (let y = y0; y <= y1; y++) {
-          const d = Math.sqrt(x * x + y * y);
-          const ang = Math.atan2(y, x);
-          let col = COL_DARK;
+      ctx.strokeStyle = DK;
+      ctx.lineWidth = Math.max(0.8, 0.85 * dpr);
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + gx + Math.cos(a) * (irisR * 0.92), cy + Math.sin(a) * (irisR * 0.92));
+        ctx.lineTo(cx + gx + Math.cos(a) * (halfW * 0.95), cy + Math.sin(a) * (halfW * 0.95));
+        ctx.stroke();
+      }
 
-          if (d < 20 + smoothSub * 3) {
-            if (hypnoType === 0) {
-              // Spirale hypnotique
-              const v = Math.sin(d * 0.55 - spiralPhase + ang * 2);
-              col = v > 0.45 ? COL_HI : (v > -0.15 ? COL_RED : COL_BG);
-            } else if (hypnoType === 1) {
-              // Anneaux concentriques qui pulsent
-              const v = Math.sin(d * 0.65 - ringPhase);
-              col = v > 0.5 ? COL_HI : (v > 0 ? COL_RED : COL_BG);
-            } else {
-              // Losange / pupille fendue réactive
-              const diamond = Math.abs(x) * 1.9 + Math.abs(y) * 0.75;
-              const slit = 7 + smoothSub * 7;
-              if (diamond < slit * 0.45) col = COL_BG;
-              else if (diamond < slit) col = COL_HI;
-              else if (diamond < slit + 5) col = COL_RED;
-              else col = COL_DARK;
-            }
-          } else if (d < 25 + smoothSub * 3) {
-            col = COL_MID;
+      // Disque de l'iris
+      ctx.beginPath();
+      ctx.arc(cx + gx, cy, irisR, 0, Math.PI * 2);
+      ctx.fillStyle = BG;
+      ctx.fill();
+      ctx.strokeStyle = RD;
+      ctx.lineWidth = Math.max(1, 1.3 * dpr);
+      ctx.stroke();
+
+      if (fxType === 0) {
+        // Spirale fine logarithmique
+        ctx.strokeStyle = HI;
+        ctx.lineWidth = Math.max(1, 1.6 * dpr);
+        for (let arm = 0; arm < 2; arm++) {
+          ctx.beginPath();
+          const a0 = spPh + arm * Math.PI;
+          for (let t = 0; t <= 1; t += 0.016) {
+            const rr = t * irisR * 0.94;
+            const aa = a0 + t * Math.PI * 5.2;
+            const px = cx + gx + Math.cos(aa) * rr;
+            const py = cy + Math.sin(aa) * rr;
+            if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           }
-
-          octx.fillStyle = col;
-          octx.fillRect(cx + x + gx, cy + y, 1, 1);
+          ctx.stroke();
         }
+      } else if (fxType === 1) {
+        // Anneaux concentriques fins qui pulsent
+        const cnt = 6;
+        for (let i = 0; i < cnt; i++) {
+          const ph = ((rgPh * 0.18 + i / cnt) % 1);
+          const rr = Math.max(1, ph * irisR);
+          ctx.strokeStyle = ph > 0.72 ? DK : (ph > 0.35 ? RD : HI);
+          ctx.lineWidth = Math.max(0.9, (1.8 - ph) * dpr);
+          ctx.beginPath();
+          ctx.arc(cx + gx, cy, rr, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else {
+        // Pupille losange prédateur + anneau fin
+        const slH = irisR * (0.78 + subS * 0.14);
+        const slW = irisR * (0.16 + subS * 0.16);
+        ctx.strokeStyle = RD;
+        ctx.lineWidth = Math.max(1, 1.1 * dpr);
+        ctx.beginPath();
+        ctx.arc(cx + gx, cy, irisR * 0.68, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cx + gx, cy - slH);
+        ctx.lineTo(cx + gx + slW, cy);
+        ctx.lineTo(cx + gx, cy + slH);
+        ctx.lineTo(cx + gx - slW, cy);
+        ctx.closePath();
+        ctx.fillStyle = BG;
+        ctx.fill();
+        ctx.strokeStyle = HI;
+        ctx.lineWidth = Math.max(1.2, 1.8 * dpr);
+        ctx.stroke();
+
+        // Point central fin
+        ctx.beginPath();
+        ctx.arc(cx + gx, cy, Math.max(1.5, 2.2 * dpr), 0, Math.PI * 2);
+        ctx.fillStyle = HI;
+        ctx.fill();
       }
+      ctx.restore();
     }
 
-    // 5) Contour des paupières pixelisées (ne tourne jamais)
-    for (let x = -halfW; x <= halfW; x++) {
-      const nx = x / halfW;
-      const arch = Math.pow(Math.max(0, 1 - nx * nx), 0.72);
-      const topY = Math.round(-curOpenH * arch);
-      const botY = Math.round(curOpenH * arch * 0.88);
+    // 3) Paupières fines nettes (jamais en rotation)
+    ctx.save();
+    ctx.lineCap = 'round';
+    if (openCur < 0.04) {
+      ctx.strokeStyle = RD;
+      ctx.lineWidth = Math.max(1.2, 1.6 * dpr);
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, cy);
+      ctx.bezierCurveTo(cx - halfW * 0.4, cy + 2 * dpr, cx + halfW * 0.4, cy + 2 * dpr, cx + halfW, cy);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = HI;
+      ctx.lineWidth = Math.max(1.3, 1.9 * dpr);
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, cy);
+      ctx.bezierCurveTo(cx - halfW * 0.45, cy - curOpenH * 1.18, cx + halfW * 0.45, cy - curOpenH * 1.18, cx + halfW, cy);
+      ctx.stroke();
 
-      // Paupière supérieure (plus épaisse)
-      octx.fillStyle = COL_HI;
-      octx.fillRect(cx + x + gx, cy + topY, 1, 1);
-      octx.fillStyle = COL_RED;
-      octx.fillRect(cx + x + gx, cy + topY - 1, 1, 1);
+      ctx.strokeStyle = RD;
+      ctx.lineWidth = Math.max(1, 1.25 * dpr);
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, cy);
+      ctx.bezierCurveTo(cx - halfW * 0.45, cy + curOpenH * 1.02, cx + halfW * 0.45, cy + curOpenH * 1.02, cx + halfW, cy);
+      ctx.stroke();
 
-      // Paupière inférieure
-      if (curOpenH > 1.2) {
-        octx.fillStyle = COL_RED;
-        octx.fillRect(cx + x + gx, cy + botY, 1, 1);
-      }
-
-      // Petits cils pixelisés espacés sur la paupière haute
-      if (Math.abs(x) > 8 && Math.abs(x) < halfW - 6 && (Math.abs(x) % 9 === 0)) {
-        const dir = x < 0 ? -1 : 1;
-        octx.fillStyle = COL_MID;
-        octx.fillRect(cx + x + gx, cy + topY - 2, 1, 1);
-        if (Math.abs(x) % 18 === 0) {
-          octx.fillRect(cx + x + dir + gx, cy + topY - 3, 1, 1);
-        }
+      // Fins traits gravés autour de l'œil
+      ctx.strokeStyle = MD;
+      ctx.lineWidth = Math.max(0.8, 0.9 * dpr);
+      for (let i = -5; i <= 5; i++) {
+        const t = (i / 6) * 0.85;
+        const px = cx + t * halfW;
+        const arch = Math.pow(Math.max(0, 1 - t * t), 0.72);
+        const pyTop = cy - curOpenH * 0.98 * arch;
+        const lash = (0.018 + (1 - Math.abs(t)) * 0.024) * S * openCur;
+        const ang = -Math.PI / 2 + t * 0.65;
+        ctx.beginPath();
+        ctx.moveTo(px, pyTop - 2 * dpr);
+        ctx.lineTo(px + Math.cos(ang) * lash, pyTop - 2 * dpr + Math.sin(ang) * lash);
+        ctx.stroke();
       }
     }
+    ctx.restore();
   }
 
-  function mountEyeVis() {
-    const host = ensureHostVisible();
-    if (!host || host.dataset.dsPixelEye === '1') return;
-    host.dataset.dsPixelEye = '1';
-    host.style.cssText = (host.style.cssText || '') + ';background:#000;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;border-top:1px solid #1f0a0a;border-bottom:1px solid #1f0a0a;box-sizing:border-box;';
+  function mount() {
+    const host = ensureHost();
+    if (!host || host.dataset.dsFineEye === '1') return;
+    host.dataset.dsFineEye = '1';
+    host.style.cssText = (host.style.cssText || '') + ';background:#000;flex-direction:column;overflow:hidden;border-top:1px solid #2a0d10;box-sizing:border-box;';
     host.innerHTML = '';
+
+    // Barre mute MEL | 808 | BEAT | WAVE | FX
+    const trkBar = document.createElement('div');
+    trkBar.id = 'dsVisMuteBar';
+    trkBar.style.cssText = 'display:flex;width:100%;background:#050304;border-bottom:1px solid #2a0d10;flex-shrink:0;';
+    const tBtns = {};
+    TRACKS.forEach((id) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = id;
+      b.style.cssText = 'flex:1;height:36px;border:0;border-right:1px solid #1f0a0a;background:transparent;font:700 10px monospace;letter-spacing:.08em;';
+      b.onclick = (ev) => {
+        ev.stopPropagation();
+        if (typeof st === 'undefined' || !st.mute) return;
+        if (st.mute.has(id)) st.mute.delete(id); else st.mute.add(id);
+        if (typeof render === 'function') render();
+        paintTrks();
+      };
+      tBtns[id] = b; trkBar.appendChild(b);
+    });
+    function paintTrks() {
+      TRACKS.forEach((id) => {
+        const on = (typeof audible === 'function') ? audible(id) : true;
+        tBtns[id].style.color = on ? '#ef4444' : '#475569';
+        tBtns[id].style.background = on ? '#1a0507' : 'transparent';
+        tBtns[id].style.textDecoration = on ? 'none' : 'line-through';
+      });
+    }
+    paintTrks(); host.appendChild(trkBar);
 
     const cv = document.createElement('canvas');
     cv.id = 'dsEyeCanvas';
-    cv.style.cssText = 'width:100%;flex:1;display:block;background:#000;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer;';
-    cv.onclick = () => {
-      const now = performance.now();
-      triggerHumanBlink(now, false);
-      pickNextHypno(now);
-    };
+    cv.style.cssText = 'width:100%;flex:1;display:block;background:#000;';
+    cv.onclick = () => { blink(performance.now(), true); nextHypno(performance.now()); };
     host.appendChild(cv);
 
     const bar = document.createElement('div');
-    bar.style.cssText = 'display:flex;width:100%;border-top:1px solid #2a0d10;background:#050304;font-family:monospace;';
+    bar.style.cssText = 'display:flex;width:100%;background:#050304;border-top:1px solid #2a0d10;flex-shrink:0;';
+    const mBtns = {};
     ['AUTO', 'BLINK', 'CLOSE', 'OPEN', 'HYPNO'].forEach((m) => {
       const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = m;
-      b.dataset.vm = m;
-      b.style.cssText = 'flex:1;height:36px;border:0;border-right:1px solid #1f0a0a;background:transparent;color:#94a3b8;font:700 9px monospace;letter-spacing:0.10em;';
+      b.type = 'button'; b.textContent = m;
+      b.style.cssText = 'flex:1;height:36px;border:0;border-right:1px solid #1f0a0a;background:transparent;font:700 9px monospace;letter-spacing:.1em;';
       b.onclick = () => {
-        const now = performance.now();
-        if (m === 'BLINK') { triggerHumanBlink(now, true); return; }
-        if (m === 'HYPNO') { pickNextHypno(now); openTarget = 1.0; return; }
-        window._dsVisMode = m;
-        paintBar();
+        if (m === 'BLINK') { blink(performance.now(), true); return; }
+        if (m === 'HYPNO') { window._dsVisMode = 'OPEN'; nextHypno(performance.now()); blink(performance.now(), false); paintMode(); return; }
+        window._dsVisMode = m; paintMode();
       };
-      bar.appendChild(b);
+      mBtns[m] = b; bar.appendChild(b);
     });
-    function paintBar() {
-      bar.querySelectorAll('button').forEach((b) => {
-        const on = b.dataset.vm === (window._dsVisMode || 'AUTO');
-        b.style.background = on ? '#1a0507' : 'transparent';
-        b.style.color = on ? '#ef4444' : '#64748b';
+    function paintMode() {
+      Object.keys(mBtns).forEach((m) => {
+        const on = (window._dsVisMode || 'AUTO') === m;
+        mBtns[m].style.color = on ? '#ef4444' : '#64748b';
+        mBtns[m].style.background = on ? '#1a0507' : 'transparent';
       });
     }
-    paintBar();
-    host.appendChild(bar);
+    paintMode(); host.appendChild(bar);
 
-    const ctx2d = cv.getContext('2d');
-    function resize() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const r = cv.getBoundingClientRect();
-      const w = Math.max(200, Math.floor(r.width * dpr));
-      const h = Math.max(200, Math.floor(r.height * dpr));
-      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    }
-
+    const ctx = cv.getContext('2d');
     function loop(now) {
-      const curHost = ensureHostVisible();
-      if (curHost && curHost.style.display !== 'none') {
-        resize();
+      const h = ensureHost();
+      if (h && h.style.display !== 'none') {
+        paintTrks();
+        const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+        const r = cv.getBoundingClientRect();
+        const w = Math.max(200, Math.floor(r.width * dpr));
+        const hh = Math.max(200, Math.floor(r.height * dpr));
+        if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
 
-        // Analyse audio (sub 808, médiums, hats/claps)
         let sub = 0, mid = 0, hi = 0;
         const an = window._dsAnalyser;
         if (an && an.frequencyBinCount) {
@@ -5567,122 +5622,49 @@ window._dsChord = function (wave, deg) {
           for (let i = 64; i < Math.min(180, n); i++) hi += freqData[i];
           hi /= (Math.max(1, Math.min(180, n) - 64) * 255);
         }
-        smoothSub += (sub - smoothSub) * 0.28;
-        smoothMid += (mid - smoothMid) * 0.20;
-        if (hi > 0.34) glitchAmp = Math.min(1.0, hi * 1.4);
-        glitchAmp *= 0.78;
+        subS += (sub - subS) * 0.25;
+        midS += (mid - midS) * 0.18;
+        if (hi > 0.34) glitch = Math.min(1, hi * 1.35);
+        glitch *= 0.74;
+        spPh += 0.045 + midS * 0.22;
+        rgPh += 0.04 + subS * 0.25;
 
-        // Vitesse des effets hypnotiques liée au son
-        spiralPhase += 0.08 + smoothMid * 0.22;
-        ringPhase += 0.10 + smoothSub * 0.28;
-
-        // État cible : fermé en INTRO/OUTRO, ouvert sinon
         const sec = detectSection();
-        openTarget = sec === 'CLOSE' ? 0.0 : 1.0;
+        openTarget = sec === 'CLOSE' ? 0 : 1;
 
-        // Cycle aléatoire de 2 à 3 effets hypnotiques puis fermeture/reprise
-        if (openTarget > 0.5 && now > nextEffectAt) {
-          cycleStep++;
-          if (cycleStep >= maxCycleEffects) {
-            cycleStep = 0;
-            maxCycleEffects = 2 + Math.floor(Math.random() * 2);
-            triggerHumanBlink(now, false);
+        if (blinkPhase === 0) {
+          openCur += (openTarget - openCur) * (openTarget > openCur ? 0.08 : 0.11);
+          if (openTarget > 0.5 && now >= nextBlinkAt) {
+            blink(now, true);
+            nextBlinkAt = now + 1900 + Math.random() * 2400;
           }
-          pickNextHypno(now);
-        }
-
-        // Clignotements humains irréguliers
-        if (openTarget > 0.5 && blinkPhase === 0 && now > nextBlinkAt) {
-          triggerHumanBlink(now, true);
-          nextBlinkAt = now + 1800 + Math.random() * 2700;
-        }
-
-        // Enveloppe d'ouverture/fermeture
-        let blinkMul = 1.0;
-        if (blinkPhase === 1) {
-          const p = Math.min(1, (now - blinkStart) / blinkCloseMs);
-          blinkMul = 1 - p;
+          if (openTarget > 0.5 && now >= nextFxAt) {
+            cycleStep++;
+            if (cycleStep >= maxFx) {
+              cycleStep = 0; maxFx = 2 + (Math.random() < 0.5 ? 1 : 0);
+              blink(now, false); nextHypno(now);
+            } else nextHypno(now);
+          }
+        } else if (blinkPhase === 1) {
+          const p = Math.min(1, (now - blinkStart) / closeMs);
+          openCur = 1 - p;
           if (p >= 1) { blinkPhase = 2; blinkStart = now; }
-        } else if (blinkPhase === 2) {
-          const p = Math.min(1, (now - blinkStart) / blinkOpenMs);
-          blinkMul = p;
+        } else {
+          const p = Math.min(1, (now - blinkStart) / openMs);
+          openCur = p * openTarget;
           if (p >= 1) {
             blinkPhase = 0;
-            if (doubleBlinkQueued) {
-              doubleBlinkQueued = false;
-              setTimeout(() => triggerHumanBlink(performance.now(), false), 90);
-            }
+            if (dblBlink) { dblBlink = false; setTimeout(() => blink(performance.now(), false), 95); }
           }
         }
 
-        openCur += (openTarget * blinkMul - openCur) * (blinkPhase > 0 ? 0.48 : 0.10);
-
-        drawEyePixel(now);
-
-        // Rendu agrandi sans flou (pixel-art pur)
-        const W = cv.width, H = cv.height;
-        ctx2d.imageSmoothingEnabled = false;
-        ctx2d.fillStyle = COL_BG;
-        ctx2d.fillRect(0, 0, W, H);
-        const side = Math.min(W, H) * 0.94;
-        ctx2d.drawImage(off, 0, 0, GW, GH, (W - side) / 2, (H - side) / 2, side, side);
-
-        // Étiquette HUD minimaliste
-        ctx2d.fillStyle = '#dc2626';
-        ctx2d.font = 'bold ' + Math.max(11, Math.round(W * 0.024)) + 'px monospace';
-        const names = ['SPIRAL', 'RINGS', 'SLIT'];
-        const lbl = openCur < 0.08 ? 'VIS // CLOSED' : 'VIS // ' + names[hypnoType];
-        ctx2d.fillText(lbl, 14, 24);
+        drawEye(ctx, w, hh, dpr);
       }
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
   }
 
-  setInterval(mountEyeVis, 300);
-})();
-
-
-// === DS-VIS-MUTE-BAR v2.19 (MEL | 808 | BEAT | WAVE | FX en haut de VIS) ===
-(function () {
-  const TRACKS = ['MEL', '808', 'BEAT', 'WAVE', 'FX'];
-  function syncBar() {
-    const host = document.getElementById('dsVisHost');
-    if (!host) return;
-    let bar = document.getElementById('dsVisMuteBar');
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'dsVisMuteBar';
-      bar.style.cssText = 'display:flex;width:100%;background:#050304;border-bottom:1px solid #2a0d10;flex-shrink:0;z-index:2;';
-      TRACKS.forEach((id) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = id;
-        b.dataset.trk = id;
-        b.style.cssText = 'flex:1;height:36px;border:0;border-right:1px solid #1f0a0a;background:transparent;font:700 10px monospace;letter-spacing:.08em;';
-        b.onclick = (ev) => {
-          ev.stopPropagation();
-          if (typeof st === 'undefined' || !st.mute) return;
-          if (st.mute.has(id)) st.mute.delete(id);
-          else st.mute.add(id);
-          if (typeof render === 'function') render();
-          paint(bar);
-        };
-        bar.appendChild(b);
-      });
-      host.insertBefore(bar, host.firstChild);
-    }
-    paint(bar);
-  }
-  function paint(bar) {
-    bar.querySelectorAll('button').forEach((b) => {
-      const id = b.dataset.trk;
-      const on = (typeof audible === 'function') ? audible(id) : true;
-      b.style.color = on ? '#ef4444' : '#475569';
-      b.style.background = on ? '#1a0507' : 'transparent';
-      b.style.textDecoration = on ? 'none' : 'line-through';
-    });
-  }
-  setInterval(syncBar, 220);
-  syncBar();
+  setInterval(mount, 250);
+  mount();
 })();
