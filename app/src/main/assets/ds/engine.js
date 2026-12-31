@@ -67,7 +67,12 @@ window.DSEngine = (function () {
     comp.ratio.value = 12;
     comp.attack.value = 0.003;
     comp.release.value = 0.12;
-    master.connect(masterHp).connect(comp).connect(ctx.destination);
+    const subShelf = ctx.createBiquadFilter();
+    subShelf.type = 'lowshelf';
+    subShelf.frequency.value = 52;
+    subShelf.gain.value = (typeof window._dsSubDb === 'number') ? window._dsSubDb : 3.0;
+    if (!ctx.constructor || ctx.constructor.name !== 'OfflineAudioContext') window._dsSubShelf = subShelf;
+    master.connect(masterHp).connect(subShelf).connect(comp).connect(ctx.destination);
     // DS-FIX : analyseur pour le visuel (ecoute seule, le son ne change pas)
     if (!('startRendering' in ctx)) {
       const an = ctx.createAnalyser();
@@ -477,10 +482,9 @@ window.DSEngine = (function () {
         // === MULTISAMPLING STUDIO (Salamander C3..C5 : max ±3 demi-tons) ===
     const MULTI_DEFS = {
       PIANO: [{ base: 130.81, file: 'p_c3.mp3' }, { base: 185.0, file: 'p_fs3.mp3' }, { base: 261.63, file: 'p_c4.mp3' }, { base: 369.99, file: 'p_fs4.mp3' }, { base: 523.25, file: 'p_c5.mp3' }],
-      ORGAN: [{ base: 130.81, file: 'o_c3.mp3' }, { base: 155.56, file: 'o_ds3.mp3' }, { base: 185.0, file: 'o_fs3.mp3' }, { base: 261.63, file: 'o_c4.mp3' }, { base: 311.13, file: 'o_ds4.mp3' }],
       CELLO: [{ base: 130.81, file: 'c_c3.mp3' }, { base: 155.56, file: 'c_ds3.mp3' }, { base: 196.0, file: 'c_g3.mp3' }, { base: 261.63, file: 'c_c4.mp3' }, { base: 311.13, file: 'c_ds4.mp3' }],
-      HORN: [{ base: 77.78, file: 'h_ds2.mp3' }, { base: 146.83, file: 'h_d3.mp3' }, { base: 174.61, file: 'h_f3.mp3' }, { base: 220.0, file: 'h_a3.mp3' }, { base: 261.63, file: 'h_c4.mp3' }],
-      HARP: [{ base: 73.42, file: 'r_d2.mp3' }, { base: 87.31, file: 'r_f2.mp3' }, { base: 130.81, file: 'r_c3.mp3' }, { base: 293.66, file: 'r_d4.mp3' }, { base: 349.23, file: 'r_f4.mp3' }],
+      VIOLIN: [{ base: 220.0, file: 'v_a3.mp3' }, { base: 261.63, file: 'v_c4.mp3' }, { base: 329.63, file: 'v_e4.mp3' }, { base: 392.0, file: 'v_g4.mp3' }, { base: 440.0, file: 'v_a4.mp3' }],
+      BASS_GTR: [{ base: 58.27, file: 'b_as1.mp3' }, { base: 69.3, file: 'b_cs2.mp3' }, { base: 82.41, file: 'b_e2.mp3' }, { base: 98.0, file: 'b_g2.mp3' }, { base: 116.54, file: 'b_as2.mp3' }],
     };
     const multiBufs = (window._dsMultiBufs = window._dsMultiBufs || {});
     function loadMultiSamples() {
@@ -536,7 +540,7 @@ window.DSEngine = (function () {
 function playSampleInst(inst, t, freq, dark, vol) {
       /* DS-PIANO : micro-variations de timing et de force */
       t += Math.random() * 0.008; vol *= 0.9 + Math.random() * 0.18;
-      if ((inst === 'PIANO' || inst === 'ORGAN' || inst === 'CELLO' || inst === 'HORN' || inst === 'HARP') && playMultiSample(inst, t, freq, dark, vol)) return true;
+      if (['PIANO','CELLO','VIOLIN','BASS_GTR'].includes(inst) && playMultiSample(inst, t, freq, dark, vol)) return true;
       const buf = sampleBufs[inst];
       const def = SAMPLE_DEFS[inst];
       if (!buf || !def) return false;
@@ -809,7 +813,7 @@ function playSampleInst(inst, t, freq, dark, vol) {
 
     function playMelInst(inst, t, freq, dark, vol) {
       /* eliteOnlyMemphis */
-      const _allowed = ['PIANO', 'FLUTE', 'ORGAN', 'CELLO', 'HORN', 'HARP'];
+      const _allowed = ['PIANO', 'FLUTE', 'CELLO', 'VIOLIN', 'BASS_GTR'];
       if (!_allowed.includes(inst)) inst = 'FLUTE';
       if (inst === 'FLUTE') return playSampleInst('FLUTE', t, freq, dark, vol * 0.96) || playFlute(t, freq, dark, vol);
       if (playMultiSample(inst, t, freq, dark, vol * 0.98)) return true;
