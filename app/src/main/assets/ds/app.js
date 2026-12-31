@@ -5086,3 +5086,116 @@ window._dsChord = function (wave, deg) {
   }, true);
   setTimeout(tickHero, 250);
 })();
+
+
+// === DS-HERO-LIVE-20FPS v2.06 (WebView-proof, zero CSS string match) ===
+(function () {
+  if (window._dsHero20Timer) clearInterval(window._dsHero20Timer);
+
+  function getActiveStepFromRt(rtStepRow) {
+    if (rtStepRow && rtStepRow.children && rtStepRow.children.length >= 16) {
+      let best = -1, bestScore = 0;
+      for (let i = 0; i < 16; i++) {
+        const bg = (rtStepRow.children[i].style.background || rtStepRow.children[i].style.backgroundColor || '').toLowerCase();
+        // Le pas actif est le plus lumineux (fca5a5 / ef4444 / 252,165 / 239,68 / rgb(255)
+        let sc = 0;
+        if (bg.includes('fca5a5') || bg.includes('252, 165') || bg.includes('248, 113')) sc = 3;
+        else if (bg.includes('ef4444') || bg.includes('239, 68')) sc = 2;
+        else if (bg.includes('dc2626') || bg.includes('220, 38')) sc = 1;
+        if (sc > bestScore) { bestScore = sc; best = i; }
+      }
+      if (best >= 0) return best;
+    }
+    if (typeof step !== 'undefined' && Number.isFinite(step) && step >= 0) return step % 16;
+    return -1;
+  }
+
+  function tickHero() {
+    try {
+      const home = document.getElementById('dsNowPlaying');
+      if (!home) return;
+
+      // 1. Etat PLAY fiable a 100% (bouton dock STOP vs PLAY + texte ● LIVE)
+      const playBtn = document.getElementById('play');
+      const btnIsStop = !!(playBtn && (playBtn.textContent || '').trim().toUpperCase().includes('STOP'));
+      const playing = btnIsStop || (home.textContent || '').includes('● LIVE');
+
+      const rtStepRow = home.querySelector('#rtStepRow');
+      const cur = playing ? getActiveStepFromRt(rtStepRow) : -1;
+
+      // 2. Recuperer la section live depuis le bandeau du haut
+      let liveSec = '';
+      home.querySelectorAll('div, span').forEach((el) => {
+        if (el.children.length > 0) return;
+        const tx = (el.textContent || '').trim();
+        if (tx.startsWith('● LIVE · ') && !liveSec) liveSec = tx.replace('● LIVE · ', '').trim();
+      });
+
+      // 3. Trouver la grille de 16 grandes barres (sans dependre de repeat(16))
+      const grid = Array.from(home.querySelectorAll('div')).find((d) =>
+        d.id !== 'rtStepRow' &&
+        !(rtStepRow && rtStepRow.contains(d)) &&
+        d.children.length === 16 &&
+        (d.textContent || '').trim() === ''
+      );
+      if (!grid) return;
+      const hero = grid.parentElement;
+      if (!hero) return;
+
+      // 4. Mettre a jour instantanement les textes de la carte Bbm
+      const keyLbl = (typeof st !== 'undefined' && st.key && st.key.name) ? st.key.name.split(' ')[0] : '';
+      const bpmLbl = (typeof st !== 'undefined' && st.bpm) ? st.bpm : 120;
+      const instLbl = (typeof st !== 'undefined' && st.melCfg && st.melCfg.inst) ? st.melCfg.inst : 'FLUTE';
+
+      hero.querySelectorAll('div, span').forEach((el) => {
+        if (el.children.length > 0 || grid.contains(el)) return;
+        const t = (el.textContent || '').trim();
+        if (t === '○ EN PAUSE' || t === '● EN LECTURE') {
+          const want = playing ? '● EN LECTURE' : '○ EN PAUSE';
+          if (el.textContent !== want) el.textContent = want;
+          el.style.color = playing ? '#ef4444' : '#94a3b8';
+        } else if (liveSec && /INTRO|HOOK|VERSE|DROP|BREAK|OUTRO|BRIDGE/i.test(t) && t.includes('/')) {
+          if (el.textContent !== liveSec) el.textContent = liveSec;
+        } else if (keyLbl && t.length <= 4 && /^[A-G][#b]?m?$/.test(t)) {
+          if (el.textContent !== keyLbl) el.textContent = keyLbl;
+        } else if (t.includes('BPM')) {
+          const wantM = bpmLbl + ' BPM · ' + instLbl;
+          if (el.textContent !== wantM) el.textContent = wantM;
+        }
+      });
+
+      // 5. Animer les 16 grandes barres rouges en temps reel
+      const mItem = (typeof st !== 'undefined' && st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
+      const degs = (mItem && Array.isArray(mItem.deg)) ? mItem.deg : null;
+      for (let i = 0; i < 16; i++) {
+        const cell = grid.children[i];
+        const bar = cell.firstElementChild || cell;
+        const on = degs ? (degs[i] >= 0) : false;
+        const isNow = playing && cur === i;
+        if (isNow) {
+          bar.style.background = '#ef4444';
+          bar.style.borderColor = '#fca5a5';
+          bar.style.opacity = '1';
+        } else if (on) {
+          bar.style.background = '#991b1b';
+          bar.style.borderColor = '#dc2626';
+          bar.style.opacity = playing ? '0.8' : '0.95';
+        } else {
+          bar.style.background = '#14090b';
+          bar.style.borderColor = '#241014';
+          bar.style.opacity = '1';
+        }
+        if (degs) bar.style.height = (on ? (10 + (degs[i] % 6) * 4) : 6) + 'px';
+      }
+    } catch (_) {}
+  }
+
+  window._dsHero20Timer = setInterval(tickHero, 45);
+  document.addEventListener('click', (e) => {
+    if (e.target && (e.target.id === 'play' || (e.target.closest && e.target.closest('#play')))) {
+      setTimeout(tickHero, 30);
+      setTimeout(tickHero, 120);
+    }
+  }, true);
+  setTimeout(tickHero, 250);
+})();
