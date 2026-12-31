@@ -5292,21 +5292,42 @@ window._dsChord = function (wave, deg) {
 })();
 
 
-// === DS-VIS-FINE-EYE v2.20 (HD DPR noir & rouge fin & fluide + barre mute) ===
+// === DS-VIS-FINE-EYE v2.21 (centrage absolu + spectre circulaire + œil humain HD) ===
 (function () {
   window._dsVisMode = window._dsVisMode || 'AUTO';
-  const BG='#000000', DK='#2a0609', MD='#5c0f14', RD='#b91c1c', HI='#dc2626';
+  const BG='#000000', DK='#3b090d', MD='#691117', RD='#b91c1c', HI='#dc2626';
   const TRACKS = ['MEL', '808', 'BEAT', 'WAVE', 'FX'];
 
-  let openCur = 0, openTarget = 0;
-  let blinkPhase = 0, blinkStart = 0, closeMs = 78, openMs = 135, dblBlink = false;
-  let nextBlinkAt = performance.now() + 2400;
-  let cycleStep = 0, maxFx = 2 + (Math.random() < 0.5 ? 1 : 0);
-  let fxType = 0, nextFxAt = performance.now() + 3400;
-  let subS = 0, midS = 0, glitch = 0, spPh = 0, rgPh = 0, freqData = null;
+  // Machine d'état humaine: CLOSED -> OPENING -> GAZE -> HYPNO -> CLOSING
+  let openCur = 0;           // 0..1 ouverture réelle des paupières
+  let stage = 'CLOSED';
+  let stageStart = performance.now();
+  let hypnoCount = 0;
+  let maxHypno = 2 + (Math.random() < 0.5 ? 1 : 0);
+  let fxType = 0;            // 0=spirale, 1=anneaux, 2=losange fendu
+  let fxBlend = 0;           // transition douce iris normal <-> hypnotique
+
+  // Clignotements humains
+  let blinkVal = 0;          // 0=ouvert, 1=fermé
+  let blinkPhase = 0;        // 0=idle, 1=close, 2=open
+  let blinkT = 0, closeMs = 68, openMs = 128, dblBlink = false;
+  let nextBlinkAt = performance.now() + 2100;
+
+  // Micro-saccades du regard
+  let gx = 0, gy = 0, gxT = 0, gyT = 0;
+  let nextGazeAt = performance.now() + 1400;
+
+  // Audio FFT
+  let subS = 0, midS = 0, hiS = 0, glitch = 0, spPh = 0, rgPh = 0;
+  let freqData = null;
+  let specSmooth = new Float32Array(72);
+
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+  function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
 
   function detectSection() {
-    if (window._dsVisMode && window._dsVisMode !== 'AUTO') return window._dsVisMode;
+    const m = window._dsVisMode || 'AUTO';
+    if (m !== 'AUTO') return m;
     try {
       const top = document.querySelector('.term-top');
       const home = document.getElementById('dsNowPlaying');
@@ -5316,19 +5337,18 @@ window._dsChord = function (wave, deg) {
     } catch (_) { return 'CLOSE'; }
   }
 
-  function nextHypno(now) {
+  function pickNextFx() {
     let n = Math.floor(Math.random() * 3);
     if (n === fxType) n = (n + 1) % 3;
     fxType = n;
-    nextFxAt = now + 2600 + Math.random() * 1700;
   }
 
-  function blink(now, allowDbl) {
-    if (blinkPhase !== 0) return;
-    blinkPhase = 1; blinkStart = now;
-    closeMs = 68 + Math.random() * 28;
-    openMs = 115 + Math.random() * 55;
-    dblBlink = !!allowDbl && Math.random() < 0.26;
+  function triggerBlink(now, allowDbl) {
+    if (blinkPhase !== 0 || openCur < 0.25) return;
+    blinkPhase = 1; blinkT = now;
+    closeMs = 58 + Math.random() * 26;
+    openMs = 108 + Math.random() * 52;
+    dblBlink = !!allowDbl && Math.random() < 0.28;
   }
 
   function ensureHost() {
@@ -5357,177 +5377,207 @@ window._dsChord = function (wave, deg) {
     return host;
   }
 
-  function eyePath(ctx, cx, cy, halfW, openH) {
+  function eyeClip(ctx, cx, cy, halfW, upH, loH) {
     ctx.beginPath();
     ctx.moveTo(cx - halfW, cy);
-    ctx.bezierCurveTo(cx - halfW * 0.45, cy - openH * 1.18, cx + halfW * 0.45, cy - openH * 1.18, cx + halfW, cy);
-    ctx.bezierCurveTo(cx + halfW * 0.45, cy + openH * 1.02, cx - halfW * 0.45, cy + openH * 1.02, cx - halfW, cy);
+    ctx.bezierCurveTo(cx - halfW * 0.42, cy - upH, cx + halfW * 0.42, cy - upH, cx + halfW, cy);
+    ctx.bezierCurveTo(cx + halfW * 0.42, cy + loH, cx - halfW * 0.42, cy + loH, cx - halfW, cy);
     ctx.closePath();
   }
 
-  function drawEye(ctx, W, H, dpr) {
-    const cx = W / 2, cy = H / 2;
+  function drawScene(ctx, W, H, dpr, now) {
+    const cx = W * 0.5, cy = H * 0.5;
     const S = Math.min(W, H);
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, W, H);
 
-    // 1) Cercle fin extérieur qui suit le flow 808
-    const outerR = S * (0.38 + subS * 0.045);
+    // 1) Cercle principal fin + pulsions audio radiales synchronisées
+    const baseR = S * (0.375 + subS * 0.038);
     ctx.save();
-    ctx.strokeStyle = openCur < 0.06 ? MD : (subS > 0.34 ? HI : RD);
-    ctx.lineWidth = Math.max(1, 1.35 * dpr);
+    ctx.strokeStyle = openCur < 0.05 ? MD : (subS > 0.30 ? HI : RD);
+    ctx.lineWidth = Math.max(1, 1.15 * dpr);
     ctx.beginPath();
-    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Fines graduations radiales subtiles sur les impacts
-    if (subS > 0.08) {
+    // Cercle fantôme fin sur les kicks/808
+    if (subS > 0.10) {
       ctx.strokeStyle = DK;
-      ctx.lineWidth = Math.max(1, 0.9 * dpr);
-      const ticks = 48;
-      for (let i = 0; i < ticks; i++) {
-        const a = (i / ticks) * Math.PI * 2 + spPh * 0.08;
-        const len = (i % 4 === 0 ? 0.024 : 0.012) * S * (0.4 + subS * 1.4);
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * (outerR + 4 * dpr), cy + Math.sin(a) * (outerR + 4 * dpr));
-        ctx.lineTo(cx + Math.cos(a) * (outerR + 4 * dpr + len), cy + Math.sin(a) * (outerR + 4 * dpr + len));
-        ctx.stroke();
-      }
+      ctx.lineWidth = Math.max(0.8, 0.85 * dpr);
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR + S * (0.014 + subS * 0.025), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 72 fines aiguilles radiales synchro FFT (sub/bass/mids/hats)
+    const bars = specSmooth.length;
+    ctx.lineCap = 'butt';
+    for (let i = 0; i < bars; i++) {
+      const a = (i / bars) * Math.PI * 2 - Math.PI / 2;
+      const v = specSmooth[i];
+      const len = (0.006 + v * 0.072) * S;
+      const r0 = baseR + 3 * dpr;
+      ctx.strokeStyle = v > 0.52 ? HI : (v > 0.22 ? RD : DK);
+      ctx.lineWidth = Math.max(0.8, (i % 6 === 0 ? 1.35 : 0.9) * dpr);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      ctx.lineTo(cx + Math.cos(a) * (r0 + len), cy + Math.sin(a) * (r0 + len));
+      ctx.stroke();
     }
     ctx.restore();
 
-    const halfW = S * 0.295;
-    const maxOpenH = S * (0.145 + subS * 0.022);
-    const curOpenH = maxOpenH * Math.max(0, Math.min(1, openCur));
-    const gx = glitch > 0.24 ? (Math.random() - 0.5) * glitch * 10 * dpr : 0;
+    // Ouverture effective combinant respiration humaine + clignotement
+    const effOpen = Math.max(0, Math.min(1, openCur * (1 - blinkVal)));
+    const halfW = S * 0.275;
+    // Paupière supérieure légèrement plus ample que l'inférieure (naturel)
+    const upH = S * (0.175 + subS * 0.016) * effOpen;
+    const loH = S * (0.135 + subS * 0.012) * effOpen;
 
-    // 2) Iris hypnotique fin découpé proprement à l'intérieur des paupières
-    if (curOpenH > 2 * dpr) {
+    // 2) Intérieur de l'œil + iris (strictement découpé par les paupières)
+    if (effOpen > 0.03) {
+      const glX = glitch > 0.25 ? (Math.random() - 0.5) * glitch * 8 * dpr : 0;
+      const ix = cx + gx * S * 0.035 + glX;
+      const iy = cy + gy * S * 0.014;
+      const irisR = S * (0.118 + subS * 0.014);
+
       ctx.save();
-      eyePath(ctx, cx, cy, halfW, curOpenH);
+      eyeClip(ctx, cx, cy, halfW, upH, loH);
       ctx.clip();
 
-      const irisR = S * (0.132 + subS * 0.018);
-      // Fond sombre intérieur + fines fibres radiales
-      ctx.fillStyle = '#090203';
-      ctx.fillRect(cx - halfW, cy - maxOpenH * 1.3, halfW * 2, maxOpenH * 2.6);
+      // Sclérotique sombre minimaliste + fines stries radiales
+      ctx.fillStyle = '#070102';
+      ctx.fillRect(cx - halfW, cy - S * 0.25, halfW * 2, S * 0.5);
 
       ctx.strokeStyle = DK;
-      ctx.lineWidth = Math.max(0.8, 0.85 * dpr);
-      for (let i = 0; i < 36; i++) {
-        const a = (i / 36) * Math.PI * 2;
+      ctx.lineWidth = Math.max(0.7, 0.75 * dpr);
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(cx + gx + Math.cos(a) * (irisR * 0.92), cy + Math.sin(a) * (irisR * 0.92));
-        ctx.lineTo(cx + gx + Math.cos(a) * (halfW * 0.95), cy + Math.sin(a) * (halfW * 0.95));
+        ctx.moveTo(ix + Math.cos(a) * irisR * 0.96, iy + Math.sin(a) * irisR * 0.96);
+        ctx.lineTo(ix + Math.cos(a) * halfW, iy + Math.sin(a) * halfW);
         ctx.stroke();
       }
 
-      // Disque de l'iris
+      // Contour de l'iris
       ctx.beginPath();
-      ctx.arc(cx + gx, cy, irisR, 0, Math.PI * 2);
+      ctx.arc(ix, iy, irisR, 0, Math.PI * 2);
       ctx.fillStyle = BG;
       ctx.fill();
       ctx.strokeStyle = RD;
-      ctx.lineWidth = Math.max(1, 1.3 * dpr);
+      ctx.lineWidth = Math.max(1, 1.2 * dpr);
       ctx.stroke();
 
-      if (fxType === 0) {
-        // Spirale fine logarithmique
-        ctx.strokeStyle = HI;
-        ctx.lineWidth = Math.max(1, 1.6 * dpr);
-        for (let arm = 0; arm < 2; arm++) {
-          ctx.beginPath();
-          const a0 = spPh + arm * Math.PI;
-          for (let t = 0; t <= 1; t += 0.016) {
-            const rr = t * irisR * 0.94;
-            const aa = a0 + t * Math.PI * 5.2;
-            const px = cx + gx + Math.cos(aa) * rr;
-            const py = cy + Math.sin(aa) * rr;
-            if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-          }
-          ctx.stroke();
-        }
-      } else if (fxType === 1) {
-        // Anneaux concentriques fins qui pulsent
-        const cnt = 6;
-        for (let i = 0; i < cnt; i++) {
-          const ph = ((rgPh * 0.18 + i / cnt) % 1);
-          const rr = Math.max(1, ph * irisR);
-          ctx.strokeStyle = ph > 0.72 ? DK : (ph > 0.35 ? RD : HI);
-          ctx.lineWidth = Math.max(0.9, (1.8 - ph) * dpr);
-          ctx.beginPath();
-          ctx.arc(cx + gx, cy, rr, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      } else {
-        // Pupille losange prédateur + anneau fin
-        const slH = irisR * (0.78 + subS * 0.14);
-        const slW = irisR * (0.16 + subS * 0.16);
-        ctx.strokeStyle = RD;
-        ctx.lineWidth = Math.max(1, 1.1 * dpr);
+      // Anneau normal fin + pupille réactive
+      const pR = irisR * (0.28 + subS * 0.14) * (1 - fxBlend * 0.6);
+      if (fxBlend < 0.96) {
+        ctx.save();
+        ctx.globalAlpha = 1 - fxBlend;
+        ctx.strokeStyle = MD;
+        ctx.lineWidth = Math.max(0.8, 0.9 * dpr);
         ctx.beginPath();
-        ctx.arc(cx + gx, cy, irisR * 0.68, 0, Math.PI * 2);
+        ctx.arc(ix, iy, irisR * 0.66, 0, Math.PI * 2);
         ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(cx + gx, cy - slH);
-        ctx.lineTo(cx + gx + slW, cy);
-        ctx.lineTo(cx + gx, cy + slH);
-        ctx.lineTo(cx + gx - slW, cy);
-        ctx.closePath();
         ctx.fillStyle = BG;
-        ctx.fill();
         ctx.strokeStyle = HI;
-        ctx.lineWidth = Math.max(1.2, 1.8 * dpr);
-        ctx.stroke();
-
-        // Point central fin
+        ctx.lineWidth = Math.max(1, 1.3 * dpr);
         ctx.beginPath();
-        ctx.arc(cx + gx, cy, Math.max(1.5, 2.2 * dpr), 0, Math.PI * 2);
-        ctx.fillStyle = HI;
+        ctx.arc(ix, iy, Math.max(2, pR), 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Effet hypnotique fin (fondu progressif)
+      if (fxBlend > 0.04) {
+        ctx.save();
+        ctx.globalAlpha = fxBlend;
+        if (fxType === 0) {
+          ctx.strokeStyle = HI;
+          ctx.lineWidth = Math.max(0.9, 1.25 * dpr);
+          for (let arm = 0; arm < 2; arm++) {
+            ctx.beginPath();
+            const a0 = spPh + arm * Math.PI;
+            for (let t = 0; t <= 1; t += 0.015) {
+              const rr = t * irisR * 0.95;
+              const aa = a0 + t * Math.PI * 5.4;
+              const px = ix + Math.cos(aa) * rr, py = iy + Math.sin(aa) * rr;
+              if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+          }
+        } else if (fxType === 1) {
+          const cnt = 6;
+          for (let i = 0; i < cnt; i++) {
+            const ph = (rgPh * 0.22 + i / cnt) % 1;
+            const rr = Math.max(1, ph * irisR * 0.96);
+            ctx.strokeStyle = ph > 0.72 ? DK : (ph > 0.35 ? RD : HI);
+            ctx.lineWidth = Math.max(0.8, (1.5 - ph * 0.7) * dpr);
+            ctx.beginPath();
+            ctx.arc(ix, iy, rr, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else {
+          const slH = irisR * (0.80 + subS * 0.14);
+          const slW = irisR * (0.14 + subS * 0.18);
+          ctx.strokeStyle = RD;
+          ctx.lineWidth = Math.max(0.9, 1.0 * dpr);
+          ctx.beginPath();
+          ctx.arc(ix, iy, irisR * 0.72, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(ix, iy - slH); ctx.lineTo(ix + slW, iy);
+          ctx.lineTo(ix, iy + slH); ctx.lineTo(ix - slW, iy);
+          ctx.closePath();
+          ctx.fillStyle = BG; ctx.fill();
+          ctx.strokeStyle = HI;
+          ctx.lineWidth = Math.max(1.0, 1.45 * dpr);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(ix, iy, Math.max(1.2, 1.9 * dpr), 0, Math.PI * 2);
+          ctx.fillStyle = HI; ctx.fill();
+        }
+        ctx.restore();
       }
       ctx.restore();
     }
 
-    // 3) Paupières fines nettes (jamais en rotation)
+    // 3) Paupières chirurgicales fines (jamais en rotation)
     ctx.save();
     ctx.lineCap = 'round';
-    if (openCur < 0.04) {
-      ctx.strokeStyle = RD;
-      ctx.lineWidth = Math.max(1.2, 1.6 * dpr);
-      ctx.beginPath();
-      ctx.moveTo(cx - halfW, cy);
-      ctx.bezierCurveTo(cx - halfW * 0.4, cy + 2 * dpr, cx + halfW * 0.4, cy + 2 * dpr, cx + halfW, cy);
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = HI;
-      ctx.lineWidth = Math.max(1.3, 1.9 * dpr);
-      ctx.beginPath();
-      ctx.moveTo(cx - halfW, cy);
-      ctx.bezierCurveTo(cx - halfW * 0.45, cy - curOpenH * 1.18, cx + halfW * 0.45, cy - curOpenH * 1.18, cx + halfW, cy);
-      ctx.stroke();
-
+    if (effOpen < 0.03) {
       ctx.strokeStyle = RD;
       ctx.lineWidth = Math.max(1, 1.25 * dpr);
       ctx.beginPath();
       ctx.moveTo(cx - halfW, cy);
-      ctx.bezierCurveTo(cx - halfW * 0.45, cy + curOpenH * 1.02, cx + halfW * 0.45, cy + curOpenH * 1.02, cx + halfW, cy);
+      ctx.bezierCurveTo(cx - halfW * 0.35, cy + 1.5 * dpr, cx + halfW * 0.35, cy + 1.5 * dpr, cx + halfW, cy);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = HI;
+      ctx.lineWidth = Math.max(1.1, 1.45 * dpr);
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, cy);
+      ctx.bezierCurveTo(cx - halfW * 0.42, cy - upH, cx + halfW * 0.42, cy - upH, cx + halfW, cy);
       ctx.stroke();
 
-      // Fins traits gravés autour de l'œil
+      ctx.strokeStyle = RD;
+      ctx.lineWidth = Math.max(0.9, 1.05 * dpr);
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, cy);
+      ctx.bezierCurveTo(cx - halfW * 0.42, cy + loH, cx + halfW * 0.42, cy + loH, cx + halfW, cy);
+      ctx.stroke();
+
+      // Fins cils géométriques
       ctx.strokeStyle = MD;
-      ctx.lineWidth = Math.max(0.8, 0.9 * dpr);
-      for (let i = -5; i <= 5; i++) {
-        const t = (i / 6) * 0.85;
+      ctx.lineWidth = Math.max(0.7, 0.8 * dpr);
+      for (let i = -6; i <= 6; i++) {
+        const t = (i / 7) * 0.88;
         const px = cx + t * halfW;
-        const arch = Math.pow(Math.max(0, 1 - t * t), 0.72);
-        const pyTop = cy - curOpenH * 0.98 * arch;
-        const lash = (0.018 + (1 - Math.abs(t)) * 0.024) * S * openCur;
-        const ang = -Math.PI / 2 + t * 0.65;
+        const pyTop = cy - (1 - t * t) * upH * 0.76;
+        const lash = (0.015 + (1 - Math.abs(t)) * 0.022) * S * effOpen;
+        const ang = -Math.PI / 2 + t * 0.6;
         ctx.beginPath();
-        ctx.moveTo(px, pyTop - 2 * dpr);
-        ctx.lineTo(px + Math.cos(ang) * lash, pyTop - 2 * dpr + Math.sin(ang) * lash);
+        ctx.moveTo(px, pyTop - 1 * dpr);
+        ctx.lineTo(px + Math.cos(ang) * lash, pyTop - 1 * dpr + Math.sin(ang) * lash);
         ctx.stroke();
       }
     }
@@ -5536,15 +5586,15 @@ window._dsChord = function (wave, deg) {
 
   function mount() {
     const host = ensureHost();
-    if (!host || host.dataset.dsFineEye === '1') return;
-    host.dataset.dsFineEye = '1';
+    if (!host || host.dataset.dsFineV221 === '1') return;
+    host.dataset.dsFineV221 = '1';
     host.style.cssText = (host.style.cssText || '') + ';background:#000;flex-direction:column;overflow:hidden;border-top:1px solid #2a0d10;box-sizing:border-box;';
     host.innerHTML = '';
 
     // Barre mute MEL | 808 | BEAT | WAVE | FX
     const trkBar = document.createElement('div');
     trkBar.id = 'dsVisMuteBar';
-    trkBar.style.cssText = 'display:flex;width:100%;background:#050304;border-bottom:1px solid #2a0d10;flex-shrink:0;';
+    trkBar.style.cssText = 'display:flex;width:100%;background:#050304;border-bottom:1px solid #2a0d10;flex-shrink:0;z-index:2;';
     const tBtns = {};
     TRACKS.forEach((id) => {
       const b = document.createElement('button');
@@ -5569,22 +5619,33 @@ window._dsChord = function (wave, deg) {
     }
     paintTrks(); host.appendChild(trkBar);
 
+    // Wrapper verrouillé: empêche le canvas DPR de repousser le layout
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:relative;flex:1;min-height:0;width:100%;overflow:hidden;background:#000;';
     const cv = document.createElement('canvas');
     cv.id = 'dsEyeCanvas';
-    cv.style.cssText = 'width:100%;flex:1;display:block;background:#000;';
-    cv.onclick = () => { blink(performance.now(), true); nextHypno(performance.now()); };
-    host.appendChild(cv);
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;background:#000;';
+    cv.onclick = () => {
+      const now = performance.now();
+      triggerBlink(now, true);
+      pickNextFx();
+      stage = 'HYPNO'; stageStart = now;
+    };
+    wrap.appendChild(cv);
+    host.appendChild(wrap);
 
+    // Barre mode
     const bar = document.createElement('div');
-    bar.style.cssText = 'display:flex;width:100%;background:#050304;border-top:1px solid #2a0d10;flex-shrink:0;';
+    bar.style.cssText = 'display:flex;width:100%;background:#050304;border-top:1px solid #2a0d10;flex-shrink:0;z-index:2;';
     const mBtns = {};
     ['AUTO', 'BLINK', 'CLOSE', 'OPEN', 'HYPNO'].forEach((m) => {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = m;
       b.style.cssText = 'flex:1;height:36px;border:0;border-right:1px solid #1f0a0a;background:transparent;font:700 9px monospace;letter-spacing:.1em;';
       b.onclick = () => {
-        if (m === 'BLINK') { blink(performance.now(), true); return; }
-        if (m === 'HYPNO') { window._dsVisMode = 'OPEN'; nextHypno(performance.now()); blink(performance.now(), false); paintMode(); return; }
+        const now = performance.now();
+        if (m === 'BLINK') { triggerBlink(now, true); return; }
+        if (m === 'HYPNO') { window._dsVisMode = 'OPEN'; pickNextFx(); stage = 'HYPNO'; stageStart = now; paintMode(); return; }
         window._dsVisMode = m; paintMode();
       };
       mBtns[m] = b; bar.appendChild(b);
@@ -5604,11 +5665,12 @@ window._dsChord = function (wave, deg) {
       if (h && h.style.display !== 'none') {
         paintTrks();
         const dpr = Math.min(2.5, window.devicePixelRatio || 1);
-        const r = cv.getBoundingClientRect();
+        const r = wrap.getBoundingClientRect();
         const w = Math.max(200, Math.floor(r.width * dpr));
         const hh = Math.max(200, Math.floor(r.height * dpr));
         if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
 
+        // Audio FFT + lissage spectre circulaire
         let sub = 0, mid = 0, hi = 0;
         const an = window._dsAnalyser;
         if (an && an.frequencyBinCount) {
@@ -5617,48 +5679,102 @@ window._dsChord = function (wave, deg) {
           const n = freqData.length;
           for (let i = 0; i < Math.min(8, n); i++) sub += freqData[i];
           sub /= (Math.min(8, n) * 255);
-          for (let i = 12; i < Math.min(64, n); i++) mid += freqData[i];
-          mid /= (Math.max(1, Math.min(64, n) - 12) * 255);
-          for (let i = 64; i < Math.min(180, n); i++) hi += freqData[i];
-          hi /= (Math.max(1, Math.min(180, n) - 64) * 255);
-        }
-        subS += (sub - subS) * 0.25;
-        midS += (mid - midS) * 0.18;
-        if (hi > 0.34) glitch = Math.min(1, hi * 1.35);
-        glitch *= 0.74;
-        spPh += 0.045 + midS * 0.22;
-        rgPh += 0.04 + subS * 0.25;
+          for (let i = 10; i < Math.min(64, n); i++) mid += freqData[i];
+          mid /= (Math.max(1, Math.min(64, n) - 10) * 255);
+          for (let i = 64; i < Math.min(200, n); i++) hi += freqData[i];
+          hi /= (Math.max(1, Math.min(200, n) - 64) * 255);
 
-        const sec = detectSection();
-        openTarget = sec === 'CLOSE' ? 0 : 1;
-
-        if (blinkPhase === 0) {
-          openCur += (openTarget - openCur) * (openTarget > openCur ? 0.08 : 0.11);
-          if (openTarget > 0.5 && now >= nextBlinkAt) {
-            blink(now, true);
-            nextBlinkAt = now + 1900 + Math.random() * 2400;
+          const half = specSmooth.length >> 1;
+          for (let i = 0; i < half; i++) {
+            const bi = Math.min(n - 1, Math.floor(Math.pow(i / half, 1.55) * Math.min(200, n)));
+            const val = freqData[bi] / 255;
+            specSmooth[i] += (val - specSmooth[i]) * 0.34;
+            specSmooth[specSmooth.length - 1 - i] = specSmooth[i];
           }
-          if (openTarget > 0.5 && now >= nextFxAt) {
-            cycleStep++;
-            if (cycleStep >= maxFx) {
-              cycleStep = 0; maxFx = 2 + (Math.random() < 0.5 ? 1 : 0);
-              blink(now, false); nextHypno(now);
-            } else nextHypno(now);
+        } else {
+          for (let i = 0; i < specSmooth.length; i++) specSmooth[i] *= 0.88;
+        }
+        subS += (sub - subS) * 0.28;
+        midS += (mid - midS) * 0.2;
+        hiS += (hi - hiS) * 0.25;
+        if (hi > 0.35) glitch = Math.min(1, hi * 1.25);
+        glitch *= 0.72;
+        spPh += 0.04 + midS * 0.22;
+        rgPh += 0.04 + subS * 0.24;
+
+        // Machine d'état humaine
+        const sec = detectSection();
+        const el = now - stageStart;
+        if (sec === 'CLOSE') {
+          if (stage !== 'CLOSED' && stage !== 'CLOSING') { stage = 'CLOSING'; stageStart = now; }
+        } else if (stage === 'CLOSED') {
+          stage = 'OPENING'; stageStart = now; hypnoCount = 0; maxHypno = 2 + (Math.random() < 0.5 ? 1 : 0);
+        }
+
+        if (stage === 'CLOSED') {
+          openCur = 0; fxBlend *= 0.9;
+        } else if (stage === 'OPENING') {
+          const p = Math.min(1, el / 650);
+          openCur = easeOutCubic(p); fxBlend *= 0.9;
+          if (p >= 1) { stage = 'GAZE'; stageStart = now; }
+        } else if (stage === 'GAZE') {
+          openCur = 1; fxBlend += (0 - fxBlend) * 0.08;
+          if (el > 1900 + Math.random() * 1000) {
+            pickNextFx(); stage = 'HYPNO'; stageStart = now;
+          }
+        } else if (stage === 'HYPNO') {
+          openCur = 1; fxBlend += (1 - fxBlend) * 0.09;
+          if (el > 2800) {
+            hypnoCount++;
+            if (hypnoCount >= maxHypno) {
+              stage = 'CLOSING'; stageStart = now;
+            } else {
+              triggerBlink(now, false);
+              pickNextFx();
+              stageStart = now;
+            }
+          }
+        } else if (stage === 'CLOSING') {
+          const p = Math.min(1, el / 440);
+          openCur = 1 - easeInOut(p);
+          fxBlend *= 0.85;
+          if (p >= 1) {
+            openCur = 0;
+            stage = 'CLOSED';
+            stageStart = now;
+          }
+        }
+
+        // Clignotements humains
+        if (blinkPhase === 0) {
+          blinkVal = 0;
+          if (stage !== 'CLOSED' && stage !== 'CLOSING' && now >= nextBlinkAt) {
+            triggerBlink(now, true);
+            nextBlinkAt = now + 1800 + Math.random() * 2400;
           }
         } else if (blinkPhase === 1) {
-          const p = Math.min(1, (now - blinkStart) / closeMs);
-          openCur = 1 - p;
-          if (p >= 1) { blinkPhase = 2; blinkStart = now; }
+          const p = Math.min(1, (now - blinkT) / closeMs);
+          blinkVal = p;
+          if (p >= 1) { blinkPhase = 2; blinkT = now; }
         } else {
-          const p = Math.min(1, (now - blinkStart) / openMs);
-          openCur = p * openTarget;
+          const p = Math.min(1, (now - blinkT) / openMs);
+          blinkVal = 1 - easeOutCubic(p);
           if (p >= 1) {
-            blinkPhase = 0;
-            if (dblBlink) { dblBlink = false; setTimeout(() => blink(performance.now(), false), 95); }
+            blinkPhase = 0; blinkVal = 0;
+            if (dblBlink) { dblBlink = false; setTimeout(() => triggerBlink(performance.now(), false), 85); }
           }
         }
 
-        drawEye(ctx, w, hh, dpr);
+        // Micro-saccades naturelles du regard
+        if (now >= nextGazeAt) {
+          if (Math.random() < 0.45) { gxT = 0; gyT = 0; }
+          else { gxT = (Math.random() - 0.5) * 1.4; gyT = (Math.random() - 0.5) * 0.7; }
+          nextGazeAt = now + 900 + Math.random() * 1600;
+        }
+        gx += (gxT - gx) * 0.16;
+        gy += (gyT - gy) * 0.16;
+
+        drawScene(ctx, w, hh, dpr, now);
       }
       requestAnimationFrame(loop);
     }
