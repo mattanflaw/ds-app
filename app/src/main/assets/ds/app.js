@@ -2579,7 +2579,8 @@ function tickLiveMonitor() {
       }
       const metaEl = document.getElementById('rtMeta');
       if (metaEl) {
-        metaEl.textContent = '808: ' + bassNote + ' · ' + (st.bpm || 120) + ' BPM · ' + ((st.melCfg && st.melCfg.inst) || 'FLUTE');
+        const _kLbl = (st.key && st.key.name) ? st.key.name.split(' ')[0] : '—';
+        metaEl.textContent = _kLbl + ' · ' + (st.bpm || 120) + ' BPM · 808: ' + bassNote + ' · ' + ((st.melCfg && st.melCfg.inst) || 'FLUTE');
       }
 
       const curM = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
@@ -4912,4 +4913,97 @@ window._dsChord = function (wave, deg) {
   }
   setTimeout(reorganizeMain, 900);
   setTimeout(reorganizeMain, 1800);
+})();
+
+
+// === DS-LAYOUT v2.01 : 1 seul HUD LIVE + hiérarchie compacte MAIN (favoris intacts) ===
+(function () {
+  if (!document.getElementById('dsLayoutV201Css')) {
+    const stEl = document.createElement('style');
+    stEl.id = 'dsLayoutV201Css';
+    stEl.textContent =
+      '#dsNowPlaying, #dsNowPlaying * { border-radius: 0 !important; }' +
+      '#dsUnifiedHub, #dsUnifiedHub * { border-radius: 0 !important; }' +
+      '#dsUnifiedHub .uh-gen { height: 36px !important; min-height: 36px !important; padding: 0 10px !important; border: 1px solid #991b1b !important; background: #120406 !important; color: #f8fafc !important; font: 700 10px monospace !important; letter-spacing: 0.14em !important; }' +
+      '#dsUnifiedHub .uh-gen:active { background: #3b0a0e !important; }' +
+      '#dsUnifiedHub button { border-color: #3b0e12 !important; }' +
+      '#dsMfRow { margin: 5px 0 !important; }' +
+      '#dsNowPlaying #rtStepRow { margin-top: 4px !important; }';
+    document.head.appendChild(stEl);
+  }
+
+  function consolidateMain() {
+    try {
+      const home = document.getElementById('dsNowPlaying');
+      const mfRow = document.getElementById('dsMfRow');
+      const hub = document.getElementById('dsUnifiedHub');
+      const mixBtn = document.getElementById('dsOpenMixerBtn');
+      const mixRow = mixBtn ? mixBtn.parentElement : null;
+
+      // A. Masquer uniquement le 2e bandeau statique ("EN LECTURE" / "EN PAUSE") dans #dsNowPlaying
+      if (home) {
+        Array.from(home.children).forEach((child) => {
+          if (child.id === 'dsMfRow' || child.id === 'dsUnifiedHub' || child.id === 'dsGenDockV2' || child === mixRow) return;
+          if (child.querySelector && (child.querySelector('#rtLeds') || child.querySelector('#rtStepRow'))) return;
+          const txt = (child.textContent || '');
+          if (txt.includes('EN LECTURE') || txt.includes('EN PAUSE')) {
+            child.style.display = 'none';
+          }
+        });
+      }
+
+      if (!mfRow || !hub) return;
+      const parent = mfRow.parentElement;
+      if (!parent) return;
+
+      // B. Masquer uniquement la liste doublon du haut (lignes avec data-lock sans bouton reload)
+      parent.querySelectorAll('[data-lock]').forEach((btn) => {
+        if (hub.contains(btn) || mfRow.contains(btn)) return;
+        const row = btn.closest('div');
+        if (row && row.parentElement && !row.querySelector('[data-reload]')) {
+          row.style.display = 'none';
+        }
+      });
+
+      // C. Deplacer [MEMPHIS | MAJESTY] + > ./GEN juste au-dessus de la grille 2x2 (sans cloner)
+      const genBtn = hub.querySelector('.uh-gen');
+      const styleRow = hub.querySelector('.uh-styles, [data-style-row]') || (genBtn ? genBtn.previousElementSibling : null);
+
+      let genDock = document.getElementById('dsGenDockV2');
+      if (!genDock) {
+        genDock = document.createElement('div');
+        genDock.id = 'dsGenDockV2';
+        genDock.style.cssText = 'display:flex;flex-direction:column;gap:5px;margin:4px 0 6px;';
+        parent.insertBefore(genDock, mfRow);
+      } else if (genDock.nextElementSibling !== mfRow) {
+        parent.insertBefore(genDock, mfRow);
+      }
+
+      if (styleRow && styleRow !== genBtn && styleRow.parentElement !== genDock && !styleRow.classList.contains('uh-list')) {
+        genDock.appendChild(styleRow);
+      }
+      if (genBtn && genBtn.parentElement !== genDock) {
+        genDock.appendChild(genBtn);
+      }
+
+      // D. Placer MIXER | LIB | ★ 4 juste sous MF GEN, puis la liste unique des 5 pistes (#dsUnifiedHub)
+      if (mixRow && mixRow.previousElementSibling !== mfRow && mfRow.parentElement === parent) {
+        mfRow.after(mixRow);
+      }
+      if (mixRow && mixRow.parentElement === parent && hub.previousElementSibling !== mixRow) {
+        mixRow.after(hub);
+      }
+    } catch (_) {}
+  }
+
+  if (typeof renderNowPlayingHome === 'function' && !window._dsLayoutV201Hooked) {
+    window._dsLayoutV201Hooked = true;
+    const _origR = renderNowPlayingHome;
+    renderNowPlayingHome = function () {
+      _origR.apply(this, arguments);
+      consolidateMain();
+    };
+  }
+  setTimeout(consolidateMain, 800);
+  setTimeout(consolidateMain, 1600);
 })();
