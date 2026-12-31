@@ -568,7 +568,7 @@ function schedule(sIdx, t, bNum) {
         const tm = Math.max(ctx ? ctx.currentTime + 0.004 : 0, t + hJitter(8) + strum * hAmt());
         const _melSecBoost = (isIntro || light || /break|bridge|outro/i.test(sec.name)) ? 2.65 : 1.0;
         const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVel * _melSecBoost), 0.14);
-        if (eng.melInst) eng.melInst((st.melCfg && ['PIANO', 'FLUTE'].includes(st.melCfg.inst)) ? st.melCfg.inst : 'FLUTE', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
+        if (eng.melInst) eng.melInst((st.melCfg && st.melCfg.inst) || 'FLUTE', tm, freq, dark, vg); else eng.bell(tm, freq, dark, vg);
       };
       pv(f, 1.0, 0);
       if (sIdx === 0 && f > 180) pv(f * 0.5, 0.22, 0.012); // ombre octave grave
@@ -1077,19 +1077,22 @@ window.dsExportAudio = async function (customName) {
             }
           }
           if (audible('MEL') && (!half || sIdx % 2 === 0)) {
-            const d = cM.deg.at(half ? sIdx / 2 : sIdx);
-            if (d >= 0) {
+            const _dRawE = cM.deg.at(half ? sIdx / 2 : sIdx);
+            if (_dRawE >= 0) {
               const mul = half ? 2 : 4, sc = st.key.sc;
+              const _HME = window.getBarHarmony(c8, bNum);
+              const d = (sIdx === 0 || sIdx === 8) ? window.snapDegToChord(_dRawE, _HME.chordDegs, sc.length) : _dRawE;
               const f = semi(st.key.root * mul, sc.at(d % sc.length));
               const inst = (st.melCfg && st.melCfg.inst) || 'FLUTE';
               const mVelE = (sIdx === 0 ? 1.0 : (sIdx % 4 === 0 ? 0.86 : 0.72));
               const pv = (freq, g, strum = 0) => {
                 const tm = Math.max(0, t + hJitter(8) + strum * hAmt());
-                const _melSecBoostE = (false || false || /outro/i.test('')) ? 1.45 : 1.0;
-              const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVelE * _melSecBoostE), 0.14);
-                const _melExpBoost = (isIntroE || light || /break|bridge|outro/i.test(sec.name)) ? 2.65 : 1.0; if (oe.melInst) oe.melInst((st.melCfg && st.melCfg.inst) || 'FLUTE', tm, freq, dark, Math.min(1.65, vg * _melExpBoost)); else oe.bell(tm, freq, dark, vg);
+                const _melSecBoostE = (isIntroE || light || /break|bridge|outro/i.test(sec.name)) ? 2.65 : 1.0;
+                const vg = hVel(Math.min(1.5, st.vol.MEL * g * mVelE * _melSecBoostE), 0.14);
+                if (oe.melInst) oe.melInst(inst, tm, freq, dark, vg); else oe.bell(tm, freq, dark, vg);
               };
               pv(f, 1.0, 0);
+              if (sIdx === 0 && f > 180) pv(f * 0.5, 0.22, 0.012); // meme ombre octave grave qu'en live
               const playMode = st.melCfg ? st.melCfg.play : 'SEUL';
               const inv = st.melCfg ? st.melCfg.inv : 0;
               const _raw3e = d + 2 + inv;
