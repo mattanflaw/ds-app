@@ -4947,7 +4947,8 @@ window._dsChord = function (wave, deg) {
           if (child.querySelector && (child.querySelector('#rtLeds') || child.querySelector('#rtStepRow'))) return;
           const txt = (child.textContent || '');
           if (txt.includes('EN LECTURE') || txt.includes('EN PAUSE')) {
-            child.style.display = 'none';
+            child.style.display = '';
+            child.dataset.dsHeroCard = '1';
           }
         });
       }
@@ -5006,4 +5007,113 @@ window._dsChord = function (wave, deg) {
   }
   setTimeout(consolidateMain, 800);
   setTimeout(consolidateMain, 1600);
+})();
+
+
+// === DS-HERO-LIVE v2.02 : fusion 1 seule grande carte Bbm + voyants LEDs + barres 100% LIVE ===
+(function () {
+  function syncHeroLive() {
+    try {
+      const home = document.getElementById('dsNowPlaying');
+      if (!home) return;
+
+      const rtLeds = home.querySelector('#rtLeds');
+      const rtStepRow = home.querySelector('#rtStepRow');
+      const hero = home.querySelector('[data-ds-hero-card="1"]') ||
+        Array.from(home.children).find((c) => {
+          const t = c.textContent || '';
+          return !c.querySelector('#rtLeds') && (t.includes('EN LECTURE') || t.includes('EN PAUSE') || t.includes('● LIVE'));
+        });
+      if (!hero) return;
+      hero.dataset.dsHeroCard = '1';
+
+      // Trouver l'ancien bandeau live du haut (celui qui contient #rtLeds) pour y lire les infos live
+      const rtBox = rtLeds ? rtLeds.closest('div[style*="border"], div') : null;
+      let liveStatus = '', liveMeta = '';
+      if (rtBox) {
+        const parentBox = rtLeds.parentElement;
+        if (parentBox) {
+          Array.from(parentBox.querySelectorAll('span, div')).forEach((el) => {
+            if (el === rtLeds || el === rtStepRow || rtLeds.contains(el) || (rtStepRow && rtStepRow.contains(el))) return;
+            const tx = (el.textContent || '').trim();
+            if (/LIVE|PAUSE/.test(tx) && tx.length < 40 && !liveStatus) liveStatus = tx;
+            if (/808:|BPM/.test(tx) && tx.length < 60 && !liveMeta) liveMeta = tx;
+          });
+          // Deplacer les 6 voyants LEDs directement en bas de la grande carte Bbm (une seule fois)
+          if (!hero.contains(rtLeds)) {
+            rtLeds.style.cssText = (rtLeds.style.cssText || '') + ';margin-top:8px;padding-top:6px;border-top:1px solid #2a0d10;';
+            hero.appendChild(rtLeds);
+          }
+          // Masquer le bandeau du haut devenu vide/doublon
+          if (parentBox !== hero && parentBox.id !== 'dsNowPlaying') {
+            parentBox.style.display = 'none';
+          }
+        }
+      }
+
+      // Mettre a jour les textes de la grande carte en direct
+      if (liveStatus) {
+        const stNodes = hero.querySelectorAll('span, div');
+        for (let i = 0; i < stNodes.length; i++) {
+          const n = stNodes[i];
+          if (n.children.length > 0 || rtLeds && rtLeds.contains(n)) continue;
+          const t = (n.textContent || '').trim();
+          if (t.includes('EN LECTURE') || t.includes('EN PAUSE') || t.includes('● LIVE') || t.includes('○ PAUSE')) {
+            if (n.textContent !== liveStatus) n.textContent = liveStatus;
+            n.style.color = liveStatus.includes('LIVE') ? '#ef4444' : '#94a3b8';
+            break;
+          }
+        }
+      }
+      if (liveMeta) {
+        const mNodes = hero.querySelectorAll('span, div');
+        for (let i = 0; i < mNodes.length; i++) {
+          const n = mNodes[i];
+          if (n.children.length > 0 || rtLeds && rtLeds.contains(n)) continue;
+          const t = (n.textContent || '').trim();
+          if (t.includes('BPM')) {
+            if (n.textContent !== liveMeta) n.textContent = liveMeta;
+            break;
+          }
+        }
+      }
+
+      // Synchroniser les grandes barres rouges de la carte sur le step actif de #rtStepRow
+      if (rtStepRow && rtStepRow.children && rtStepRow.children.length >= 16) {
+        let activeIdx = -1;
+        for (let i = 0; i < rtStepRow.children.length; i++) {
+          const bg = (rtStepRow.children[i].style.background || rtStepRow.children[i].style.backgroundColor || '').toLowerCase();
+          if (bg.includes('239') || bg.includes('220') || bg.includes('ef4444') || bg.includes('dc2626') || bg.includes('255')) {
+            activeIdx = i;
+            break;
+          }
+        }
+        // Trouver la rangee des grandes barres dans hero (flex row de >= 8 enfants sans texte)
+        const barRows = Array.from(hero.querySelectorAll('div')).filter((d) => {
+          if (rtLeds && (d === rtLeds || rtLeds.contains(d))) return false;
+          return d.children.length >= 8 && d.children.length <= 16 && (d.textContent || '').trim() === '';
+        });
+        if (barRows.length) {
+          const br = barRows[0];
+          for (let i = 0; i < br.children.length; i++) {
+            const b = br.children[i];
+            const isNow = (activeIdx >= 0 && (i === activeIdx % br.children.length));
+            if (isNow) {
+              b.style.background = '#ef4444';
+              b.style.opacity = '1';
+              b.style.filter = 'brightness(1.25)';
+            } else {
+              b.style.filter = '';
+              b.style.opacity = activeIdx >= 0 ? '0.68' : '0.9';
+            }
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!window._dsHeroLiveTimer) {
+    window._dsHeroLiveTimer = setInterval(syncHeroLive, 70);
+  }
+  setTimeout(syncHeroLive, 400);
 })();
