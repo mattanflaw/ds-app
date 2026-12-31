@@ -2049,7 +2049,7 @@ function renderNowPlayingHome() {
 
   const isAud = (k) => (typeof audible === 'function' ? audible(k) : true);
   const LKS = window._dsLocks || {};
-  const rowHtml = (code, title, badge, active) => {
+  const rowHtml = (code, title, badge, active) => { /* DS-PURGED-ROWHTML */ return '';
     const lk = !!LKS[code];
     return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;' +
       'border:1px solid ' + (lk ? '#dc2626' : (active ? '#3b181f' : '#180c0f')) + ';border-radius:4px;' +
@@ -4843,12 +4843,13 @@ window._dsChord = function (wave, deg) {
 })();
 
 
-// === DS-LAYOUT v2.00 : hiérarchie compacte MAIN (sans toucher à ds_favorites_v1) ===
+// === DS-MAIN-CLEAN v2.03 : 1 seule couche propre (0 doublon cree, 1 grande carte Bbm LIVE) ===
 (function () {
-  if (!document.getElementById('dsLayoutV2Css')) {
+  if (!document.getElementById('dsMainCleanV203Css')) {
     const stEl = document.createElement('style');
-    stEl.id = 'dsLayoutV2Css';
+    stEl.id = 'dsMainCleanV203Css';
     stEl.textContent =
+      '#dsNowPlaying, #dsNowPlaying * { border-radius: 0 !important; }' +
       '#dsUnifiedHub, #dsUnifiedHub * { border-radius: 0 !important; }' +
       '#dsUnifiedHub .uh-gen { height: 36px !important; min-height: 36px !important; padding: 0 10px !important; border: 1px solid #991b1b !important; background: #120406 !important; color: #f8fafc !important; font: 700 10px monospace !important; letter-spacing: 0.14em !important; }' +
       '#dsUnifiedHub .uh-gen:active { background: #3b0a0e !important; }' +
@@ -4857,206 +4858,72 @@ window._dsChord = function (wave, deg) {
     document.head.appendChild(stEl);
   }
 
-  function reorganizeMain() {
-    try {
-      const mfRow = document.getElementById('dsMfRow');
-      const hub = document.getElementById('dsUnifiedHub');
-      const mixBtn = document.getElementById('dsOpenMixerBtn');
-      const mixRow = mixBtn ? mixBtn.parentElement : null;
-      if (!mfRow || !hub) return;
-      const parent = mfRow.parentElement;
-      if (!parent) return;
-
-      parent.querySelectorAll('[data-lock]').forEach((btn) => {
-        if (hub.contains(btn) || mfRow.contains(btn)) return;
-        const row = btn.closest('div');
-        if (row && row.parentElement && !row.querySelector('[data-reload]')) {
-          row.style.display = 'none';
-        }
-      });
-
-      const genBtn = hub.querySelector('.uh-gen');
-      const styleRow = hub.querySelector('.uh-styles, [data-style-row]') || (genBtn ? genBtn.previousElementSibling : null);
-
-      let genDock = document.getElementById('dsGenDockV2');
-      if (!genDock) {
-        genDock = document.createElement('div');
-        genDock.id = 'dsGenDockV2';
-        genDock.style.cssText = 'display:flex;flex-direction:column;gap:5px;margin:4px 0 6px;';
-        parent.insertBefore(genDock, mfRow);
-      } else if (genDock.nextElementSibling !== mfRow) {
-        parent.insertBefore(genDock, mfRow);
-      }
-
-      if (styleRow && styleRow !== genBtn && styleRow.parentElement !== genDock && !styleRow.classList.contains('uh-list')) {
-        genDock.appendChild(styleRow);
-      }
-      if (genBtn && genBtn.parentElement !== genDock) {
-        genDock.appendChild(genBtn);
-      }
-      if (mixRow && mixRow.previousElementSibling !== mfRow && mfRow.parentElement === parent) {
-        mfRow.after(mixRow);
-      }
-      if (mixRow && mixRow.parentElement === parent && hub.previousElementSibling !== mixRow) {
-        mixRow.after(hub);
-      }
-    } catch (_) {}
-  }
-
-  if (typeof renderNowPlayingHome === 'function' && !window._dsLayoutV2Hooked) {
-    window._dsLayoutV2Hooked = true;
-    const _origR = renderNowPlayingHome;
-    renderNowPlayingHome = function () {
-      _origR.apply(this, arguments);
-      reorganizeMain();
-    };
-  }
-  setTimeout(reorganizeMain, 900);
-  setTimeout(reorganizeMain, 1800);
-})();
-
-
-// === DS-LAYOUT v2.01 : 1 seul HUD LIVE + hiérarchie compacte MAIN (favoris intacts) ===
-(function () {
-  if (!document.getElementById('dsLayoutV201Css')) {
-    const stEl = document.createElement('style');
-    stEl.id = 'dsLayoutV201Css';
-    stEl.textContent =
-      '#dsNowPlaying, #dsNowPlaying * { border-radius: 0 !important; }' +
-      '#dsUnifiedHub, #dsUnifiedHub * { border-radius: 0 !important; }' +
-      '#dsUnifiedHub .uh-gen { height: 36px !important; min-height: 36px !important; padding: 0 10px !important; border: 1px solid #991b1b !important; background: #120406 !important; color: #f8fafc !important; font: 700 10px monospace !important; letter-spacing: 0.14em !important; }' +
-      '#dsUnifiedHub .uh-gen:active { background: #3b0a0e !important; }' +
-      '#dsUnifiedHub button { border-color: #3b0e12 !important; }' +
-      '#dsMfRow { margin: 5px 0 !important; }' +
-      '#dsNowPlaying #rtStepRow { margin-top: 4px !important; }';
-    document.head.appendChild(stEl);
-  }
-
-  function consolidateMain() {
+  function arrangeMain() {
     try {
       const home = document.getElementById('dsNowPlaying');
       const mfRow = document.getElementById('dsMfRow');
       const hub = document.getElementById('dsUnifiedHub');
       const mixBtn = document.getElementById('dsOpenMixerBtn');
       const mixRow = mixBtn ? mixBtn.parentElement : null;
-
-      // A. Masquer uniquement le 2e bandeau statique ("EN LECTURE" / "EN PAUSE") dans #dsNowPlaying
-      if (home) {
-        Array.from(home.children).forEach((child) => {
-          if (child.id === 'dsMfRow' || child.id === 'dsUnifiedHub' || child.id === 'dsGenDockV2' || child === mixRow) return;
-          if (child.querySelector && (child.querySelector('#rtLeds') || child.querySelector('#rtStepRow'))) return;
-          const txt = (child.textContent || '');
-          if (txt.includes('EN LECTURE') || txt.includes('EN PAUSE')) {
-            child.style.display = '';
-            child.dataset.dsHeroCard = '1';
-          }
-        });
-      }
-
-      if (!mfRow || !hub) return;
+      if (!home || !mfRow || !hub) return;
       const parent = mfRow.parentElement;
       if (!parent) return;
 
-      // B. Masquer uniquement la liste doublon du haut (lignes avec data-lock sans bouton reload)
-      parent.querySelectorAll('[data-lock]').forEach((btn) => {
-        if (hub.contains(btn) || mfRow.contains(btn)) return;
-        const row = btn.closest('div');
-        if (row && row.parentElement && !row.querySelector('[data-reload]')) {
-          row.style.display = 'none';
-        }
-      });
-
-      // C. Deplacer [MEMPHIS | MAJESTY] + > ./GEN juste au-dessus de la grille 2x2 (sans cloner)
+      // Deplacer [MEMPHIS | MAJESTY] + > ./GEN au-dessus de la grille 2x2
       const genBtn = hub.querySelector('.uh-gen');
       const styleRow = hub.querySelector('.uh-styles, [data-style-row]') || (genBtn ? genBtn.previousElementSibling : null);
-
-      let genDock = document.getElementById('dsGenDockV2');
+      let genDock = document.getElementById('dsGenDock');
       if (!genDock) {
         genDock = document.createElement('div');
-        genDock.id = 'dsGenDockV2';
+        genDock.id = 'dsGenDock';
         genDock.style.cssText = 'display:flex;flex-direction:column;gap:5px;margin:4px 0 6px;';
         parent.insertBefore(genDock, mfRow);
       } else if (genDock.nextElementSibling !== mfRow) {
         parent.insertBefore(genDock, mfRow);
       }
-
       if (styleRow && styleRow !== genBtn && styleRow.parentElement !== genDock && !styleRow.classList.contains('uh-list')) {
         genDock.appendChild(styleRow);
       }
-      if (genBtn && genBtn.parentElement !== genDock) {
-        genDock.appendChild(genBtn);
-      }
+      if (genBtn && genBtn.parentElement !== genDock) genDock.appendChild(genBtn);
+      if (mixRow && mixRow.previousElementSibling !== mfRow) mfRow.after(mixRow);
+      if (mixRow && hub.previousElementSibling !== mixRow) mixRow.after(hub);
 
-      // D. Placer MIXER | LIB | ★ 4 juste sous MF GEN, puis la liste unique des 5 pistes (#dsUnifiedHub)
-      if (mixRow && mixRow.previousElementSibling !== mfRow && mfRow.parentElement === parent) {
-        mfRow.after(mixRow);
-      }
-      if (mixRow && mixRow.parentElement === parent && hub.previousElementSibling !== mixRow) {
-        mixRow.after(hub);
-      }
+      // Supprimer physiquement l'ancien #dsTermPanel du DOM s'il existe
+      const deadTerm = document.getElementById('dsTermPanel');
+      if (deadTerm) deadTerm.remove();
     } catch (_) {}
   }
 
-  if (typeof renderNowPlayingHome === 'function' && !window._dsLayoutV201Hooked) {
-    window._dsLayoutV201Hooked = true;
-    const _origR = renderNowPlayingHome;
-    renderNowPlayingHome = function () {
-      _origR.apply(this, arguments);
-      consolidateMain();
-    };
-  }
-  setTimeout(consolidateMain, 800);
-  setTimeout(consolidateMain, 1600);
-})();
-
-
-// === DS-HERO-LIVE v2.02 : fusion 1 seule grande carte Bbm + voyants LEDs + barres 100% LIVE ===
-(function () {
   function syncHeroLive() {
     try {
       const home = document.getElementById('dsNowPlaying');
       if (!home) return;
-
       const rtLeds = home.querySelector('#rtLeds');
       const rtStepRow = home.querySelector('#rtStepRow');
-      const hero = home.querySelector('[data-ds-hero-card="1"]') ||
-        Array.from(home.children).find((c) => {
-          const t = c.textContent || '';
-          return !c.querySelector('#rtLeds') && (t.includes('EN LECTURE') || t.includes('EN PAUSE') || t.includes('● LIVE'));
-        });
+      const hero = Array.from(home.children).find((c) => {
+        const t = c.textContent || '';
+        return (t.includes('EN LECTURE') || t.includes('EN PAUSE') || t.includes('● LIVE') || t.includes('○ PAUSE')) && c.querySelectorAll('div').length >= 10;
+      });
       if (!hero) return;
-      hero.dataset.dsHeroCard = '1';
 
-      // Trouver l'ancien bandeau live du haut (celui qui contient #rtLeds) pour y lire les infos live
-      const rtBox = rtLeds ? rtLeds.closest('div[style*="border"], div') : null;
+      // Recuperer les textes live depuis le bandeau d'origine avant de deplacer #rtLeds
       let liveStatus = '', liveMeta = '';
-      if (rtBox) {
-        const parentBox = rtLeds.parentElement;
-        if (parentBox) {
-          Array.from(parentBox.querySelectorAll('span, div')).forEach((el) => {
-            if (el === rtLeds || el === rtStepRow || rtLeds.contains(el) || (rtStepRow && rtStepRow.contains(el))) return;
-            const tx = (el.textContent || '').trim();
-            if (/LIVE|PAUSE/.test(tx) && tx.length < 40 && !liveStatus) liveStatus = tx;
-            if (/808:|BPM/.test(tx) && tx.length < 60 && !liveMeta) liveMeta = tx;
-          });
-          // Deplacer les 6 voyants LEDs directement en bas de la grande carte Bbm (une seule fois)
-          if (!hero.contains(rtLeds)) {
-            rtLeds.style.cssText = (rtLeds.style.cssText || '') + ';margin-top:8px;padding-top:6px;border-top:1px solid #2a0d10;';
-            hero.appendChild(rtLeds);
-          }
-          // Masquer le bandeau du haut devenu vide/doublon
-          if (parentBox !== hero && parentBox.id !== 'dsNowPlaying') {
-            parentBox.style.display = 'none';
-          }
-        }
+      if (rtLeds && rtLeds.parentElement && rtLeds.parentElement !== hero) {
+        const src = rtLeds.parentElement;
+        src.querySelectorAll('span, div').forEach((el) => {
+          if (el === rtLeds || el === rtStepRow || rtLeds.contains(el) || (rtStepRow && rtStepRow.contains(el))) return;
+          const tx = (el.textContent || '').trim();
+          if (/LIVE|PAUSE/.test(tx) && tx.length < 40 && !liveStatus) liveStatus = tx;
+          if (/808:|BPM/.test(tx) && tx.length < 64 && !liveMeta) liveMeta = tx;
+        });
+        rtLeds.style.cssText = (rtLeds.style.cssText || '') + ';margin-top:8px;padding-top:6px;border-top:1px solid #2a0d10;';
+        hero.appendChild(rtLeds);
+        if (src.id !== 'dsNowPlaying') src.remove();
       }
 
-      // Mettre a jour les textes de la grande carte en direct
       if (liveStatus) {
-        const stNodes = hero.querySelectorAll('span, div');
-        for (let i = 0; i < stNodes.length; i++) {
-          const n = stNodes[i];
-          if (n.children.length > 0 || rtLeds && rtLeds.contains(n)) continue;
+        for (const n of hero.querySelectorAll('span, div')) {
+          if (n.children.length > 0 || (rtLeds && rtLeds.contains(n))) continue;
           const t = (n.textContent || '').trim();
           if (t.includes('EN LECTURE') || t.includes('EN PAUSE') || t.includes('● LIVE') || t.includes('○ PAUSE')) {
             if (n.textContent !== liveStatus) n.textContent = liveStatus;
@@ -5066,54 +4933,43 @@ window._dsChord = function (wave, deg) {
         }
       }
       if (liveMeta) {
-        const mNodes = hero.querySelectorAll('span, div');
-        for (let i = 0; i < mNodes.length; i++) {
-          const n = mNodes[i];
-          if (n.children.length > 0 || rtLeds && rtLeds.contains(n)) continue;
-          const t = (n.textContent || '').trim();
-          if (t.includes('BPM')) {
+        for (const n of hero.querySelectorAll('span, div')) {
+          if (n.children.length > 0 || (rtLeds && rtLeds.contains(n))) continue;
+          if ((n.textContent || '').includes('BPM')) {
             if (n.textContent !== liveMeta) n.textContent = liveMeta;
             break;
           }
         }
       }
 
-      // Synchroniser les grandes barres rouges de la carte sur le step actif de #rtStepRow
-      if (rtStepRow && rtStepRow.children && rtStepRow.children.length >= 16) {
-        let activeIdx = -1;
-        for (let i = 0; i < rtStepRow.children.length; i++) {
-          const bg = (rtStepRow.children[i].style.background || rtStepRow.children[i].style.backgroundColor || '').toLowerCase();
-          if (bg.includes('239') || bg.includes('220') || bg.includes('ef4444') || bg.includes('dc2626') || bg.includes('255')) {
-            activeIdx = i;
-            break;
-          }
-        }
-        // Trouver la rangee des grandes barres dans hero (flex row de >= 8 enfants sans texte)
-        const barRows = Array.from(hero.querySelectorAll('div')).filter((d) => {
-          if (rtLeds && (d === rtLeds || rtLeds.contains(d))) return false;
-          return d.children.length >= 8 && d.children.length <= 16 && (d.textContent || '').trim() === '';
-        });
-        if (barRows.length) {
-          const br = barRows[0];
-          for (let i = 0; i < br.children.length; i++) {
-            const b = br.children[i];
-            const isNow = (activeIdx >= 0 && (i === activeIdx % br.children.length));
-            if (isNow) {
-              b.style.background = '#ef4444';
-              b.style.opacity = '1';
-              b.style.filter = 'brightness(1.25)';
-            } else {
-              b.style.filter = '';
-              b.style.opacity = activeIdx >= 0 ? '0.68' : '0.9';
-            }
-          }
+      // Synchroniser les grandes barres de la carte hero sur le pas audio en cours
+      const barRows = Array.from(hero.querySelectorAll('div')).filter((d) =>
+        !(rtLeds && (d === rtLeds || rtLeds.contains(d))) &&
+        d.children.length >= 8 && d.children.length <= 16 && (d.textContent || '').trim() === ''
+      );
+      if (barRows.length) {
+        const cur = (typeof step !== 'undefined' ? step : -1);
+        const playing = (typeof st !== 'undefined' && !!st.playing);
+        const br = barRows[0];
+        for (let i = 0; i < br.children.length; i++) {
+          const inner = br.children[i].firstElementChild || br.children[i];
+          const isNow = playing && cur >= 0 && (i === cur % br.children.length);
+          inner.style.filter = isNow ? 'brightness(1.4)' : '';
+          inner.style.outline = isNow ? '1px solid #fca5a5' : 'none';
         }
       }
     } catch (_) {}
   }
 
-  if (!window._dsHeroLiveTimer) {
-    window._dsHeroLiveTimer = setInterval(syncHeroLive, 70);
+  if (typeof renderNowPlayingHome === 'function' && !window._dsMainCleanV203) {
+    window._dsMainCleanV203 = true;
+    const _orig = renderNowPlayingHome;
+    renderNowPlayingHome = function () {
+      _orig.apply(this, arguments);
+      arrangeMain();
+      syncHeroLive();
+    };
   }
-  setTimeout(syncHeroLive, 400);
+  if (!window._dsHeroCleanTimer) window._dsHeroCleanTimer = setInterval(syncHeroLive, 65);
+  setTimeout(() => { arrangeMain(); syncHeroLive(); }, 700);
 })();
