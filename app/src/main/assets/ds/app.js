@@ -266,7 +266,7 @@ for (let i = 0; i < 16; i++) {
   ledsEl.appendChild(d);
 }
 
-const audible = (id) => (st.solo.size > 0 ? st.solo.has(id) : !st.mute.has(id));
+const audible = (id) => !(st.vol && st.vol[id] === 0) && (st.solo.size > 0 ? st.solo.has(id) : !st.mute.has(id)); /* DS-ZERO */
 const activeItem = (id, bNum) => st.banks[id].at(bNum % st.banks[id].length);
 
 function openPage(pg, tab) {
@@ -1630,7 +1630,7 @@ function hAmt() { return (typeof st !== 'undefined' && st.human !== undefined) ?
 function hJitter(ms) { return ((Math.random() * 2 - 1) * ms * hAmt()) / 1000; }
 function hVel(base, spread) {
   const f = 1 + (Math.random() * 2 - 1) * spread * hAmt();
-  return Math.max(0.18, Math.min(1.12, base * f));
+  return base <= 0 ? 0 : Math.max(Math.min(0.18, base), Math.min(1.12, base * f));
 }
 function hSwing(sIdx) {
   return (sIdx % 2 === 1) ? (0.013 * hAmt()) : 0;
