@@ -5089,7 +5089,7 @@ window._dsChord = function (wave, deg) {
   let stageStart = performance.now();
   let hypnoCount = 0;
   let maxHypno = 2 + (Math.random() < 0.5 ? 1 : 0);
-  let fxType = 0;            // 0=spirale, 1=anneaux, 2=losange fendu
+  let fxType = 1;            // 0=spirale, 1=anneaux, 2=losange fendu
   let fxBlend = 0;           // transition douce iris normal <-> hypnotique
 
   // Clignotements humains
@@ -5123,9 +5123,7 @@ window._dsChord = function (wave, deg) {
   }
 
   function pickNextFx() {
-    let n = Math.floor(Math.random() * 3);
-    if (n === fxType) n = (n + 1) % 3;
-    fxType = n;
+    fxType = fxType === 1 ? 2 : 1;
   }
 
   function triggerBlink(now, allowDbl) {
