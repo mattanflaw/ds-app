@@ -29,10 +29,50 @@ class MainActivity : Activity() {
       }
     }
 
+    // Reecrit le MP4 de l enregistreur en MP4 standard (sans reencoder)
+    private fun remuxMp4(data: ByteArray): ByteArray {
+      val src = File(cacheDir, "rec-in.mp4")
+      val dst = File(cacheDir, "rec-out.mp4")
+      val ex = android.media.MediaExtractor()
+      var mux: android.media.MediaMuxer? = null
+      return try {
+        src.writeBytes(data)
+        ex.setDataSource(src.absolutePath)
+        val out = android.media.MediaMuxer(dst.absolutePath, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        mux = out
+        val tracks = HashMap<Int, Int>()
+        for (i in 0 until ex.trackCount) {
+          tracks[i] = out.addTrack(ex.getTrackFormat(i))
+          ex.selectTrack(i)
+        }
+        out.start()
+        val buf = java.nio.ByteBuffer.allocate(4 * 1024 * 1024)
+        val info = android.media.MediaCodec.BufferInfo()
+        while (true) {
+          val size = ex.readSampleData(buf, 0)
+          if (size < 0) break
+          val key = (ex.sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_SYNC) != 0
+          info.set(0, size, ex.sampleTime, if (key) android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+          out.writeSampleData(tracks.getValue(ex.sampleTrackIndex), buf, info)
+          ex.advance()
+        }
+        out.stop()
+        dst.readBytes()
+      } catch (_: Exception) {
+        data
+      } finally {
+        try { mux?.release() } catch (_: Exception) {}
+        ex.release()
+        src.delete()
+        dst.delete()
+      }
+    }
+
     @JavascriptInterface
     fun saveFile(fileName: String, mime: String, b64Data: String): Boolean {
       return try {
-        val bytes = Base64.decode(b64Data, Base64.DEFAULT)
+        val raw = Base64.decode(b64Data, Base64.DEFAULT)
+        val bytes = if (mime == "video/mp4") remuxMp4(raw) else raw
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
           val vals = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, fileName)
