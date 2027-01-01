@@ -2715,7 +2715,7 @@ function encodeAudioBufferToMp3B64(audioBuf, kbps) {
     if (ar > peak) peak = ar;
   }
   const targetPeak = Math.pow(10, -0.8 / 20); // 0.9120
-  const gain = peak > 0.0001 ? Math.min(8.0, targetPeak / peak) : 1.0;
+  const gain = peak > targetPeak ? targetPeak / peak : 1.0; /* DS-NIVEAU : meme volume que le studio */
   const normT = Math.tanh(1.12);
 
   const lInt = new Int16Array(n);
@@ -2724,8 +2724,8 @@ function encodeAudioBufferToMp3B64(audioBuf, kbps) {
     let lv = L[i] * gain;
     let rv = R[i] * gain;
     // Soft-clip ultra doux pour garder du punch sans saturer
-    lv = Math.max(-1, Math.min(1, Math.tanh(lv * 1.12) / normT * targetPeak));
-    rv = Math.max(-1, Math.min(1, Math.tanh(rv * 1.12) / normT * targetPeak));
+    lv = Math.max(-1, Math.min(1, lv));
+    rv = Math.max(-1, Math.min(1, rv));
     lInt[i] = lv < 0 ? lv * 0x8000 : lv * 0x7FFF;
     rInt[i] = rv < 0 ? rv * 0x8000 : rv * 0x7FFF;
   }
