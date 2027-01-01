@@ -5784,3 +5784,68 @@ window._dsChord = function (wave, deg) {
   setInterval(mount, 250);
   mount();
 })();
+
+// DS-MIXUI : volumes par piste et page FX rangee par sections
+(function () {
+  document.head.insertAdjacentHTML('beforeend', '<style>'
+    + '#dsMix{display:flex;flex-direction:column;gap:6px;padding-bottom:12px}'
+    + '#dsMix button{min-height:44px;margin:0;box-sizing:border-box;border:1px solid #5c0a0a;background:#0f0506;color:#e4e4e7;font:700 10px monospace;letter-spacing:.06em}'
+    + '#dsMix input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent}'
+    + '#dsMix input[type=range]::-webkit-slider-runnable-track{height:2px;background:#4a1114}'
+    + '#dsMix input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:22px;margin-top:-10px;background:#8a0303;border:1px solid #dc2626}'
+    + '</style>');
+  const el = (tag, css, txt) => {
+    const e = document.createElement(tag);
+    e.style.cssText = css;
+    if (txt) e.textContent = txt;
+    return e;
+  };
+  const title = (t) => el('div', 'margin-top:8px;padding-bottom:3px;border-bottom:1px solid #5c0a0a;color:#dc2626;font:700 10px monospace;letter-spacing:.18em;', t);
+  function volume(label, key) {
+    const box = el('div', 'padding:6px 10px;border:1px solid #2a1216;background:#0b0506;');
+    const head = el('div', 'display:flex;justify-content:space-between;font:700 11px monospace;color:#e4e4e7;');
+    const val = st.vol[key] === undefined ? 0.72 : st.vol[key];
+    const out = el('span', 'color:#dc2626;', Math.round(val * 100) + '%');
+    head.append(el('span', '', label), out);
+    const inp = document.createElement('input');
+    inp.type = 'range';
+    inp.min = 0; inp.max = 1; inp.step = 0.01; inp.value = val;
+    inp.oninput = () => {
+      st.vol[key] = parseFloat(inp.value);
+      out.textContent = Math.round(st.vol[key] * 100) + '%';
+    };
+    box.append(head, inp);
+    return box;
+  }
+
+  const previous = renderMixerPage;
+  renderMixerPage = function (root) {
+    const before = new Set(root.children);
+    previous.apply(this, arguments);
+    const added = Array.from(root.children).filter((c) => !before.has(c));
+    const page = el('div', '');
+    page.id = 'dsMix';
+    const find = (re) => added.find((c) => re.test(c.textContent));
+    const oct = find(/OCTAVE AUTO/), sub = find(/ASSISE SUB/), auto = find(/AUTO-MIX/), fx = find(/DRIVE 808/);
+    const parts = fx ? Array.from(fx.children) : [];
+    const part = (t) => parts.find((c) => c.textContent.startsWith(t));
+
+    page.appendChild(title('VOLUMES'));
+    [['MELO', 'MEL'], ['808', '808'], ['BEAT', 'BEAT'], ['WAVE', 'WAVE']].forEach(([l, k]) => page.appendChild(volume(l, k)));
+    if (auto) { page.appendChild(auto); auto.style.margin = '0'; }
+    const group = (name, list) => {
+      const ok = list.filter(Boolean);
+      if (!ok.length) return;
+      page.appendChild(title(name));
+      ok.forEach((c) => { c.style.margin = '0'; page.appendChild(c); });
+    };
+    if (parts[0]) parts[0].style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:4px;';
+    group('PRESETS FX', [parts[0]]);
+    group('808', [part('DRIVE 808'), part('SUB CUT'), sub, oct]);
+    group('ECHO', [part('MIX ECHO'), part('TEMPS ECHO'), part('FEEDBACK'), part('FILTRE')]);
+    group('FINITION', [part('HUMANIZE'), part('TEST FX')]);
+    added.forEach((c) => { if (c.parentNode === root && c !== fx) page.appendChild(c); });
+    if (fx) fx.remove();
+    root.appendChild(page);
+  };
+})();
