@@ -5923,7 +5923,7 @@ window._dsChord = function (wave, deg) {
       const name = 'ds-visu-' + Date.now() + (mp4 ? '.mp4' : '.webm');
       const reader = new FileReader();
       reader.onload = () => {
-        const ok = window.AndroidExport && window.AndroidExport.saveFile(name, mp4 ? 'video/mp4' : 'video/webm', reader.result.split(',')[1]);
+        const ok = window.AndroidExport && window.AndroidExport.saveFile(name, mp4 ? 'video/mp4' : 'video/webm', reader.result.split('base64,')[1]);
         toast(ok ? '✓ Download/' + name : 'Erreur écriture vidéo');
       };
       reader.readAsDataURL(new Blob(chunks, { type }));
@@ -6030,3 +6030,65 @@ window._dsChord = function (wave, deg) {
     if (octave) octave.replaceWith(row); else page.appendChild(row);
   };
 })();
+
+// DS-EXPORT : le MP3 est enregistre depuis la sortie du studio (ce qu'on entend)
+window.dsExportAudio = async function (customName) {
+  if (window._dsExporting) return;
+  const play = document.getElementById('play');
+  const playing = () => /stop/i.test(play.textContent);
+  const toast = (t) => { if (typeof showDsToast === 'function') showDsToast(t); };
+  if (!window.MediaRecorder || !window.AndroidExport) { toast('Export impossible sur ce téléphone'); return; }
+  window._dsExporting = true;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(3,1,2,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;font:700 13px monospace;text-align:center;';
+  const label = document.createElement('div');
+  const stop = document.createElement('button');
+  stop.type = 'button';
+  stop.textContent = 'ANNULER';
+  stop.style.cssText = 'height:44px;width:200px;border:1px solid #8a0303;background:#1a0505;color:#fff;font:700 11px monospace;';
+  box.append(label, stop);
+  let cancelled = false;
+  stop.onclick = () => { cancelled = true; };
+  let an = null, dest = null;
+  try {
+    if (playing()) play.click();
+    step = 0; bar = 0; secIdx = 0; totalBars = 0;
+    window._rtQueue = [];
+    play.click();
+    an = window._dsAnalyser;
+    if (!an) throw new Error('audio non prêt');
+    document.body.appendChild(box);
+    dest = an.context.createMediaStreamDestination();
+    an.connect(dest);
+    const chunks = [];
+    const mr = new MediaRecorder(dest.stream, { audioBitsPerSecond: 256000 });
+    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const done = new Promise((res) => { mr.onstop = res; });
+    mr.start(1000);
+    const bars = st.song.reduce((a, x) => a + x.bars, 0);
+    const total = bars * 16 * (60 / st.bpm / 4) + 0.3;
+    const t0 = an.context.currentTime;
+    while (!cancelled && an.context.currentTime - t0 < total) {
+      label.textContent = 'EXPORT MP3 · ' + Math.floor((an.context.currentTime - t0) / total * 100) + ' % (garde l’appli ouverte)';
+      await new Promise((res) => setTimeout(res, 100));
+    }
+    if (playing()) play.click();
+    mr.stop();
+    await done;
+    if (!cancelled) {
+      label.textContent = 'CONVERSION…';
+      await new Promise((res) => setTimeout(res, 50));
+      const audio = await an.context.decodeAudioData(await new Blob(chunks).arrayBuffer());
+      const safe = String(customName || '').trim().replace(/\.(wav|mp3|m4a)$/i, '').replace(/[^a-zA-Z0-9_-]+/g, '-');
+      const name = (safe || ('ds-' + st.bpm + 'bpm-' + Date.now())) + '.mp3';
+      const ok = window.AndroidExport.saveFile(name, 'audio/mpeg', encodeAudioBufferToMp3B64(audio, 192));
+      toast(ok ? '✓ Download/' + name : 'Erreur écriture MP3');
+    }
+  } catch (err) {
+    toast('Erreur export : ' + err.message);
+  } finally {
+    if (an && dest) { try { an.disconnect(dest); } catch (_) {} }
+    box.remove();
+    window._dsExporting = false;
+  }
+};
