@@ -5122,9 +5122,7 @@ window._dsChord = function (wave, deg) {
     } catch (_) { return 'CLOSE'; }
   }
 
-  function pickNextFx() {
-    fxType = fxType === 1 ? 2 : 1;
-  }
+  function pickNextFx() { fxType = (fxType === 1) ? 2 : 1; }
 
   function triggerBlink(now, allowDbl) {
     if (blinkPhase !== 0 || openCur < 0.25) return;
@@ -5274,7 +5272,7 @@ window._dsChord = function (wave, deg) {
       if (fxBlend > 0.04) {
         ctx.save();
         ctx.globalAlpha = fxBlend;
-        if (fxType === 0) {
+        if (false) {
           ctx.strokeStyle = HI;
           ctx.lineWidth = Math.max(0.9, 1.25 * dpr);
           for (let arm = 0; arm < 2; arm++) {
@@ -5288,7 +5286,7 @@ window._dsChord = function (wave, deg) {
             }
             ctx.stroke();
           }
-        } else if (fxType === 1) {
+        } else if (fxType === 1 || fxType === 0) {
           const cnt = 6;
           for (let i = 0; i < cnt; i++) {
             const ph = (rgPh * 0.22 + i / cnt) % 1;
