@@ -5849,3 +5849,184 @@ window._dsChord = function (wave, deg) {
     root.appendChild(page);
   };
 })();
+
+// DS-CLIP : barre de progression, export video du visuel, bouton HARMONISER
+(function () {
+  const el = (tag, css, txt) => {
+    const e = document.createElement(tag);
+    e.style.cssText = css;
+    if (txt) e.textContent = txt;
+    return e;
+  };
+  const toast = (t) => { if (typeof showDsToast === 'function') showDsToast(t); };
+  const btnCss = 'height:44px;border:1px solid #8a0303;background:rgba(15,5,6,.85);color:#fff;font:700 11px monospace;letter-spacing:.08em;';
+
+  // ---------- position dans le morceau (0..1) ----------
+  function progress() {
+    const playing = /stop/i.test((document.getElementById('play') || {}).textContent || '');
+    const an = window._dsAnalyser, q = window._rtQueue || [];
+    if (!playing || !an || !q.length) return { p: 0, name: '' };
+    const now = an.context.currentTime;
+    let ev = null;
+    for (const x of q) if (x.t <= now) ev = x;
+    if (!ev || !st.song[ev.secIdx]) return { p: 0, name: '' };
+    const total = st.song.reduce((a, x) => a + x.bars, 0);
+    const before = st.song.slice(0, ev.secIdx).reduce((a, x) => a + x.bars, 0);
+    return { p: Math.min(1, (before + ev.bar + ev.sIdx / 16) / total), name: st.song[ev.secIdx].name };
+  }
+  function drawBar(g, W, H, unit, info) {
+    const x = 16 * unit, w = W - 32 * unit, y = H - 18 * unit;
+    const total = st.song.reduce((a, v) => a + v.bars, 0);
+    g.fillStyle = '#2a0b0e';
+    g.fillRect(x, y, w, 2 * unit);
+    g.fillStyle = '#8a0303';
+    g.fillRect(x, y, w * info.p, 2 * unit);
+    let acc = 0;
+    g.fillStyle = '#6b1a1f';
+    st.song.forEach((sec) => { g.fillRect(x + w * acc / total, y - 3 * unit, unit, 8 * unit); acc += sec.bars; });
+    g.fillStyle = '#f4f4f5';
+    g.fillRect(x + w * info.p - unit, y - 5 * unit, 2 * unit, 12 * unit);
+    g.font = '700 ' + Math.round(10 * unit) + 'px monospace';
+    g.textAlign = 'left';
+    g.fillText(info.name.toUpperCase(), x, y - 9 * unit);
+  }
+
+  // ---------- enregistrement ----------
+  let rec = null;
+  function stopRec() { if (rec && rec.mr.state !== 'inactive') rec.mr.stop(); }
+  function startRec(source, button) {
+    const play = document.getElementById('play');
+    if (!window.MediaRecorder || !source.captureStream) { toast('Vidéo non disponible sur ce téléphone'); return; }
+    if (/stop/i.test(play.textContent)) play.click();
+    step = 0; bar = 0; secIdx = 0; totalBars = 0;
+    window._rtQueue = [];
+    play.click();
+    const an = window._dsAnalyser;
+    if (!an) { toast('Lance PLAY puis réessaie'); return; }
+    const out = document.createElement('canvas');
+    const k = Math.min(1, 720 / source.width);
+    out.width = Math.round(source.width * k / 2) * 2;
+    out.height = Math.round(source.height * k / 2) * 2;
+    const dest = an.context.createMediaStreamDestination();
+    an.connect(dest);
+    const stream = new MediaStream([...out.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const type = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+    const mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2500000, audioBitsPerSecond: 160000 });
+    const chunks = [];
+    rec = { mr, out, source, last: 0 };
+    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    mr.onstop = () => {
+      try { an.disconnect(dest); } catch (_) {}
+      rec = null;
+      button.textContent = '⬇ EXPORT VIDÉO';
+      const mp4 = /mp4/.test(type);
+      const name = 'ds-visu-' + Date.now() + (mp4 ? '.mp4' : '.webm');
+      const reader = new FileReader();
+      reader.onload = () => {
+        const ok = window.AndroidExport && window.AndroidExport.saveFile(name, mp4 ? 'video/mp4' : 'video/webm', reader.result.split(',')[1]);
+        toast(ok ? '✓ Download/' + name : 'Erreur écriture vidéo');
+      };
+      reader.readAsDataURL(new Blob(chunks, { type }));
+    };
+    mr.start(1000);
+    button.textContent = '■ ARRÊTER ET SAUVER';
+  }
+
+  // ---------- couche ajoutee sur le visuel ----------
+  let layer = null, bar2 = null, exp = null;
+  function tick() {
+    requestAnimationFrame(tick);
+    const host = document.getElementById('dsVisHost');
+    const visible = host && host.offsetParent !== null || (host && host.style.display !== 'none');
+    if (!visible) { stopRec(); return; }
+    const source = Array.from(host.querySelectorAll('canvas')).find((c) => c !== bar2);
+    if (!source) return;
+    if (!layer || layer.parentNode !== host) {
+      layer = el('div', 'position:absolute;left:0;right:0;bottom:0;z-index:9995;');
+      bar2 = el('canvas', 'display:block;width:100%;height:44px;');
+      exp = el('button', btnCss + 'display:block;width:calc(100% - 32px);margin:4px 16px 8px;', '⬇ EXPORT VIDÉO');
+      exp.type = 'button';
+      exp.onclick = (e) => { e.stopPropagation(); if (rec) stopRec(); else startRec(source, exp); };
+      layer.append(bar2, exp);
+      host.appendChild(layer);
+    }
+    // se placer au-dessus des boutons de l'oeil
+    const hypno = Array.from(host.querySelectorAll('button')).find((b) => b.textContent.trim() === 'HYPNO');
+    if (hypno) layer.style.bottom = Math.max(0, host.getBoundingClientRect().bottom - hypno.getBoundingClientRect().top) + 'px';
+    const dpr = window.devicePixelRatio || 1, w = Math.round(bar2.clientWidth * dpr), h = Math.round(44 * dpr);
+    if (!w) return;
+    if (bar2.width !== w || bar2.height !== h) { bar2.width = w; bar2.height = h; }
+    const info = progress(), g = bar2.getContext('2d');
+    g.clearRect(0, 0, w, h);
+    drawBar(g, w, h, dpr, info);
+    if (rec) {
+      const o = rec.out.getContext('2d'), u = rec.out.width / 390;
+      o.fillStyle = '#030102';
+      o.fillRect(0, 0, rec.out.width, rec.out.height);
+      o.drawImage(rec.source, 0, 0, rec.out.width, rec.out.height);
+      drawBar(o, rec.out.width, rec.out.height, u, info);
+      if (info.p < rec.last - 0.5) stopRec(); // un tour complet du morceau
+      else if (rec) rec.last = info.p;
+    }
+  }
+  requestAnimationFrame(tick);
+
+  // ---------- harmoniser ----------
+  let backup = null;
+  const mod = (x, n) => ((x % n) + n) % n;
+  function harmonize() {
+    const banks = st.banks, sc = st.key.sc, n = sc.length;
+    backup = { MEL: banks.MEL, '808': banks['808'], WAVE: banks.WAVE };
+    const src = banks['808'].find((x) => x.degProg && x.degProg.length === 4);
+    const prog = src ? src.degProg.slice() : [0, 0, 5, 4];
+    const low = (d) => { const x = sc[mod(d, n)]; return x > 6 ? x - 12 : x; };
+    // 808 : reste grave, fondamentale sur les appuis, quinte en passage
+    banks['808'] = [0, 1, 2, 3].map((i) => {
+      const old = banks['808'][i % banks['808'].length];
+      const notes = old.st.map((step2, j) => (j === 0 || step2 % 8 === 0 || j % 2 === 0) ? low(prog[i]) : low(prog[i] + 4));
+      const dur = old.st.map((step2, j) => (j + 1 < old.st.length ? old.st[j + 1] : 16) - step2);
+      return Object.assign({}, old, { degProg: prog, sl: -1, ds: { n: notes, d: dur, g: notes.map(() => null) } });
+    });
+    // melodie : notes d'accord sur les temps, mouvement conjoint ailleurs, motif repete
+    const motif = banks.MEL[0].deg;
+    banks.MEL = [0, 1, 2, 3].map((i) => {
+      const old = banks.MEL[i % banks.MEL.length];
+      const chord = [0, 2, 4].map((k) => mod(prog[i] + k, n));
+      const near = (d) => chord.reduce((a, c) => Math.min(mod(d - c, n), mod(c - d, n)) < Math.min(mod(d - a, n), mod(a - d, n)) ? c : a, chord[0]);
+      const base = i === 2 ? motif : old.deg;
+      let prev = null;
+      const deg = base.map((d, step2) => {
+        if (d < 0) return -1;
+        let v = mod(d, n);
+        if (step2 % 4 === 0) v = near(v);
+        else if (prev !== null && Math.min(mod(v - prev, n), mod(prev - v, n)) > 2) v = near(v);
+        prev = v;
+        return v;
+      });
+      const used = deg.map((d, j) => (d >= 0 ? j : -1)).filter((j) => j >= 0);
+      if (i === 3 && used.length) deg[used[used.length - 1]] = mod(prog[0], n); // resolution
+      return Object.assign({}, old, { deg });
+    });
+    banks.WAVE = [0, 1, 2, 3].map((i) => ({ name: 'Q Wave ' + (i + 1), mode: 'minor', q: true, inv: i % 2 }));
+  }
+
+  const previous = renderMixerPage;
+  renderMixerPage = function (root) {
+    previous.apply(this, arguments);
+    const page = root.querySelector('#dsMix');
+    if (!page) return;
+    const octave = Array.from(page.children).find((c) => /OCTAVE AUTO/.test(c.textContent));
+    const row = el('div', 'display:flex;gap:4px;');
+    const go = el('button', btnCss + 'flex:1;', 'HARMONISER');
+    go.type = 'button';
+    go.onclick = () => { harmonize(); toast('✓ Harmonisé'); openPage('MIXER'); };
+    row.appendChild(go);
+    if (backup) {
+      const undo = el('button', btnCss + 'width:110px;', 'ANNULER');
+      undo.type = 'button';
+      undo.onclick = () => { Object.assign(st.banks, backup); backup = null; openPage('MIXER'); };
+      row.appendChild(undo);
+    }
+    if (octave) octave.replaceWith(row); else page.appendChild(row);
+  };
+})();
