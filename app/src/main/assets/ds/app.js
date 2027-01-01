@@ -5173,7 +5173,7 @@ window._dsChord = function (wave, deg) {
     ctx.fillRect(0, 0, W, H);
 
     // 1) Cercle principal fin + pulsions audio radiales synchronisées
-    const baseR = S * (0.375 + subS * 0.038);
+    const baseR = S * (0.335 + subS * 0.032);
     ctx.save();
     ctx.strokeStyle = openCur < 0.05 ? MD : (subS > 0.30 ? HI : RD);
     ctx.lineWidth = Math.max(1, 1.15 * dpr);
@@ -5196,7 +5196,7 @@ window._dsChord = function (wave, deg) {
     for (let i = 0; i < bars; i++) {
       const a = (i / bars) * Math.PI * 2 - Math.PI / 2;
       const v = specSmooth[i];
-      const len = (0.006 + v * 0.072) * S;
+      const len = (0.014 + v * 0.145) * S;
       const r0 = baseR + 3 * dpr;
       ctx.strokeStyle = v > 0.52 ? HI : (v > 0.22 ? RD : DK);
       ctx.lineWidth = Math.max(0.8, (i % 6 === 0 ? 1.35 : 0.9) * dpr);
@@ -5354,7 +5354,7 @@ window._dsChord = function (wave, deg) {
         const t = (i / 7) * 0.88;
         const px = cx + t * halfW;
         const pyTop = cy - (1 - t * t) * upH * 0.76;
-        const lash = (0.015 + (1 - Math.abs(t)) * 0.022) * S * effOpen;
+        const lash = (0.022 + (1 - Math.abs(t)) * 0.034) * S * effOpen;
         const ang = -Math.PI / 2 + t * 0.6;
         ctx.beginPath();
         ctx.moveTo(px, pyTop - 1 * dpr);
