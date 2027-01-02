@@ -5707,7 +5707,8 @@ window._dsChord = function (wave, deg) {
         const ok = window.AndroidExport && window.AndroidExport.saveFile(name, mp4 ? 'video/mp4' : 'video/webm', reader.result.split('base64,')[1]);
         toast(ok ? '✓ Download/' + name : 'Erreur écriture vidéo');
       };
-      reader.readAsDataURL(new Blob(chunks, { type }));
+      window._dsLastClip = new Blob(chunks, { type });
+      reader.readAsDataURL(window._dsLastClip);
     };
     mr.start(1000);
     button.textContent = '■ ARRÊTER ET SAUVER';

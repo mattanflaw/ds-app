@@ -103,6 +103,15 @@ class MainActivity : Activity() {
   }
 
   @SuppressLint("SetJavaScriptEnabled")
+  private var fileCb: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
+
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+    super.onActivityResult(requestCode, resultCode, data)
+    if (requestCode != 77) return
+    fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+    fileCb = null
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val dir = File(filesDir, "ds")
@@ -127,7 +136,19 @@ class MainActivity : Activity() {
     copyAssetDir("ds", dir)
     val web = WebView(this)
     web.webViewClient = WebViewClient()
-    web.webChromeClient = WebChromeClient()
+    web.webChromeClient = object : WebChromeClient() {
+      override fun onShowFileChooser(v: WebView, cb: android.webkit.ValueCallback<Array<android.net.Uri>>, params: WebChromeClient.FileChooserParams): Boolean {
+        fileCb?.onReceiveValue(null)
+        fileCb = cb
+        return try {
+          startActivityForResult(params.createIntent(), 77)
+          true
+        } catch (_: Exception) {
+          fileCb = null
+          false
+        }
+      }
+    }
     web.settings.javaScriptEnabled = true
     web.settings.domStorageEnabled = true
     web.settings.allowFileAccess = true
