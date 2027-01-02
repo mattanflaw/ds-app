@@ -5984,6 +5984,87 @@ window.dsExportAudio = async function (customName) {
   };
   panel.appendChild(harm);
 
+  // DS-EDIT : toucher une case modifie le motif de la mesure affichee
+  let sel = 0, rev = 0;
+  const pickRow = el('div', 'display:flex;gap:3px;');
+  const picks = [0, 1, 2, 3].map((i) => {
+    const b = el('button', 'flex:1;height:32px;border:1px solid #3a0d10;color:#fff;font:700 10px monospace;', 'M' + (i + 1));
+    b.type = 'button';
+    b.onclick = () => { sel = i; rev++; };
+    pickRow.appendChild(b);
+    return b;
+  });
+  head.after(pickRow);
+  const bankKey = { MELO: 'MEL', '808': '808', KICK: 'BEAT', CLAP: 'BEAT', HAT: 'BEAT' };
+  const item = (k, bar) => { const b = st.banks[k]; return b && b.length ? b[bar % b.length] : null; };
+  const sc = () => st.key.sc;
+  const chordOf = (bar) => getBarHarmony(item('808', bar), bar);
+  const bassNotes = (x, bar) => (x.ds ? x.ds.n : x.st.map(() => chordOf(bar).semiShift));
+  const hz = (semis) => 440 * Math.pow(2, Math.round(69 + 12 * Math.log2(semi(st.key.root, semis) / 440) - 69) / 12);
+  function planned(row, i, bar) {
+    if (row === 'CLAP') return i === 8 ? ' ' : null;
+    if (row === 'WAVE') return null;
+    const x = item(bankKey[row], bar);
+    if (!x) return null;
+    if (row === 'MELO') return x.deg[i] >= 0 ? name(semi(st.key.root, sc()[x.deg[i] % sc().length])) : null;
+    if (row === '808') { const j = x.st.indexOf(i); return j < 0 ? null : name(hz(bassNotes(x, bar)[j])); }
+    if (row === 'HAT') return (x.hats || []).includes(i) ? ' ' : null;
+    const bass = item('808', bar);
+    return (x.kick || (bass ? bass.st : [])).includes(i) ? ' ' : null;
+  }
+  // copie avant modification : la bibliotheque d origine reste intacte
+  function edit(k, bar, change) {
+    const bank = st.banks[k].slice();
+    while (bank.length < 4) bank.push(bank[bank.length % st.banks[k].length]);
+    const i = bar % bank.length;
+    bank[i] = Object.assign({}, bank[i]);
+    change(bank[i]);
+    st.banks[k] = bank;
+    rev++;
+  }
+  function tap(row, i) {
+    const bar = sel;
+    if (row === 'CLAP' || row === 'WAVE') {
+      if (typeof showDsToast === 'function') showDsToast(row === 'CLAP' ? 'Le clap reste sur le 3e temps' : 'Wave : utilise GEN WAVE');
+      return;
+    }
+    if (row === 'MELO') edit('MEL', bar, (x) => {
+      const deg = x.deg.slice(), n = sc().length;
+      const strong = i === 0 || i === 8;
+      const c = chordOf(bar).degIdx;
+      const choices = strong ? [c % n, (c + 2) % n, (c + 4) % n] : sc().map((_, d) => d);
+      const at = deg[i] < 0 ? -1 : choices.indexOf(deg[i] % n);
+      deg[i] = at + 1 < choices.length ? choices[at + 1] : -1;
+      x.deg = deg;
+    });
+    else if (row === '808') {
+      const bank808 = item('808', bar), h = chordOf(bar);
+      const notes = bassNotes(bank808, bar).slice();
+      const map = new Map(bank808.st.map((p, j) => [p, notes[j]]));
+      let fifth = sc()[(h.degIdx + 4) % sc().length];
+      if (fifth > 6) fifth -= 12;
+      if (!map.has(i)) map.set(i, h.semiShift);
+      else if (map.get(i) === h.semiShift) map.set(i, fifth);
+      else map.delete(i);
+      edit('808', bar, (x) => {
+        const steps = Array.from(map.keys()).sort((a, b) => a - b);
+        x.st = steps;
+        x.off = steps.map(() => 0);
+        x.sl = -1;
+        x.ds = { n: steps.map((p) => map.get(p)), d: steps.map((p, j) => (j + 1 < steps.length ? steps[j + 1] : 16) - p), g: steps.map(() => null) };
+      });
+    } else if (row === 'HAT') edit('BEAT', bar, (x) => {
+      const h = (x.hats || []).slice();
+      x.hats = h.includes(i) ? h.filter((p) => p !== i) : h.concat(i);
+      x.rolls = (x.rolls || []).filter((p) => x.hats.includes(p));
+    });
+    else edit('BEAT', bar, (x) => {
+      const k = (x.kick || item('808', bar).st).slice();
+      x.kick = k.includes(i) ? k.filter((p) => p !== i) : k.concat(i);
+    });
+  }
+  ROWS.forEach(([row]) => cells[row].forEach((c, i) => { c.onclick = () => tap(row, i); }));
+
   let last = '';
   function frame() {
     requestAnimationFrame(frame);
@@ -6006,16 +6087,19 @@ window.dsExportAudio = async function (customName) {
     const key = ev ? ev.secIdx + ':' + ev.bar : '';
     const step = ev ? ev.sIdx : -1;
     const shown = ev ? hits.filter((h) => h.key === key && h.t <= ev.t) : [];
-    const state = key + '/' + step + '/' + shown.length;
+    if (ev) sel = ev.bNum % 4;
+    const state = key + '/' + step + '/' + shown.length + '/' + sel + '/' + rev + '/' + st.banks.MEL[0].name + st.banks['808'][0].st.join();
     if (state === last) return;
     last = state;
     title.textContent = ev ? (st.song[ev.secIdx] || {}).name || '' : 'PAUSE';
     pos.textContent = ev ? 'MESURE ' + (ev.bar + 1) + ' · ' + st.bpm + ' BPM' : st.bpm + ' BPM';
+    picks.forEach((b, n) => { b.style.background = n === sel ? '#5c0202' : '#12080a'; });
     ROWS.forEach(([row]) => {
       cells[row].forEach((c, i) => {
         const found = shown.filter((h) => h.row === row && h.sIdx === i);
-        c.textContent = found.length ? found[found.length - 1].note : '';
-        c.style.background = found.length ? (i === step ? '#ef4444' : '#8a0303') : (i === step ? '#3f1216' : (i % 4 === 0 ? '#1c0d10' : '#12080a'));
+        const plan = planned(row, i, sel);
+        c.textContent = found.length ? found[found.length - 1].note : (plan || '');
+        c.style.background = found.length ? (i === step ? '#ef4444' : '#8a0303') : (plan !== null ? '#3d0a0d' : (i === step ? '#3f1216' : (i % 4 === 0 ? '#1c0d10' : '#12080a')));
       });
     });
   }
