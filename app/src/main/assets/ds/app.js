@@ -4784,11 +4784,23 @@ const dsMixPreset = (mode) => {
 })();
 
 // DS-PRO : MF GEN et GEN WAVE sur MAIN, auto-mix dans le mixeur, boutons egaux
+const _WAVE_VOICINGS = [
+  { key: 'power',  lbl: 'Power 5th',   fn: (u) => [0, u(4), 12] },
+  { key: 'minor',  lbl: 'Minor i',     fn: (u) => [0, u(2), u(4)] },
+  { key: 'add9',   lbl: 'Min add9',    fn: (u) => [0, u(2), u(4), u(1) + 12] },
+  { key: 'm7',     lbl: 'Minor 7',     fn: (u) => [0, u(2), u(4), u(6)] },
+  { key: 'sus2',   lbl: 'Sus2 Froide', fn: (u) => [0, u(1), u(4)] },
+  { key: 'sus4',   lbl: 'Sus4 Ombre',  fn: (u) => [0, u(3), u(4)] },
+  { key: 'wide',   lbl: 'Wide Noir',   fn: (u) => [-12, 0, u(2), u(4) + 12] },
+  { key: 'shell7', lbl: 'Shell 7th',   fn: (u) => [0, u(2), u(6)] }
+];
 window._dsChord = function (wave, deg) {
   const sc = st.key.sc, n = sc.length;
   const up = (k) => (sc[(deg + k) % n] - sc[deg] + 12) % 12;
-  const notes = [0, up(2), up(4)];
-  if (wave && wave.inv) notes[2] -= 12;
+  const vKey = (wave && wave.vKey) || 'minor';
+  const vDef = _WAVE_VOICINGS.find((v) => v.key === vKey) || _WAVE_VOICINGS[1];
+  const notes = vDef.fn(up);
+  if (wave && wave.inv && notes.length >= 3) notes[2] -= 12;
   return notes.map((x) => Math.pow(2, x / 12));
 };
 (function () {
@@ -4807,7 +4819,22 @@ window._dsChord = function (wave, deg) {
   };
   function genWave() {
     if (waveLock) return;
-    st.banks.WAVE = [0, 1, 2, 3].map((i) => ({ name: 'Q Wave ' + (i + 1), mode: 'minor', q: true, inv: i % 2 }));
+    if (window._dsGenHist) {
+      try {
+        window._dsGenHist.push(JSON.stringify({ MEL: st.banks.MEL, '808': st.banks['808'], BEAT: st.banks.BEAT, WAVE: st.banks.WAVE }));
+        while (window._dsGenHist.length > 5) window._dsGenHist.shift();
+      } catch (_) {}
+    }
+    let idx = Math.floor(Math.random() * _WAVE_VOICINGS.length);
+    if (idx === window._lastWaveVIdx) idx = (idx + 1) % _WAVE_VOICINGS.length;
+    window._lastWaveVIdx = idx;
+    const v = _WAVE_VOICINGS[idx];
+    const useAlt = Math.random() < 0.4;
+    const vAlt = useAlt ? _WAVE_VOICINGS[(idx + 2) % _WAVE_VOICINGS.length] : v;
+    st.banks.WAVE = [0, 1, 2, 3].map((i) => {
+      const cur = (i === 1 || i === 3) ? vAlt : v;
+      return { name: cur.lbl, vKey: cur.key, mode: 'minor', q: true, inv: i % 2 };
+    });
     renderNowPlayingHome();
   }
   document.head.insertAdjacentHTML('beforeend', '<style>#dsOpenMixerBtn,#dsOpenLibBtn,#dsFavBtn,#dsUnifiedHub button{min-height:32px;height:34px;border-radius:0!important;box-sizing:border-box}#dsMfRow button:active{background:#3b0a0e!important;color:#fff!important}</style>');
