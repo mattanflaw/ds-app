@@ -6105,3 +6105,69 @@ window.dsExportAudio = async function (customName) {
   }
   requestAnimationFrame(frame);
 })();
+
+// DS-CARTE : carte principale calee sur le son entendu
+(function () {
+  const el = (tag, css, txt) => {
+    const e = document.createElement(tag);
+    e.style.cssText = css;
+    if (txt) e.textContent = txt;
+    return e;
+  };
+  const FR = { verse: 'COUPLET', hook: 'REFRAIN', bridge: 'PONT' };
+  const card = el('div', 'padding:10px;border:1px solid #3b181f;background:#0a0406;font-family:monospace;margin:4px 0;');
+  card.id = 'dsNowSync';
+  const line = (css) => { const r = el('div', 'display:flex;justify-content:space-between;' + css); const l = el('span', ''), x = el('span', ''); r.append(l, x); card.appendChild(r); return [l, x]; };
+  const [status, section] = line('font-size:10px;font-weight:700;color:#94a3b8;');
+  const key = el('div', 'font-size:20px;font-weight:800;color:#fff;');
+  card.appendChild(key);
+  const [meta, mode] = line('font-size:10px;color:#fca5a5;');
+  const grid = el('div', 'display:flex;gap:3px;height:34px;align-items:flex-end;margin-top:6px;');
+  const bars = [];
+  for (let i = 0; i < 16; i++) bars.push(grid.appendChild(el('span', 'flex:1;height:6px;')));
+  card.appendChild(grid);
+  const marker = el('button', 'display:none;'); // evite que la carte soit masquee par le tableau
+  card.appendChild(marker);
+
+  let last = '';
+  function frame() {
+    requestAnimationFrame(frame);
+    const home = document.getElementById('dsNowPlaying');
+    if (!home || !home.getClientRects().length) return;
+    const old = Array.from(home.children).find((c) => c !== card && c.id !== 'dsScore' && c.id !== 'dsRtMonitor'
+      && /EN LECTURE|EN PAUSE/.test(c.textContent) && /BPM/.test(c.textContent));
+    if (old) {
+      if (old.style.display !== 'none') old.style.setProperty('display', 'none', 'important');
+      if (old.nextSibling !== card) old.after(card);
+    } else if (card.parentNode !== home) home.prepend(card);
+
+    const playing = /stop/i.test(document.getElementById('play').textContent);
+    const an = window._dsAnalyser;
+    let ev = null;
+    if (playing && an) {
+      const now = an.context.currentTime - (an.context.outputLatency || an.context.baseLatency || 0);
+      for (const x of window._rtQueue || []) if (x.t <= now) ev = x;
+    }
+    const sec = st.song[ev ? ev.secIdx : 0] || {};
+    const mel = st.banks.MEL[(ev ? ev.bNum : 0) % st.banks.MEL.length] || {};
+    const deg = mel.deg || [];
+    const step = ev ? ev.sIdx : -1;
+    const inst = (st.melCfg && st.melCfg.inst) || 'FLUTE';
+    const state = [playing, ev && ev.bar, step, sec.name, st.key.name, st.bpm, inst, deg.join()].join('|');
+    if (state === last) return;
+    last = state;
+    const name = String(sec.name || '');
+    status.textContent = playing ? '● EN LECTURE' : '○ EN PAUSE';
+    status.style.color = playing ? '#ef4444' : '#94a3b8';
+    section.textContent = (FR[name.toLowerCase()] || name.toUpperCase()) + ' ' + ((ev ? ev.bar : 0) + 1) + '/' + (sec.bars || 4);
+    key.textContent = String(st.key.name || '').split(' ')[0];
+    meta.textContent = st.bpm + ' BPM · ' + inst;
+    mode.textContent = String(sec.mode || 'Full').toUpperCase();
+    bars.forEach((b, i) => {
+      const on = deg[i] >= 0;
+      b.style.height = (on ? 10 + (deg[i] % 7) * 3.5 : 5) + 'px';
+      b.style.background = i === step ? '#ef4444' : (on ? '#8a0303' : '#1c0d10');
+    });
+  }
+  requestAnimationFrame(frame);
+})();
