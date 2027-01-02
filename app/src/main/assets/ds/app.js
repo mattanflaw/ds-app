@@ -2099,7 +2099,7 @@ function renderNowPlayingHome() {
     '<div style="padding:10px;border:1px solid #3b181f;border-radius:5px;background:#0a0406;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
         '<span style="font-size:9px;letter-spacing:0.12em;color:' + (isPlay ? '#ef4444' : '#94a3b8') + ';font-weight:700;">' +
-          (isPlay ? '● EN LECTURE' : '○ EN PAUSE') +
+          (isPlay ? '● LIVE' : '○ PAUSE') +
         '</span>' +
         '<span style="font-size:9px;color:#94a3b8;letter-spacing:0.08em;">' + (sec.name || '—').toUpperCase() + ' · ' + curBar + '/' + (sec.bars || 4) + '</span>' +
       '</div>' +
@@ -2484,13 +2484,14 @@ function tickLiveMonitor() {
 
       const stEl = document.getElementById('rtStatus');
       if (stEl) {
-        stEl.textContent = isPlay ? ('● LIVE · ' + (sec.name || '—').toUpperCase() + ' ' + (b + 1) + '/' + (sec.bars || 4)) : '○ PAUSE';
+        const _secLbl = (sec.name || '—').toUpperCase() + ' ' + (b + 1) + '/' + (sec.bars || 4);
+        stEl.textContent = (isPlay ? '● LIVE · ' : '○ PAUSE · ') + _secLbl;
         stEl.style.color = isPlay ? '#ef4444' : '#94a3b8';
       }
       const metaEl = document.getElementById('rtMeta');
       if (metaEl) {
         const _kLbl = (st.key && st.key.name) ? st.key.name.split(' ')[0] : '—';
-        metaEl.textContent = _kLbl + ' · ' + (st.bpm || 120) + ' BPM · 808: ' + bassNote + ' · ' + ((st.melCfg && st.melCfg.inst) || 'FLUTE');
+        metaEl.textContent = _kLbl + ' · ' + (st.bpm || 120) + ' BPM · 808: ' + bassNote + ' · ' + ((st.melCfg && st.melCfg.inst) || 'FLUTE') + ' · ' + ((sec.mode || 'FULL').toUpperCase());
       }
 
       const curM = (st.banks && st.banks.MEL && st.banks.MEL[0]) ? st.banks.MEL[0] : null;
