@@ -5810,6 +5810,16 @@ window._dsChord = function (wave, deg) {
     banks.WAVE = [0, 1, 2, 3].map((i) => ({ name: 'Q Wave ' + (i + 1), mode: 'minor', q: true, inv: i % 2 }));
   }
 
+  // harmonise aussi le beat : kick cale sur la 808 (melodie et 808 : logique inchangee)
+  window._dsHarmonize = function () {
+    const beat = st.banks.BEAT;
+    harmonize();
+    const bass = st.banks['808'];
+    st.banks.BEAT = beat.map((b, i) => {
+      const x = bass[i % bass.length];
+      return Object.assign({}, b, { kick: x.st.filter((p, j) => p !== 8 && (!x.ds || x.ds.d[j] > 1)) });
+    });
+  };
   const previous = renderMixerPage;
   renderMixerPage = function (root) {
     previous.apply(this, arguments);
@@ -5913,4 +5923,101 @@ window.dsExportAudio = async function (customName) {
       };
     });
   }, 100);
+})();
+
+// DS-SCORE : grand tableau de MAIN, synchro avec les sons reellement joues
+(function () {
+  const NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const ROWS = [['MELO', 'melInst'], ['808', 'bass'], ['KICK', 'kick'], ['CLAP', 'clap'], ['HAT', 'hat'], ['WAVE', 'pad']];
+  const hits = [];
+  const name = (f) => (f > 20 ? NOTES[((Math.round(69 + 12 * Math.log2(f / 440)) % 12) + 12) % 12] : '');
+  const el = (tag, css, txt) => {
+    const e = document.createElement(tag);
+    e.style.cssText = css;
+    if (txt) e.textContent = txt;
+    return e;
+  };
+  setInterval(() => {
+    if (typeof eng === 'undefined' || !eng || eng._dsScore) return;
+    eng._dsScore = true;
+    ROWS.forEach(([row, fn]) => {
+      const original = eng[fn];
+      if (typeof original !== 'function') return;
+      eng[fn] = function () {
+        const nums = Array.from(arguments).filter((v) => typeof v === 'number');
+        const q = window._rtQueue || [];
+        let ev = null;
+        for (const x of q) if (x.t <= nums[0] + 0.03) ev = x;
+        if (ev) {
+          hits.push({ row, t: ev.t, sIdx: ev.sIdx, key: ev.secIdx + ':' + ev.bar, note: (fn === 'melInst' || fn === 'bass' || fn === 'pad') ? name(nums[1]) : '' });
+          if (hits.length > 300) hits.shift();
+        }
+        return original.apply(this, arguments);
+      };
+    });
+  }, 100);
+
+  const panel = el('div', 'display:flex;flex-direction:column;gap:3px;padding:8px 6px;border:1px solid #3a0d10;background:#060203;margin:4px 0;');
+  panel.id = 'dsScore';
+  const head = el('div', 'display:flex;justify-content:space-between;font:700 11px monospace;color:#e4e4e7;');
+  const title = el('span', ''), pos = el('span', 'color:#dc2626;');
+  head.append(title, pos);
+  panel.appendChild(head);
+  const cells = {};
+  ROWS.forEach(([row]) => {
+    const line = el('div', 'display:flex;gap:1px;align-items:stretch;');
+    line.appendChild(el('span', 'width:34px;font:700 9px/22px monospace;color:#8b8b93;', row));
+    cells[row] = [];
+    for (let i = 0; i < 16; i++) {
+      const c = el('span', 'flex:1;min-width:0;height:22px;font:700 8px/22px monospace;text-align:center;overflow:hidden;color:#fff;');
+      line.appendChild(c);
+      cells[row].push(c);
+    }
+    panel.appendChild(line);
+  });
+  const harm = el('button', 'height:40px;border:1px solid #8a0303;background:#1a0505;color:#fff;font:700 11px monospace;margin-top:4px;', 'HARMONISER');
+  harm.type = 'button';
+  harm.onclick = () => {
+    window._dsHarmonize();
+    if (typeof showDsToast === 'function') showDsToast('✓ Harmonisé');
+    renderNowPlayingHome();
+  };
+  panel.appendChild(harm);
+
+  let last = '';
+  function frame() {
+    requestAnimationFrame(frame);
+    const home = document.getElementById('dsNowPlaying');
+    if (!home || !home.getClientRects().length) return;
+    const monitor = home.querySelector('#dsRtMonitor');
+    if (panel.parentNode !== home) {
+      if (monitor && monitor.parentNode === home) monitor.after(panel); else home.prepend(panel);
+    }
+    Array.from(home.children).forEach((c) => {
+      if (c !== panel && c.style.display !== 'none' && /EN PAUSE|● LIVE|INTRO:|PIANO|FLUTE/.test(c.textContent) && !c.querySelector('button') && c.id !== 'dsRtMonitor' && !c.querySelector('#rtStepRow')) c.style.display = 'none';
+    });
+    const an = window._dsAnalyser;
+    const playing = /stop/i.test(document.getElementById('play').textContent);
+    let ev = null;
+    if (playing && an) {
+      const now = an.context.currentTime - (an.context.outputLatency || an.context.baseLatency || 0);
+      for (const x of window._rtQueue || []) if (x.t <= now) ev = x;
+    }
+    const key = ev ? ev.secIdx + ':' + ev.bar : '';
+    const step = ev ? ev.sIdx : -1;
+    const shown = ev ? hits.filter((h) => h.key === key && h.t <= ev.t) : [];
+    const state = key + '/' + step + '/' + shown.length;
+    if (state === last) return;
+    last = state;
+    title.textContent = ev ? (st.song[ev.secIdx] || {}).name || '' : 'PAUSE';
+    pos.textContent = ev ? 'MESURE ' + (ev.bar + 1) + ' · ' + st.bpm + ' BPM' : st.bpm + ' BPM';
+    ROWS.forEach(([row]) => {
+      cells[row].forEach((c, i) => {
+        const found = shown.filter((h) => h.row === row && h.sIdx === i);
+        c.textContent = found.length ? found[found.length - 1].note : '';
+        c.style.background = found.length ? (i === step ? '#ef4444' : '#8a0303') : (i === step ? '#3f1216' : (i % 4 === 0 ? '#1c0d10' : '#12080a'));
+      });
+    });
+  }
+  requestAnimationFrame(frame);
 })();
