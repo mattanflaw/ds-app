@@ -4599,55 +4599,66 @@ const dsMixPreset = (mode) => {
     return steps.sort((a, b) => a - b);
   }
   const _808PROGS = [
-    { lbl: 'i-i-VI-v',  deg: [0, 0, 5, 4] },
-    { lbl: 'i-VI-iv-v', deg: [0, 5, 3, 4] },
-    { lbl: 'i-i-II-i',  deg: [0, 0, 1, 0] },
-    { lbl: 'i-VII-VI-v',deg: [0, 6, 5, 4] }
+    { lbl: 'i-i-VI-v',   deg: [0, 0, 5, 4] },
+    { lbl: 'i-VI-iv-v',  deg: [0, 5, 3, 4] },
+    { lbl: 'i-i-II-i',   deg: [0, 0, 1, 0] },
+    { lbl: 'i-VII-VI-v', deg: [0, 6, 5, 4] }
   ];
   const _808KINDS = ['SUB', 'LONG', 'DIST', 'PUNCH'];
+  const _MAFIA_BARS = [
+    { main: [0, 10],    ghost: [15] },
+    { main: [0, 8, 10], ghost: [14] },
+    { main: [0, 12],    ghost: [7] },
+    { main: [0, 6, 10], ghost: [15] },
+    { main: [0, 10],    ghost: [11] },
+    { main: [0, 14],    ghost: [10] }
+  ];
   function gen808(keep) {
     let curProg = prog;
     let pLbl = '';
     if (!keep) {
-      // Change timbre à chaque clic
-      const kIdx = (_808KINDS.indexOf(window._ds808Kind || 'SUB') + 1 + Math.floor(Math.random() * 2)) % _808KINDS.length;
+      const kIdx = (_808KINDS.indexOf(window._ds808Kind || 'SUB') + 1) % _808KINDS.length;
       window._ds808Kind = _808KINDS[kIdx];
-      // Change aussi la progression sombre de la basse
       let pIdx = Math.floor(Math.random() * _808PROGS.length);
       if (pIdx === window._last808ProgIdx) pIdx = (pIdx + 1) % _808PROGS.length;
       window._last808ProgIdx = pIdx;
       curProg = _808PROGS[pIdx].deg.slice();
       pLbl = _808PROGS[pIdx].lbl;
     }
-    const peak = chance(0.30);
-    const forceGlide = !keep && chance(0.55);
-    const isPedal = !keep && chance(0.28);
+    const forceGlide = !keep && chance(0.50);
+    const isPedal = !keep && chance(0.25);
     const semis = curProg.map(low);
-    const m1 = _genSparseBar();
-    const m3 = m1.slice();
-    const pattern = [m1, _genSparseBar(), m3, _genSparseBar()];
+    const b1 = pick(_MAFIA_BARS);
+    const b2 = pick(_MAFIA_BARS);
+    const barsDef = [b1, b2, b1, pick(_MAFIA_BARS)];
     const kind = window._ds808Kind || 'SUB';
     st.banks['808'] = curProg.map((chord, bar) => {
-      let steps = keep ? keep[bar % keep.length].st.filter((x, i) => keep[bar % keep.length].ds.d[i] > 1) : pattern[bar].slice();
-      if (!steps.length) steps = [0];
-      const root = isPedal ? semis[0] : semis[bar];
-      const next = isPedal ? semis[0] : semis[(bar + 1) % 4];
-      const n = steps.map((x, i) => {
-        if (i === 0) return root;
-        return (!isPedal && chance(0.45)) ? low(chord + 4) : (chance(0.3) ? root + 12 : root);
-      });
-      const g = steps.map((x, i) => (i === steps.length - 1 && next !== n[i] && forceGlide) ? next : null);
-      const d = steps.map((x, i) => (i + 1 < steps.length ? steps[i + 1] : 16) - x);
-      if (bar === 3 && peak) {
-        const last = steps.length - 1;
-        if (steps[last] >= 14) { steps.pop(); n.pop(); g.pop(); d.pop(); }
-        if (steps.length) {
-          d[d.length - 1] = 14 - steps[steps.length - 1];
-          g[g.length - 1] = null;
-        }
-        steps.push(14); n.push(root + 12); g.push(null); d.push(1);
+      let steps, n, g, d;
+      if (keep) {
+        steps = keep[bar % keep.length].st.slice();
+        const root = isPedal ? semis[0] : semis[bar];
+        n = steps.map(() => root);
+        g = steps.map(() => null);
+        d = steps.map((x, i) => (i + 1 < steps.length ? steps[i + 1] : 16) - x);
+      } else {
+        const def = barsDef[bar];
+        const useGhost = chance(0.75);
+        const raw = def.main.concat(useGhost ? def.ghost : []).sort((a, b) => a - b);
+        steps = raw.filter((x, i, a) => i === 0 || x !== a[i - 1]);
+        const root = isPedal ? semis[0] : semis[bar];
+        const next = isPedal ? semis[0] : semis[(bar + 1) % 4];
+        n = steps.map((x) => {
+          if (def.ghost.includes(x) && useGhost) return root;
+          if (x === 0) return root;
+          return (!isPedal && chance(0.32)) ? low(chord + 4) : root;
+        });
+        g = steps.map((x, i) => (i === steps.length - 1 && !def.ghost.includes(x) && next !== n[i] && forceGlide) ? next : null);
+        d = steps.map((x, i) => {
+          if (def.ghost.includes(x) && useGhost) return 1;
+          return Math.max(2, (i + 1 < steps.length ? steps[i + 1] : 16) - x);
+        });
       }
-      const tag = kind + ' · ' + (isPedal ? 'PEDAL' : (pLbl || 'Q'));
+      const tag = kind + ' · ' + (isPedal ? 'PEDAL' : (pLbl || 'LUX'));
       return { name: tag + ' M' + (bar + 1), st: steps, off: steps.map(() => 0), sl: -1, prog: semis, degProg: curProg.slice(), pedal: isPedal, matched: true, ds: { n, g, d }, _kind: kind, _tag: tag };
     });
   }

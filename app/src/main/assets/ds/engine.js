@@ -199,21 +199,42 @@ window.DSEngine = (function () {
       if (last808) {
         try {
           last808.g.gain.cancelScheduledValues(t);
-          last808.g.gain.setTargetAtTime(0.0001, t, 0.01);
-          last808.s.stop(t + 0.035);
+          last808.g.gain.setTargetAtTime(0.0001, t, 0.014);
+          last808.s.stop(t + 0.045);
         } catch (e) {}
       }
       const s = ctx.createBufferSource();
+      const dClean = Math.max(0.25, Math.min(2.0, drive || 0.4));
       if (!slideFreq) {
-        s.buffer = get808Buf(55.0, 0, dur, Math.round(drive * 5) / 5);
-        s.playbackRate.setValueAtTime(Math.max(0.5, Math.min(2.5, freq / 55.0)), t);
+        s.buffer = get808Buf(55.0, 0, dur, Math.round(dClean * 5) / 5);
+        s.playbackRate.setValueAtTime(Math.max(0.45, Math.min(2.5, freq / 55.0)), t);
       } else {
-        s.buffer = get808Buf(Math.round(freq), Math.round(slideFreq), dur, Math.round(drive * 5) / 5);
+        s.buffer = get808Buf(Math.round(freq), Math.round(slideFreq), dur, Math.round(dClean * 5) / 5);
       }
+      // Chaîne de poids Mafia Lux : assise sub 62Hz + chaleur 125Hz + coupe-aigu 520Hz
+      const sub = ctx.createBiquadFilter();
+      sub.type = 'lowshelf';
+      sub.frequency.setValueAtTime(62, t);
+      sub.gain.setValueAtTime(4.5, t);
+
+      const body = ctx.createBiquadFilter();
+      body.type = 'peaking';
+      body.frequency.setValueAtTime(125, t);
+      body.Q.setValueAtTime(1.1, t);
+      body.gain.setValueAtTime(2.5, t);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(520, t);
+      lp.Q.setValueAtTime(0.7, t);
+
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.68 * vol, t);
-      s.connect(g).connect(bassBus);
-      s.onended = () => { s.disconnect(); g.disconnect(); };
+      g.gain.setValueAtTime(0.70 * vol, t);
+
+      s.connect(sub).connect(body).connect(lp).connect(g).connect(bassBus);
+      s.onended = () => {
+        try { s.disconnect(); sub.disconnect(); body.disconnect(); lp.disconnect(); g.disconnect(); } catch (e) {}
+      };
       s.start(t);
       last808 = { s, g };
     }
