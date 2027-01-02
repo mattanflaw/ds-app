@@ -4598,23 +4598,45 @@ const dsMixPreset = (mode) => {
     }
     return steps.sort((a, b) => a - b);
   }
+  const _808PROGS = [
+    { lbl: 'i-i-VI-v',  deg: [0, 0, 5, 4] },
+    { lbl: 'i-VI-iv-v', deg: [0, 5, 3, 4] },
+    { lbl: 'i-i-II-i',  deg: [0, 0, 1, 0] },
+    { lbl: 'i-VII-VI-v',deg: [0, 6, 5, 4] }
+  ];
+  const _808KINDS = ['SUB', 'LONG', 'DIST', 'PUNCH'];
   function gen808(keep) {
-    const peak = chance(0.26);
-    const semis = prog.map(low);
+    let curProg = prog;
+    let pLbl = '';
+    if (!keep) {
+      // Change timbre à chaque clic
+      const kIdx = (_808KINDS.indexOf(window._ds808Kind || 'SUB') + 1 + Math.floor(Math.random() * 2)) % _808KINDS.length;
+      window._ds808Kind = _808KINDS[kIdx];
+      // Change aussi la progression sombre de la basse
+      let pIdx = Math.floor(Math.random() * _808PROGS.length);
+      if (pIdx === window._last808ProgIdx) pIdx = (pIdx + 1) % _808PROGS.length;
+      window._last808ProgIdx = pIdx;
+      curProg = _808PROGS[pIdx].deg.slice();
+      pLbl = _808PROGS[pIdx].lbl;
+    }
+    const peak = chance(0.30);
+    const forceGlide = !keep && chance(0.55);
+    const isPedal = !keep && chance(0.28);
+    const semis = curProg.map(low);
     const m1 = _genSparseBar();
     const m3 = m1.slice();
-    if (m3.length > 1 && chance(0.35)) {
-      const alt = [6, 8, 10, 12, 14].filter((x) => Math.abs(x - m3[0]) >= 3 && x !== m3[m3.length - 1]);
-      if (alt.length) m3[m3.length - 1] = pick(alt);
-    }
-    const pattern = [m1, _genSparseBar(), m3.sort((a, b) => a - b), _genSparseBar()];
-    const sig = pattern.map((b) => b.length).join('-');
-    st.banks['808'] = prog.map((chord, bar) => {
+    const pattern = [m1, _genSparseBar(), m3, _genSparseBar()];
+    const kind = window._ds808Kind || 'SUB';
+    st.banks['808'] = curProg.map((chord, bar) => {
       let steps = keep ? keep[bar % keep.length].st.filter((x, i) => keep[bar % keep.length].ds.d[i] > 1) : pattern[bar].slice();
       if (!steps.length) steps = [0];
-      const root = semis[bar], next = semis[(bar + 1) % 4];
-      const n = steps.map((x, i) => (i === 0 || x % 8 === 0 || chance(0.72)) ? root : low(chord + 4));
-      const g = steps.map((x, i) => (i === steps.length - 1 && next !== n[i] && chance(0.32)) ? next : null);
+      const root = isPedal ? semis[0] : semis[bar];
+      const next = isPedal ? semis[0] : semis[(bar + 1) % 4];
+      const n = steps.map((x, i) => {
+        if (i === 0) return root;
+        return (!isPedal && chance(0.45)) ? low(chord + 4) : (chance(0.3) ? root + 12 : root);
+      });
+      const g = steps.map((x, i) => (i === steps.length - 1 && next !== n[i] && forceGlide) ? next : null);
       const d = steps.map((x, i) => (i + 1 < steps.length ? steps[i + 1] : 16) - x);
       if (bar === 3 && peak) {
         const last = steps.length - 1;
@@ -4625,7 +4647,8 @@ const dsMixPreset = (mode) => {
         }
         steps.push(14); n.push(root + 12); g.push(null); d.push(1);
       }
-      return { name: 'INF ' + sig + ' · M' + (bar + 1), st: steps, off: steps.map(() => 0), sl: -1, prog: semis, degProg: prog.slice(), pedal: false, matched: true, ds: { n, g, d } };
+      const tag = kind + ' · ' + (isPedal ? 'PEDAL' : (pLbl || 'Q'));
+      return { name: tag + ' M' + (bar + 1), st: steps, off: steps.map(() => 0), sl: -1, prog: semis, degProg: curProg.slice(), pedal: isPedal, matched: true, ds: { n, g, d }, _kind: kind, _tag: tag };
     });
   }
 
@@ -4693,8 +4716,7 @@ const dsMixPreset = (mode) => {
         return notes.length ? notes.join('·') : '—';
       }
       if (kind === '808') {
-        const s0 = (b.st || []).slice(0, 3).join(',');
-        return s0 ? ('[' + s0 + ']') : '—';
+        return b._tag || (window._ds808Kind || 'SUB');
       }
       if (kind === 'BEAT') {
         return 'K' + ((b.kick || []).length) + ' · H' + ((b.hats || []).length);
