@@ -5172,41 +5172,48 @@ window._dsChord = function (wave, deg) {
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, W, H);
 
-    // 1) Cercle principal fin + pulsions audio radiales synchronisées
-    const baseR = S * (0.335 + subS * 0.032);
+    // DS-FLUIDE : traits chirurgicaux
+    const an = window._dsAnalyser;
+    let low = 0;
+    const F = window._dsRing || (window._dsRing = { d: new Uint8Array(512), v: new Float32Array(60), low: 0, waves: [], last: 0 });
+    if (an) an.getByteFrequencyData(F.d); else F.d.fill(0);
+    for (let i = 1; i < 6; i++) low += F.d[i] / 1275;
+    if (low - F.low > 0.07 && now - F.last > 140) { F.waves.push(0); F.last = now; }
+    F.low += (low - F.low) * (low > F.low ? 0.7 : 0.14);
+    const R = S * (0.365 + F.low * 0.05);
+    const hair = Math.max(1, 0.7 * dpr);
     ctx.save();
-    ctx.strokeStyle = openCur < 0.05 ? MD : (subS > 0.30 ? HI : RD);
-    ctx.lineWidth = Math.max(1, 1.15 * dpr);
+    ctx.lineWidth = hair;
+    ctx.strokeStyle = '#8a0303';
     ctx.beginPath();
-    ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.stroke();
-
-    // Cercle fantôme fin sur les kicks/808
-    if (subS > 0.10) {
-      ctx.strokeStyle = DK;
-      ctx.lineWidth = Math.max(0.8, 0.85 * dpr);
+    // une onde fine a chaque frappe de 808
+    F.waves = F.waves.filter((p) => p < 1);
+    for (let i = 0; i < F.waves.length; i++) {
+      ctx.strokeStyle = 'rgba(185,28,28,' + (0.55 * (1 - F.waves[i])) + ')';
       ctx.beginPath();
-      ctx.arc(cx, cy, baseR + S * (0.014 + subS * 0.025), 0, Math.PI * 2);
+      ctx.arc(cx, cy, R + S * 0.13 * F.waves[i], 0, Math.PI * 2);
       ctx.stroke();
+      F.waves[i] += 0.035;
     }
-
-    // 72 fines aiguilles radiales synchro FFT (sub/bass/mids/hats)
-    const bars = specSmooth.length;
-    ctx.lineCap = 'butt';
-    for (let i = 0; i < bars; i++) {
-      const a = (i / bars) * Math.PI * 2 - Math.PI / 2;
-      const v = specSmooth[i];
-      const len = (0.014 + v * 0.145) * S;
-      const r0 = baseR + 3 * dpr;
-      ctx.strokeStyle = v > 0.52 ? HI : (v > 0.22 ? RD : DK);
-      ctx.lineWidth = Math.max(0.8, (i % 6 === 0 ? 1.35 : 0.9) * dpr);
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
-      ctx.lineTo(cx + Math.cos(a) * (r0 + len), cy + Math.sin(a) * (r0 + len));
-      ctx.stroke();
+    // 120 traits en miroir : graves en bas, aigus en haut
+    ctx.strokeStyle = '#b91c1c';
+    ctx.beginPath();
+    for (let i = 0; i < 60; i++) {
+      const bin = 1 + Math.floor(Math.pow(i / 59, 1.7) * 130);
+      const t = F.d[bin] / 255;
+      F.v[i] += (t * t - F.v[i]) * (t * t > F.v[i] ? 0.55 : 0.16);
+      const len = S * (0.004 + F.v[i] * 0.075 + F.low * 0.012);
+      for (let side = -1; side <= 1; side += 2) {
+        const a = Math.PI / 2 + side * (i + 0.5) / 60 * Math.PI;
+        const c = Math.cos(a), q = Math.sin(a), r0 = R + 5 * dpr;
+        ctx.moveTo(cx + c * r0, cy + q * r0);
+        ctx.lineTo(cx + c * (r0 + len), cy + q * (r0 + len));
+      }
     }
+    ctx.stroke();
     ctx.restore();
-
     // Ouverture effective combinant respiration humaine + clignotement
     const effOpen = Math.max(0, Math.min(1, openCur * (1 - blinkVal)));
     const halfW = S * 0.275;
@@ -5444,9 +5451,10 @@ window._dsChord = function (wave, deg) {
     function loop(now) {
       const h = ensureHost();
       if (h && h.style.display !== 'none') {
-        paintTrks();
-        const dpr = Math.min(2.5, window.devicePixelRatio || 1);
-        const r = wrap.getBoundingClientRect();
+        if (!loop.trkAt || now - loop.trkAt > 500) { paintTrks(); loop.trkAt = now; }
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        if (!loop.r || now - loop.rAt > 500 || loop.r.width < 10) { loop.r = wrap.getBoundingClientRect(); loop.rAt = now; }
+        const r = loop.r;
         const w = Math.max(200, Math.floor(r.width * dpr));
         const hh = Math.max(200, Math.floor(r.height * dpr));
         if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
@@ -5484,7 +5492,8 @@ window._dsChord = function (wave, deg) {
         rgPh += 0.04 + subS * 0.24;
 
         // Machine d'état humaine
-        const sec = detectSection();
+        if (!loop.sec || now - loop.secAt > 400 || window._dsVisMode !== 'AUTO') { loop.sec = detectSection(); loop.secAt = now; }
+        const sec = loop.sec;
         const el = now - stageStart;
         if (sec === 'CLOSE') {
           if (stage !== 'CLOSED' && stage !== 'CLOSING') { stage = 'CLOSING'; stageStart = now; }
@@ -5685,14 +5694,14 @@ window._dsChord = function (wave, deg) {
     const an = window._dsAnalyser;
     if (!an) { toast('Lance PLAY puis réessaie'); return; }
     const out = document.createElement('canvas');
-    const k = Math.min(1, 720 / source.width);
+    const k = Math.min(1, 1080 / source.width);
     out.width = Math.round(source.width * k / 2) * 2;
     out.height = Math.round(source.height * k / 2) * 2;
     const dest = an.context.createMediaStreamDestination();
     an.connect(dest);
     const stream = new MediaStream([...out.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
     const type = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
-    const mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2500000, audioBitsPerSecond: 160000 });
+    const mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6000000, audioBitsPerSecond: 320000 });
     const chunks = [];
     rec = { mr, out, source, last: 0 };
     mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
@@ -5732,7 +5741,8 @@ window._dsChord = function (wave, deg) {
       host.appendChild(layer);
     }
     // se placer au-dessus des boutons de l'oeil
-    const hypno = Array.from(host.querySelectorAll('button')).find((b) => b.textContent.trim() === 'HYPNO');
+    layer.n = (layer.n || 0) + 1;
+    const hypno = layer.n % 30 === 1 && Array.from(host.querySelectorAll('button')).find((b) => b.textContent.trim() === 'HYPNO');
     if (hypno) layer.style.bottom = Math.max(0, host.getBoundingClientRect().bottom - hypno.getBoundingClientRect().top) + 'px';
     const dpr = window.devicePixelRatio || 1, w = Math.round(bar2.clientWidth * dpr), h = Math.round(44 * dpr);
     if (!w) return;
