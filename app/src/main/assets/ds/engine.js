@@ -508,11 +508,14 @@ window.DSEngine = (function () {
     function playMultiSample(inst, t, freq, dark, vol) {
       const _dsSurg = {
         GUITARE: { g: 0.62, hp: 220, lp: 3100, lpD: 1500 },
-        VIOLON:  { g: 0.48, hp: 280, lp: 2650, lpD: 1350 },
+        VIOLON:  { g: 0.40, hp: 380, lp: 2350, lpD: 1200 },
         SAXO:    { g: 0.52, hp: 210, lp: 2400, lpD: 1250 },
         HARPE:   { g: 0.60, hp: 260, lp: 3600, lpD: 1850 },
       }[inst];
       if (_dsSurg) vol *= _dsSurg.g;
+      if (inst === 'VIOLON' && Number.isFinite(freq) && freq > 0) {
+        while (freq < 220) freq *= 2;
+      }
       /* DS-PIANO : micro-variations de timing et de force */
       t += Math.random() * 0.008; vol *= 0.9 + Math.random() * 0.18;
       const zones = multiBufs[inst];
