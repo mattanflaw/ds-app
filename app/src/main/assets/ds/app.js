@@ -4584,33 +4584,59 @@ const dsMixPreset = (mode) => {
   }
 
   // keep : garde le rythme existant et suit la nouvelle progression
+  const _808ARCH = [
+    { name: 'Hold 52',      bars: [[0], [0, 12], [0, 10], [0, 12]] },
+    { name: 'Memphis',      bars: [[0, 10], [0, 6, 10], [0, 10], [0, 7, 12]] },
+    { name: 'Alley Bounce', bars: [[0, 4, 10], [0, 3, 10, 14], [0, 4, 10], [0, 6, 11, 14]] },
+    { name: 'Double Tap',   bars: [[0, 2, 10], [0, 6, 8, 12], [0, 2, 10], [0, 7, 10, 14]] },
+    { name: 'Cold Stagger', bars: [[0, 3, 9], [0, 5, 11], [0, 3, 9], [0, 6, 13]] },
+    { name: 'Late Slide',   bars: [[0, 7, 14], [0, 10, 14], [0, 7, 14], [0, 8, 12, 15]] },
+    { name: 'Marteau',      bars: [[0, 4, 8, 12], [0, 4, 10, 14], [0, 4, 8, 12], [0, 6, 10, 14]] },
+    { name: 'Scalpel',      bars: [[0, 3, 10, 13], [0, 6, 11], [0, 3, 10, 13], [0, 7, 10, 15]] },
+    { name: 'Libre',        bars: null }
+  ];
   function gen808(keep) {
-    const peak = chance(0.7);
+    const peak = chance(0.65);
     const semis = prog.map(low);
+    let arch = null;
+    if (!keep) {
+      let idx = Math.floor(Math.random() * _808ARCH.length);
+      if (idx === window._lastDs808Arch) idx = (idx + 1) % _808ARCH.length;
+      window._lastDs808Arch = idx;
+      arch = _808ARCH[idx];
+    }
     st.banks['808'] = prog.map((chord, bar) => {
-      let steps = keep ? keep[bar % keep.length].st.filter((x, i) => keep[bar % keep.length].ds.d[i] > 1) : [0];
-      if (!keep) {
+      let steps;
+      if (keep) {
+        steps = keep[bar % keep.length].st.filter((x, i) => keep[bar % keep.length].ds.d[i] > 1);
+      } else if (arch && arch.bars) {
+        steps = arch.bars[bar % arch.bars.length].slice();
+      } else {
+        steps = [0];
         const pool = [3, 6, 7, 10, 11, 14].sort(() => Math.random() - 0.5);
-        const count = pick([2, 2, 3]);
-        for (const p of pool) {
+        const count = pick([2, 2, 3, 4]);
+        for (const pt of pool) {
           if (steps.length >= count) break;
-          if (steps.every((x) => Math.abs(x - p) >= 3)) steps.push(p);
+          if (steps.every((x) => Math.abs(x - pt) >= 2)) steps.push(pt);
         }
         steps.sort((x, y) => x - y);
       }
+      if (!steps.length) steps = [0];
       const root = semis[bar], next = semis[(bar + 1) % 4];
-      const n = steps.map((x, i) => (i === 0 || chance(0.7)) ? root : low(chord + 4));
-      const g = steps.map((x, i) => (i === steps.length - 1 && next !== n[i] && chance(0.3)) ? next : null);
+      const n = steps.map((x, i) => (i === 0 || x % 8 === 0 || chance(0.68)) ? root : low(chord + 4));
+      const g = steps.map((x, i) => (i === steps.length - 1 && next !== n[i] && chance(0.35)) ? next : null);
       const d = steps.map((x, i) => (i + 1 < steps.length ? steps[i + 1] : 16) - x);
-      // pic d'octave : un seul, bref, a la fin de la boucle
       if (bar === 3 && peak) {
         const last = steps.length - 1;
         if (steps[last] >= 14) { steps.pop(); n.pop(); g.pop(); d.pop(); }
-        d[d.length - 1] = 14 - steps[steps.length - 1];
-        g[g.length - 1] = null;
+        if (steps.length) {
+          d[d.length - 1] = 14 - steps[steps.length - 1];
+          g[g.length - 1] = null;
+        }
         steps.push(14); n.push(root + 12); g.push(null); d.push(1);
       }
-      return { name: 'Q 808 ' + (bar + 1), st: steps, off: steps.map(() => 0), sl: -1, prog: semis, degProg: prog.slice(), pedal: false, matched: true, ds: { n, g, d } };
+      const lbl = (arch && arch.name && arch.name !== 'Libre') ? arch.name : 'Q 808';
+      return { name: lbl + ' ' + (bar + 1), st: steps, off: steps.map(() => 0), sl: -1, prog: semis, degProg: prog.slice(), pedal: false, matched: true, ds: { n, g, d } };
     });
   }
 
@@ -4952,7 +4978,7 @@ window._dsChord = function (wave, deg) {
         if (el.children.length > 0 || grid.contains(el)) return;
         const t = (el.textContent || '').trim();
         if (t === '○ EN PAUSE' || t === '● EN LECTURE') {
-          const want = playing ? '● EN LECTURE' : '○ EN PAUSE';
+          const want = playing ? '● LIVE' : '○ PAUSE';
           if (el.textContent !== want) el.textContent = want;
           el.style.color = playing ? '#ef4444' : '#94a3b8';
         } else if (liveSec && /INTRO|HOOK|VERSE|DROP|BREAK|OUTRO|BRIDGE/i.test(t) && t.includes('/')) {
@@ -6158,7 +6184,7 @@ window.dsExportAudio = async function (customName) {
     if (state === last) return;
     last = state;
     const name = String(sec.name || '');
-    status.textContent = playing ? '● EN LECTURE' : '○ EN PAUSE';
+    status.textContent = playing ? '● LIVE' : '○ PAUSE';
     status.style.color = playing ? '#ef4444' : '#94a3b8';
     section.textContent = (FR[name.toLowerCase()] || name.toUpperCase()) + ' ' + ((ev ? ev.bar : 0) + 1) + '/' + (sec.bars || 4);
     key.textContent = String(st.key.name || '').split(' ')[0];
