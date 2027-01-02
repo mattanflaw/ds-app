@@ -5172,42 +5172,51 @@ window._dsChord = function (wave, deg) {
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, W, H);
 
-    // DS-FLUIDE : traits chirurgicaux
+    // DS-TRAITS : chaque instrument pilote les traits
     const an = window._dsAnalyser;
-    let low = 0;
-    const F = window._dsRing || (window._dsRing = { d: new Uint8Array(512), v: new Float32Array(60), low: 0, waves: [], last: 0 });
+    const F = window._dsRing || (window._dsRing = {});
+    if (!F.e) { F.d = new Uint8Array(512); F.v = new Float32Array(60); F.e = { b: 0, k: 0, m: 0, w: 0 }; F.waves = []; }
     if (an) an.getByteFrequencyData(F.d); else F.d.fill(0);
-    for (let i = 1; i < 6; i++) low += F.d[i] / 1275;
-    if (low - F.low > 0.07 && now - F.last > 140) { F.waves.push(0); F.last = now; }
-    F.low += (low - F.low) * (low > F.low ? 0.7 : 0.14);
-    const R = S * (0.365 + F.low * 0.05);
-    const hair = Math.max(1, 0.7 * dpr);
+    const E = F.e;
+    E.b *= 0.93; E.k *= 0.84; E.m *= 0.9; E.w *= 0.985;
+    const heard = an ? an.context.currentTime - (an.context.outputLatency || an.context.baseLatency || 0) : 0;
+    const hits = window._dsHits || [];
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const h = hits[i];
+      if (h.t > heard) continue;
+      if (heard - h.t < 0.25) {
+        E[h.z] = Math.max(E[h.z], h.p);
+        if (h.z === 'b') F.waves.push(0);
+      }
+      hits.splice(i, 1);
+    }
+    const R = S * (0.30 + E.b * 0.022 + E.w * 0.012);
     ctx.save();
-    ctx.lineWidth = hair;
+    ctx.lineWidth = Math.max(1, 0.7 * dpr);
     ctx.strokeStyle = '#8a0303';
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.stroke();
-    // une onde fine a chaque frappe de 808
     F.waves = F.waves.filter((p) => p < 1);
     for (let i = 0; i < F.waves.length; i++) {
-      ctx.strokeStyle = 'rgba(185,28,28,' + (0.55 * (1 - F.waves[i])) + ')';
+      ctx.strokeStyle = 'rgba(185,28,28,' + (0.5 * (1 - F.waves[i])) + ')';
       ctx.beginPath();
-      ctx.arc(cx, cy, R + S * 0.13 * F.waves[i], 0, Math.PI * 2);
+      ctx.arc(cx, cy, R + S * 0.19 * F.waves[i], 0, Math.PI * 2);
       ctx.stroke();
-      F.waves[i] += 0.035;
+      F.waves[i] += 0.03;
     }
-    // 120 traits en miroir : graves en bas, aigus en haut
+    // bas = 808, cotes = beat, haut = melodie, la wave fait respirer l ensemble
     ctx.strokeStyle = '#b91c1c';
     ctx.beginPath();
     for (let i = 0; i < 60; i++) {
-      const bin = 1 + Math.floor(Math.pow(i / 59, 1.7) * 130);
-      const t = F.d[bin] / 255;
-      F.v[i] += (t * t - F.v[i]) * (t * t > F.v[i] ? 0.55 : 0.16);
-      const len = S * (0.004 + F.v[i] * 0.075 + F.low * 0.012);
+      const t = F.d[1 + Math.floor(Math.pow(i / 59, 1.7) * 130)] / 255;
+      F.v[i] += (t * t - F.v[i]) * (t * t > F.v[i] ? 0.6 : 0.18);
+      const zone = i < 20 ? E.b : (i < 40 ? E.k : E.m);
+      const grain = 0.55 + 0.45 * Math.abs(Math.sin(i * 1.9 + now * 0.004));
+      const len = S * (0.012 + F.v[i] * 0.06 + zone * 0.11 * grain + E.w * 0.022);
       for (let side = -1; side <= 1; side += 2) {
         const a = Math.PI / 2 + side * (i + 0.5) / 60 * Math.PI;
-        const c = Math.cos(a), q = Math.sin(a), r0 = R + 5 * dpr;
+        const c = Math.cos(a), q = Math.sin(a), r0 = R + 4 * dpr;
         ctx.moveTo(cx + c * r0, cy + q * r0);
         ctx.lineTo(cx + c * (r0 + len), cy + q * (r0 + len));
       }
@@ -5883,3 +5892,25 @@ window.dsExportAudio = async function (customName) {
     window._dsExporting = false;
   }
 };
+
+// DS-TRAITS : note l instant exact de chaque son joue
+(function () {
+  const map = { bass: ['b', 1], kick: ['k', 1], clap: ['k', 0.9], hat: ['k', 0.45], melInst: ['m', 1], bell: ['m', 0.8], pad: ['w', 1] };
+  window._dsHits = [];
+  setInterval(() => {
+    if (typeof eng === 'undefined' || !eng || eng._dsTap) return;
+    eng._dsTap = true;
+    Object.keys(map).forEach((name) => {
+      const original = eng[name];
+      if (typeof original !== 'function') return;
+      eng[name] = function () {
+        const t = typeof arguments[0] === 'number' ? arguments[0] : arguments[1];
+        if (typeof t === 'number') {
+          window._dsHits.push({ t, z: map[name][0], p: map[name][1] });
+          if (window._dsHits.length > 200) window._dsHits.shift();
+        }
+        return original.apply(this, arguments);
+      };
+    });
+  }, 100);
+})();
