@@ -560,7 +560,7 @@ function schedule(sIdx, t, bNum) {
       // Break/rebuild : sur la 4e mesure (isBreakBar), la wave coupe plus court et respire
       const _wDur = isBreakBar ? (60 / st.bpm) * 1.8 : (60 / st.bpm) * 3.6;
       const _wVol = isBreakBar ? st.vol.WAVE * 0.55 : st.vol.WAVE;
-      eng.pad(t, _wFreq, _wDur, _wVol, bNum, window._dsChord(activeItem('WAVE', bNum), _HW.degIdx));
+      const _wItem = activeItem('WAVE', bNum); eng.pad(t, _wFreq, _wDur, _wVol, bNum, window._dsChord(_wItem, _HW.degIdx), _wItem && _wItem.style);
     }
   if (fxOn && eng && eng.fxHit && sIdx === 12 && bNum % 4 === 3) eng.fxHit(t, st.vol.FX);
   if (audible('MEL') && (!half || sIdx % 2 === 0)) {
@@ -4830,10 +4830,14 @@ window._dsChord = function (wave, deg) {
     window._lastWaveVIdx = idx;
     const v = _WAVE_VOICINGS[idx];
     const useAlt = Math.random() < 0.4;
+    const _STYLES = ['VELOURS', 'ACIER', 'CATHEDRALE', 'FANTOME'];
+    const sIdx = (_STYLES.indexOf(window._lastWaveStyle || 'VELOURS') + 1) % _STYLES.length;
+    const wStyle = _STYLES[sIdx];
+    window._lastWaveStyle = wStyle;
     const vAlt = useAlt ? _WAVE_VOICINGS[(idx + 2) % _WAVE_VOICINGS.length] : v;
     st.banks.WAVE = [0, 1, 2, 3].map((i) => {
       const cur = (i === 1 || i === 3) ? vAlt : v;
-      return { name: cur.lbl, vKey: cur.key, mode: 'minor', q: true, inv: i % 2 };
+      return { name: wStyle + ' · ' + cur.lbl, vKey: cur.key, style: wStyle, mode: 'minor', q: true, inv: i % 2 };
     });
     renderNowPlayingHome();
   }

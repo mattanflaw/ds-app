@@ -259,34 +259,48 @@ window.DSEngine = (function () {
       o1.stop(t + 0.95); o2.stop(t + 0.95); o3.stop(t + 0.95);
     }
 
-    function playPad(t, freq, dur, vol, barNum, chord) {
+    function playPad(t, freq, dur, vol, barNum, chord, style) {
       const isShift = (barNum || 0) % 4 >= 2;
       const ratios = chord || (isShift
         ? Array.of(0.7937, 1.0, 1.1892)
         : Array.of(1.0, 1.1892, 1.4983));
+      const stName = style || 'VELOURS';
+      const P = {
+        VELOURS:    { osc: 'sawtooth', f0: 460, f1: 1100, f2: 360, q: 1.0, g: 0.055, det: 6,  rev: 0.85, atk: 0.22 },
+        ACIER:      { osc: 'square',   f0: 680, f1: 1650, f2: 520, q: 2.2, g: 0.042, det: 11, rev: 0.65, atk: 0.08 },
+        CATHEDRALE: { osc: 'triangle', f0: 320, f1: 920,  f2: 260, q: 1.4, g: 0.078, det: 14, rev: 1.50, atk: 0.32 },
+        FANTOME:    { osc: 'sine',     f0: 520, f1: 1400, f2: 400, q: 0.8, g: 0.082, det: 4,  rev: 1.35, atk: 0.42 }
+      }[stName] || { osc: 'sawtooth', f0: 460, f1: 1100, f2: 360, q: 1.0, g: 0.055, det: 6, rev: 0.85, atk: 0.22 };
+
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(420, t);
-      lp.frequency.linearRampToValueAtTime(760, t + dur * 0.55);
-      lp.frequency.linearRampToValueAtTime(340, t + dur);
+      lp.Q.setValueAtTime(P.q, t);
+      lp.frequency.setValueAtTime(P.f0, t);
+      lp.frequency.linearRampToValueAtTime(P.f1, t + dur * 0.50);
+      lp.frequency.linearRampToValueAtTime(P.f2, t + dur);
 
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.036 * vol, t + Math.min(0.35, dur * 0.22));
+      g.gain.linearRampToValueAtTime(P.g * vol, t + Math.min(0.45, dur * P.atk));
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(P.rev, t);
 
       lp.connect(g);
       g.connect(padBus);
-      g.connect(revGain);
+      g.connect(rg);
+      rg.connect(revGain);
 
       ratios.forEach((r, idx) => {
         const osc = ctx.createOscillator();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(freq * r, t);
-        osc.detune.setValueAtTime((idx - 1) * 7, t);
+        osc.type = (stName === 'ACIER' && idx % 2 === 1) ? 'sawtooth' : P.osc;
+        const mult = (stName === 'FANTOME' && idx === ratios.length - 1) ? 2 : 1;
+        osc.frequency.setValueAtTime(freq * r * mult, t);
+        osc.detune.setValueAtTime((idx - 1) * P.det, t);
         osc.connect(lp);
         osc.start(t);
-        osc.stop(t + dur + 0.04);
+        osc.stop(t + dur + 0.05);
       });
     }
 
