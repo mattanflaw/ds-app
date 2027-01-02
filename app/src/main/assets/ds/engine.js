@@ -481,6 +481,10 @@ window.DSEngine = (function () {
 
         // === MULTISAMPLING STUDIO (Salamander C3..C5 : max ±3 demi-tons) ===
     const MULTI_DEFS = {
+      GUITARE: [{ base: 123.47, file: 'i_guitare_47.mp3' }, { base: 185.00, file: 'i_guitare_54.mp3' }, { base: 246.94, file: 'i_guitare_59.mp3' }, { base: 369.99, file: 'i_guitare_66.mp3' }, { base: 493.88, file: 'i_guitare_71.mp3' }],
+      VIOLON: [{ base: 196.00, file: 'i_violon_55.mp3' }, { base: 261.63, file: 'i_violon_60.mp3' }, { base: 392.00, file: 'i_violon_67.mp3' }, { base: 523.25, file: 'i_violon_72.mp3' }],
+      SAXO: [{ base: 138.59, file: 'i_saxo_49.mp3' }, { base: 185.00, file: 'i_saxo_54.mp3' }, { base: 261.63, file: 'i_saxo_60.mp3' }, { base: 369.99, file: 'i_saxo_66.mp3' }, { base: 523.25, file: 'i_saxo_72.mp3' }],
+      HARPE: [{ base: 130.81, file: 'i_harpe_48.mp3' }, { base: 196.00, file: 'i_harpe_55.mp3' }, { base: 246.94, file: 'i_harpe_59.mp3' }, { base: 349.23, file: 'i_harpe_65.mp3' }, { base: 523.25, file: 'i_harpe_72.mp3' }],
       PIANO: [{ base: 130.81, file: 'p_c3.mp3' }, { base: 185.0, file: 'p_fs3.mp3' }, { base: 261.63, file: 'p_c4.mp3' }, { base: 369.99, file: 'p_fs4.mp3' }, { base: 523.25, file: 'p_c5.mp3' }],
     };
     const multiBufs = (window._dsMultiBufs = window._dsMultiBufs || {});
@@ -810,7 +814,7 @@ function playSampleInst(inst, t, freq, dark, vol) {
 
     function playMelInst(inst, t, freq, dark, vol) {
       /* eliteOnlyMemphis */
-      const _allowed = ['PIANO', 'FLUTE'];
+      const _allowed = ['PIANO', 'FLUTE', 'GUITARE', 'VIOLON', 'SAXO', 'HARPE']; /* DS-INSTRU */
       if (!_allowed.includes(inst)) inst = 'FLUTE';
       if (inst === 'FLUTE') return playSampleInst('FLUTE', t, freq, dark, vol * 0.96) || playFlute(t, freq, dark, vol);
       if (playMultiSample(inst, t, freq, dark, vol * 0.98)) return true;
