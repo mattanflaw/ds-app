@@ -4584,45 +4584,37 @@ const dsMixPreset = (mode) => {
   }
 
   // keep : garde le rythme existant et suit la nouvelle progression
-  const _808ARCH = [
-    { name: 'Vide',     bars: [[0], [0], [0], [0, 12]] },
-    { name: 'Verdict',  bars: [[0, 12], [0], [0, 10], [0]] },
-    { name: 'Marbre',   bars: [[0], [0, 10], [0], [0, 12]] },
-    { name: 'Veille',   bars: [[0, 10], [0], [0, 10], [0, 14]] },
-    { name: 'Ombre',    bars: [[0, 8], [0, 12], [0, 10], [0]] },
-    { name: 'Sentence', bars: [[0, 6], [0, 10], [0], [0, 12]] },
-    { name: 'Respir',   bars: [[0], [0, 14], [0, 10], [0]] }
-  ];
-  function gen808(keep) {
-    const peak = chance(0.28);
-    const semis = prog.map(low);
-    let arch = null;
-    if (!keep) {
-      let idx = Math.floor(Math.random() * _808ARCH.length);
-      if (idx === window._lastDs808Arch) idx = (idx + 1) % _808ARCH.length;
-      window._lastDs808Arch = idx;
-      arch = _808ARCH[idx];
+  function _genSparseBar() {
+    const roll = Math.random();
+    const target = roll < 0.35 ? 1 : (roll < 0.90 ? 2 : 3);
+    const steps = [0];
+    if (target >= 2) {
+      const p1 = Math.random() < 0.62 ? pick([10, 12]) : (Math.random() < 0.72 ? pick([6, 8, 14]) : pick([3, 7, 11, 13]));
+      steps.push(p1);
     }
+    if (target >= 3) {
+      const cand = [3, 6, 7, 8, 10, 11, 12, 13, 14].filter((x) => steps.every((y) => Math.abs(y - x) >= 3));
+      if (cand.length) steps.push(pick(cand));
+    }
+    return steps.sort((a, b) => a - b);
+  }
+  function gen808(keep) {
+    const peak = chance(0.26);
+    const semis = prog.map(low);
+    const m1 = _genSparseBar();
+    const m3 = m1.slice();
+    if (m3.length > 1 && chance(0.35)) {
+      const alt = [6, 8, 10, 12, 14].filter((x) => Math.abs(x - m3[0]) >= 3 && x !== m3[m3.length - 1]);
+      if (alt.length) m3[m3.length - 1] = pick(alt);
+    }
+    const pattern = [m1, _genSparseBar(), m3.sort((a, b) => a - b), _genSparseBar()];
+    const sig = pattern.map((b) => b.length).join('-');
     st.banks['808'] = prog.map((chord, bar) => {
-      let steps;
-      if (keep) {
-        steps = keep[bar % keep.length].st.filter((x, i) => keep[bar % keep.length].ds.d[i] > 1);
-      } else if (arch && arch.bars) {
-        steps = arch.bars[bar % arch.bars.length].slice();
-      } else {
-        steps = [0];
-        const pool = [3, 6, 7, 10, 11, 14].sort(() => Math.random() - 0.5);
-        const count = pick([2, 2, 3, 4]);
-        for (const pt of pool) {
-          if (steps.length >= count) break;
-          if (steps.every((x) => Math.abs(x - pt) >= 2)) steps.push(pt);
-        }
-        steps.sort((x, y) => x - y);
-      }
+      let steps = keep ? keep[bar % keep.length].st.filter((x, i) => keep[bar % keep.length].ds.d[i] > 1) : pattern[bar].slice();
       if (!steps.length) steps = [0];
       const root = semis[bar], next = semis[(bar + 1) % 4];
-      const n = steps.map((x, i) => (i === 0 || x % 8 === 0 || chance(0.68)) ? root : low(chord + 4));
-      const g = steps.map((x, i) => (i === steps.length - 1 && next !== n[i] && chance(0.35)) ? next : null);
+      const n = steps.map((x, i) => (i === 0 || x % 8 === 0 || chance(0.72)) ? root : low(chord + 4));
+      const g = steps.map((x, i) => (i === steps.length - 1 && next !== n[i] && chance(0.32)) ? next : null);
       const d = steps.map((x, i) => (i + 1 < steps.length ? steps[i + 1] : 16) - x);
       if (bar === 3 && peak) {
         const last = steps.length - 1;
@@ -4633,8 +4625,7 @@ const dsMixPreset = (mode) => {
         }
         steps.push(14); n.push(root + 12); g.push(null); d.push(1);
       }
-      const lbl = (arch && arch.name && arch.name !== 'Libre') ? arch.name : 'Q 808';
-      return { name: lbl + ' ' + (bar + 1), st: steps, off: steps.map(() => 0), sl: -1, prog: semis, degProg: prog.slice(), pedal: false, matched: true, ds: { n, g, d } };
+      return { name: 'INF ' + sig + ' · M' + (bar + 1), st: steps, off: steps.map(() => 0), sl: -1, prog: semis, degProg: prog.slice(), pedal: false, matched: true, ds: { n, g, d } };
     });
   }
 
@@ -4665,8 +4656,56 @@ const dsMixPreset = (mode) => {
     b.onclick = fn;
     return b;
   };
+  window._dsGenHist = window._dsGenHist || [];
+  function _dsPushUndo() {
+    try {
+      const snap = JSON.stringify({
+        MEL: st.banks.MEL,
+        '808': st.banks['808'],
+        BEAT: st.banks.BEAT,
+        WAVE: st.banks.WAVE
+      });
+      window._dsGenHist.push(snap);
+      if (window._dsGenHist.length > 20) window._dsGenHist.shift();
+    } catch (_) {}
+  }
+  window._dsUndoGen = function () {
+    if (!window._dsGenHist || !window._dsGenHist.length) return;
+    try {
+      const prev = JSON.parse(window._dsGenHist.pop());
+      if (prev.MEL) st.banks.MEL = prev.MEL;
+      if (prev['808']) st.banks['808'] = prev['808'];
+      if (prev.BEAT) st.banks.BEAT = prev.BEAT;
+      if (prev.WAVE) st.banks.WAVE = prev.WAVE;
+      if (typeof render === 'function') render();
+      renderNowPlayingHome();
+    } catch (_) {}
+  };
+  function _dsTag(kind) {
+    const N = ['C','C#','D','D#','E','F','F#','G','G#','A','Bb','B'];
+    try {
+      const b = st.banks[kind] && st.banks[kind][0];
+      if (!b) return '—';
+      if (kind === 'MEL') {
+        const sc = (st.key && st.key.sc) || [0,2,3,5,7,8,10];
+        const r = (st.key && typeof st.key.root === 'number') ? st.key.root : 10;
+        const notes = (b.deg || []).filter((d) => d >= 0).slice(0, 4).map((d) => N[((r + sc[d % sc.length]) % 12 + 12) % 12]);
+        return notes.length ? notes.join('·') : '—';
+      }
+      if (kind === '808') {
+        const s0 = (b.st || []).slice(0, 3).join(',');
+        return s0 ? ('[' + s0 + ']') : '—';
+      }
+      if (kind === 'BEAT') {
+        return 'K' + ((b.kick || []).length) + ' · H' + ((b.hats || []).length);
+      }
+      if (kind === 'WAVE') return b.name || 'WAVE';
+    } catch (_) {}
+    return '—';
+  }
   function run(kind) {
     if (lock[kind]) return;
+    _dsPushUndo();
     if (kind === 'MEL') genMel(); else if (kind === '808') gen808(); else genBeat();
     renderNowPlayingHome();
   }
@@ -4686,13 +4725,20 @@ const dsMixPreset = (mode) => {
     bar.style.display = 'none';
     box.textContent = '';
     box.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:2px 0;';
+    const _uCnt = (window._dsGenHist || []).length;
+    const _uBtn = el('button', 'grid-column:1 / -1;justify-self:end;padding:3px 8px;margin-bottom:1px;border:1px solid ' + (_uCnt ? '#991b1b' : '#2a0d10') + ';background:' + (_uCnt ? '#160507' : 'transparent') + ';color:' + (_uCnt ? '#ef4444' : '#52525b') + ';font:700 9px monospace;letter-spacing:0.1em;', '↩ CTRL+Z' + (_uCnt ? ' (' + _uCnt + ')' : ''));
+    _uBtn.type = 'button';
+    _uBtn.onclick = () => { if (window._dsUndoGen) window._dsUndoGen(); };
+    box.appendChild(_uBtn);
     const _lkSvg = (on) => on
       ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
       : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#52525b" stroke-width="1.6"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>';
     [['MEL', 'MEL'], ['808', '808'], ['BEAT', 'DRUMS']].forEach(([kind, label]) => {
       const card = el('div', 'display:flex;flex-direction:column;gap:0;border:1px solid ' + (lock[kind] ? '#991b1b' : '#3b0e12') + ';background:#070304;');
       const head = el('div', 'display:flex;height:32px;align-items:stretch;');
-      const gb = el('button', 'flex:1;background:transparent;border:0;color:#e2e8f0;font:700 10px monospace;letter-spacing:0.14em;padding:0 6px;text-align:left;cursor:pointer;', label);
+      const gb = el('button', 'flex:1;background:transparent;border:0;color:#e2e8f0;font:700 10px monospace;letter-spacing:0.14em;padding:0 6px;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:4px;', '');
+      gb.appendChild(el('span', '', label));
+      gb.appendChild(el('span', 'color:#94a3b8;font:600 8px monospace;letter-spacing:0.04em;', _dsTag(kind)));
       gb.type = 'button'; gb.onclick = () => run(kind);
       const lb = el('button', 'width:28px;background:' + (lock[kind] ? '#1a0507' : 'transparent') + ';border:0;border-left:1px solid #2a0d10;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;');
       lb.type = 'button'; lb.innerHTML = _lkSvg(lock[kind]); lb.onclick = () => { lock[kind] = !lock[kind]; renderNowPlayingHome(); };
