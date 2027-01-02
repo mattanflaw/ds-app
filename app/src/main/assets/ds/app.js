@@ -4585,18 +4585,16 @@ const dsMixPreset = (mode) => {
 
   // keep : garde le rythme existant et suit la nouvelle progression
   const _808ARCH = [
-    { name: 'Hold 52',      bars: [[0], [0, 12], [0, 10], [0, 12]] },
-    { name: 'Memphis',      bars: [[0, 10], [0, 6, 10], [0, 10], [0, 7, 12]] },
-    { name: 'Alley Bounce', bars: [[0, 4, 10], [0, 3, 10, 14], [0, 4, 10], [0, 6, 11, 14]] },
-    { name: 'Double Tap',   bars: [[0, 2, 10], [0, 6, 8, 12], [0, 2, 10], [0, 7, 10, 14]] },
-    { name: 'Cold Stagger', bars: [[0, 3, 9], [0, 5, 11], [0, 3, 9], [0, 6, 13]] },
-    { name: 'Late Slide',   bars: [[0, 7, 14], [0, 10, 14], [0, 7, 14], [0, 8, 12, 15]] },
-    { name: 'Marteau',      bars: [[0, 4, 8, 12], [0, 4, 10, 14], [0, 4, 8, 12], [0, 6, 10, 14]] },
-    { name: 'Scalpel',      bars: [[0, 3, 10, 13], [0, 6, 11], [0, 3, 10, 13], [0, 7, 10, 15]] },
-    { name: 'Libre',        bars: null }
+    { name: 'Vide',     bars: [[0], [0], [0], [0, 12]] },
+    { name: 'Verdict',  bars: [[0, 12], [0], [0, 10], [0]] },
+    { name: 'Marbre',   bars: [[0], [0, 10], [0], [0, 12]] },
+    { name: 'Veille',   bars: [[0, 10], [0], [0, 10], [0, 14]] },
+    { name: 'Ombre',    bars: [[0, 8], [0, 12], [0, 10], [0]] },
+    { name: 'Sentence', bars: [[0, 6], [0, 10], [0], [0, 12]] },
+    { name: 'Respir',   bars: [[0], [0, 14], [0, 10], [0]] }
   ];
   function gen808(keep) {
-    const peak = chance(0.65);
+    const peak = chance(0.28);
     const semis = prog.map(low);
     let arch = null;
     if (!keep) {
